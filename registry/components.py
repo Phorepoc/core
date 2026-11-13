@@ -2025,8 +2025,8 @@ COMPONENTS = {
     "browserng": dict(needs="s60web", mmp="../symbian-rcl3/oss.FCL.sf.app.webuis/browserui/browser/Group/BrowserNG.mmp", rsc_incs=["src/browserng-loc", "baseline/symbian-2010/oss.FCL.sf.mw.appinstall/iaupdate/IAD/loc"]),   # the root
     "browserlauncher": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.webuis/browserui/browser/Launcher2/group/BrowserLauncher.mmp"),   # the root
     # the Scheme Handler (CSchemeHandler, schemehandler.h): how FindItem (Messaging, Notes ...) opens a link -- an ECom plug-in per
-    # scheme. HttpHandler.cpp is ours (toolchain/shims/schemedisp): http(s) go to the default browser, apparc's application for the
-    # data type x-scheme-handler/http (Control Panel "Default browser", gsphbrowser), not the hard-coded S60 browser
+    # scheme. HttpHandler.cpp is ours (toolchain/shims/schemedisp): http(s) go to the default browser, the one Control Panel ->
+    # Application settings -> Default applications -> "Browse web" stores in apparc (the 2010 DefaultAppServer), not the hard-coded S60 browser
     "schemedispatcher": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.web/browserutilities/schemehandler/SchemeDispatcher/group/SchemeDispatcher.mmp",
                              drop=["HttpHandler.cpp"], extra=["toolchain/shims/schemedisp/HttpHandler.cpp"]),
     "browsertelservice": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.web/browserutilities/browsertelservice/group/BrowserTelService.mmp"),   # <- schemedispatcher (tel:, wtai:)

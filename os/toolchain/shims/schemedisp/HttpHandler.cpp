@@ -20,10 +20,10 @@
 *      Implementation of Scheme handler interface implementation for http:// scheme
 *
 *      PHOREPOC: the release hard-coded the S60 browser (0x10008D39, embedded through BrowserLauncher). Here the
-*      browser is the default application of the data type "x-scheme-handler/http" -- apparc's own default-app
-*      mapping (RApaLsSession::AppForDataType; the Control Panel's "Default browser" item sets it with
-*      InsertDataMapping). Applications declare the type in their registration (phebrowser does). With no app
-*      mapped, the highest-priority declarer wins (apparc's own choice); with none at all, phebrowser's UID.
+*      browser is the one the user chose in Control Panel -> Application settings -> Default applications ("Browse web",
+*      the 2010 DefaultAppServer plug-in): apparc's data mapping of the task label "application/x-web-browse" for the
+*      open service (CServiceRegistry::GetDefault). With nothing chosen, apparc's own pick for text/html applies (the
+*      highest-priority declarer, as the Default applications list shows it); with none, phebrowser's UID.
 *      The URL goes as the document name: StartDocument when the browser is not running, the open-file
 *      message (TApaTask::SwitchOpenFile) when it is. Embedded launches open standalone: no browser embeds.
 */
@@ -37,6 +37,7 @@
 #include <apgcli.h>
 #include <apparc.h>
 #include <apmrec.h>
+#include <apaidpartner.h>	// KOpenServiceUid
 #include <eikdoc.h>
 #include <eikproc.h>
 #include <f32file.h>
@@ -44,7 +45,8 @@
 #include <w32std.h>
 #include <e32debug.h>
 
-_LIT8( KPheSchemeHttpType, "x-scheme-handler/http" );
+_LIT8( KPheBrowseLabel, "application/x-web-browse" );	// the Default applications task label (defaultappserver.rss)
+_LIT8( KPheHtmlType, "text/html" );
 LOCAL_C const TUid KUidPheBrowser = { 0xE7016B20 };	// phebrowser: when no application declares the type
 
 // ================= MEMBER FUNCTIONS =======================
@@ -98,11 +100,13 @@ void CHttpHandler::HandleUrlStandaloneL()
 	User::LeaveIfError( appArcSession.Connect() );
 	CleanupClosePushL<RApaLsSession>( appArcSession );
 
-	// PHOREPOC: the default browser = apparc's application for the scheme data type
+	// PHOREPOC: the default browser = what Default applications -> Browse web stores, else apparc's pick for text/html
 	TUid browser = KNullUid;
-	const TDataType type( KPheSchemeHttpType );
-	if ( appArcSession.AppForDataType( type, browser ) != KErrNone || browser == KNullUid )
-		browser = KUidPheBrowser;
+	if ( appArcSession.GetAppByDataType( TDataType( KPheBrowseLabel ), KOpenServiceUid, browser ) != KErrNone || browser == KNullUid )
+		{
+		if ( appArcSession.AppForDataType( TDataType( KPheHtmlType ), browser ) != KErrNone || browser == KNullUid )
+			browser = KUidPheBrowser;
+		}
 	RDebug::Printf( "PH: [schemedisp] http(s) link -> app 0x%08x", browser.iUid );
 
     RWsSession wsSession;
