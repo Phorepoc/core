@@ -157,6 +157,7 @@ private:
 	TThreadId iStackThread;
 
 	RArray<TUint16> iLeHandles;
+	RArray<TUint16> iStackHandles;        // BR/EDR ACL connection handles (Connection Complete .. Disconnection Complete)
 	TInt iAclReserve;                     // buffers kept for LE when the controller shares its ACL buffers
 	TUint16 iStackAclLen;
 	TBool iReady;
@@ -265,6 +266,7 @@ CPheBleRouter::~CPheBleRouter()
 	delete iLeCmdFrame;
 	delete iLeAclFrame;
 	iLeHandles.Close();
+	iStackHandles.Close();
 	iQLock.Close();
 	}
 
@@ -529,6 +531,12 @@ void CPheBleRouter::RouteByHandle(const TDesC8& aEvent, TInt aHandleOffset, TBoo
 	TInt idx = iLeHandles.Find(handle);
 	if (idx == KErrNotFound)
 		{
+		if (aRemove)
+			{
+			TInt si = iStackHandles.Find(handle);
+			if (si != KErrNotFound)
+				iStackHandles.Remove(si);
+			}
 		ToStack(aEvent);
 		return;
 		}
@@ -603,6 +611,15 @@ void CPheBleRouter::MheoProcessEvent(const TDesC8& aEvent)
 			}
 		ToLe(aEvent);
 		break;
+	case 0x03:      // Connection Complete: status(1) handle(2) -- a BR/EDR link
+		if (aEvent.Length() >= 5 && aEvent[2] == 0)
+			{
+			TUint16 handle = (TUint16)(Get16(aEvent, 3) & 0x0FFF);
+			if (iStackHandles.Find(handle) == KErrNotFound)
+				iStackHandles.Append(handle);
+			}
+		ToStack(aEvent);
+		break;
 	case 0x05:      // Disconnection Complete: status(1) handle(2)
 		RouteByHandle(aEvent, 3, ETrue);
 		break;
@@ -630,6 +647,16 @@ void CPheBleRouter::MheoProcessEvent(const TDesC8& aEvent)
 
 void CPheBleRouter::MhdoProcessAclData(const TDesC8& aData)
 	{
+	if (aData.Length() >= 2)
+		{
+		const TUint16 h = (TUint16)(Get16(aData, 0) & 0x0FFF);
+		// A handle that is neither a registered LE link nor a known BR/EDR link, while an LE link exists, is the LE link (its
+		// registration was missed or differs): adopt it, so the host's ATT answers are not handed to the BR/EDR stack (boot 2824).
+		if (!IsLe(h) && iLeHandles.Count() > 0 && iStackHandles.Find(h) == KErrNotFound)
+			{
+			iLeHandles.Append(h);
+			}
+		}
 	if (aData.Length() >= 2 && IsLe((TUint16)(Get16(aData, 0) & 0x0FFF)))
 		{
 		if (iHost)
@@ -679,6 +706,7 @@ void CPheBleRouter::ControllerGone()
 	iReady = EFalse;
 	iCmdInFlight = EFalse;
 	iLeHandles.Reset();
+	iStackHandles.Reset();
 	iQLock.Wait();
 	iLeCmds.ResetAndDestroy();
 	iLeAcl.ResetAndDestroy();
