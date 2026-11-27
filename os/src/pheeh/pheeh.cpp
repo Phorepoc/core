@@ -5,8 +5,9 @@
 // pheeh.dll depends on euser only: the unwinder's libc needs (memcpy, malloc, getenv, abort) are met here, and the
 // per-thread exception state (__cxa_get_globals) lives in Dll::Tls instead of a TLS segment an E32 image does not have.
 #include <e32std.h>
+#include <e32svr.h>
 
-typedef unsigned int size_t_;
+typedef __SIZE_TYPE__ size_t_;	// (2026-11-27) the compiler's: unsigned int on x32, unsigned long on the LP64 boards
 
 extern "C" {
 
@@ -73,6 +74,8 @@ char* strchr(const char* s, int c)
 // list walk. A condition wait may return spuriously, which its callers re-check.
 #if defined(__i386__) || defined(__x86_64__)
 static inline void SpinPause() { __builtin_ia32_pause(); }
+#elif defined(__aarch64__)
+static inline void SpinPause() { __asm__ __volatile__("yield" ::: "memory"); }
 #else
 static inline void SpinPause() { __asm__ __volatile__("" ::: "memory"); }   // the image is x86's; ARM builds it unused
 #endif
@@ -90,8 +93,33 @@ int pthread_cond_broadcast(void*) { return 0; }
 
 // An E32 image has no program headers: the registered frames (__register_frame_info) are the only source.
 int dl_iterate_phdr(int (*)(void*, unsigned, void*), void*) { return 0; }
+#if defined(__LP64__)
+// (2026-11-27) the LP64 boards: libgcc_eh asks this for every frame's pc (unwind-dw2-fde-dip.c, after the registry).
+// Each P64Image carries an exception descriptor {.eh_frame_hdr, its end, code start, code end} (p64image.py; the
+// header's iExceptionDescriptor) and the kernel returns the one of the code segment holding pc -- the lookup ARM's
+// __gnu_Unwind_Find_exidx does for .ARM.exidx -- so a throw unwinds through every image, none registers anything.
+// The layout is glibc's struct dl_find_object on aarch64 / x86-64 (no dlfo_eh_dbase).
+struct dl_find_object_ { unsigned long long iFlags; void* iMapStart; void* iMapEnd; void* iLinkMap; void* iEhFrame; };
+int _dl_find_object(void* aPc, dl_find_object_* aResult)
+	{
+	const TLinAddr* d = (const TLinAddr*)(UserSvr::ExceptionDescriptor((TLinAddr)aPc) & ~(TLinAddr)1);
+	if (!d)
+		return -1;
+	aResult->iFlags = 0; aResult->iMapStart = (void*)d[2]; aResult->iMapEnd = (void*)d[3]; aResult->iLinkMap = 0;
+	aResult->iEhFrame = (void*)d[0];
+	return 0;
+	}
+// The board GCC's archives are built with outline atomics (Debian aarch64): libgcc's helpers ask the kernel's hwcaps once.
+// 0 = no LSE, the LL/SC path -- ARMv8.0, the PinePhone's A53. (The libsupc++ formatter, unused by the ABI half, needs
+// std::__throw_out_of_range_fmt from libstdc++.)
+unsigned long __getauxval(unsigned long) { return 0; }
+} // extern "C"
+namespace std { void __throw_out_of_range_fmt(const char*, ...) { abort(); } }
+extern "C" {
+#else
 // libgcc_eh (glibc >= 2.35 build) asks this first; -1 = not found, fall through to the registry.
 int _dl_find_object(void*, void*) { return -1; }
+#endif
 
 // libsupc++'s per-thread state (caught / uncaught exceptions), one block per thread in Dll::Tls.
 struct __cxa_eh_globals { void* caughtExceptions; unsigned int uncaughtExceptions; };
