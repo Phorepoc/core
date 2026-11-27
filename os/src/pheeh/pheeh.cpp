@@ -113,6 +113,31 @@ int _dl_find_object(void* aPc, dl_find_object_* aResult)
 // 0 = no LSE, the LL/SC path -- ARMv8.0, the PinePhone's A53. (The libsupc++ formatter, unused by the ABI half, needs
 // std::__throw_out_of_range_fmt from libstdc++.)
 unsigned long __getauxval(unsigned long) { return 0; }
+#if defined(__aarch64__)
+// ... and the three helpers the archives call, defined here as LL/SC only: libgcc's own (lse.o) also carry the LSE
+// forms (casal/ldaddal/swpal), never taken at 0 hwcaps but rejected by the ARMv8.0 image gate (check_armv80.sh).
+unsigned long __aarch64_cas8_acq_rel(unsigned long aExp, unsigned long aNew, unsigned long* aPtr)
+	{
+	unsigned long old; unsigned int fail;
+	asm volatile("1: ldaxr %0, [%2]; cmp %0, %3; b.ne 2f; stlxr %w1, %4, [%2]; cbnz %w1, 1b; 2:"
+		: "=&r"(old), "=&r"(fail) : "r"(aPtr), "r"(aExp), "r"(aNew) : "cc", "memory");
+	return old;
+	}
+unsigned int __aarch64_ldadd4_acq_rel(unsigned int aVal, unsigned int* aPtr)
+	{
+	unsigned int old, sum, fail;
+	asm volatile("1: ldaxr %w0, [%3]; add %w1, %w0, %w4; stlxr %w2, %w1, [%3]; cbnz %w2, 1b"
+		: "=&r"(old), "=&r"(sum), "=&r"(fail) : "r"(aPtr), "r"(aVal) : "memory");
+	return old;
+	}
+unsigned long __aarch64_swp8_acq_rel(unsigned long aVal, unsigned long* aPtr)
+	{
+	unsigned long old; unsigned int fail;
+	asm volatile("1: ldaxr %0, [%2]; stlxr %w1, %3, [%2]; cbnz %w1, 1b"
+		: "=&r"(old), "=&r"(fail) : "r"(aPtr), "r"(aVal) : "memory");
+	return old;
+	}
+#endif
 } // extern "C"
 namespace std { void __throw_out_of_range_fmt(const char*, ...) { abort(); } }
 extern "C" {
