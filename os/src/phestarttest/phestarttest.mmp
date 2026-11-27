@@ -1,0 +1,15 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
+// phestarttest.mmp -- OURS: load probe for pheeh.dll + phecxxtest.exe
+
+TARGET			phestarttest.exe
+TARGETTYPE		exe
+UID				0x1000007a 0xE70157F2
+CAPABILITY		None
+VENDORID		0
+EPOCSTACKSIZE	0x4000
+OS_LAYER_SYSTEMINCLUDE_SYMBIAN
+SOURCEPATH		.
+SOURCE			phestarttest.cpp
+LIBRARY			euser.lib
+SMPSAFE

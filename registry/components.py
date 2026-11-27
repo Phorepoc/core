@@ -354,6 +354,8 @@ COMPONENTS = {
     "pheexctest": dict(mmp=os.path.join(OS_ROOT, "src/pheexctest/pheexctest.mmp"), test=True),
     # OURS: the C++ exception runtime test (throw/unwind/catch/rethrow through pheeh.dll); SSM_TEST=phecxxtest
     "phecxxtest": dict(mmp=os.path.join(OS_ROOT, "src/phecxxtest/phecxxtest.mmp"), test=True, cxx_eh=True),
+    # OURS: load probe (RLibrary pheeh.dll + RProcess phecxxtest.exe, results printed); SSM_TEST=phestarttest
+    "phestarttest": dict(mmp=os.path.join(OS_ROOT, "src/phestarttest/phestarttest.mmp"), test=True),
     # "keyrouter.dll" (wsini KEYROUTERPLUGIN overrides) and LEAVES without it -- the NGA boot's EWsPanicFailedToInitialise
     "keyrouter": dict(mmp=f"{G}/windowing/windowserverplugins/keyeventrouting/group/keyeventrouting.mmp", nga=True,
                       drop=["keyrouter.cpp"], extra=["toolchain/shims/keyrouter_board/keyrouter.cpp"],   # no combined power/end key
