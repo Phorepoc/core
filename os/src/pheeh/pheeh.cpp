@@ -114,6 +114,9 @@ int _dl_find_object(void* aPc, dl_find_object_* aResult)
 // std::__throw_out_of_range_fmt from libstdc++.)
 unsigned long __getauxval(unsigned long) { return 0; }
 #if defined(__aarch64__)
+// The unwinder (aarch64-unwind.h) turns SME's ZA storage off before it unwinds; no SME on the A53 (nor any hwcap
+// that would say so), so this is the whole of libgcc's __arm_za_disable.S here.
+void __libgcc_arm_za_disable(void) {}
 // ... and the three helpers the archives call, defined here as LL/SC only: libgcc's own (lse.o) also carry the LSE
 // forms (casal/ldaddal/swpal), never taken at 0 hwcaps but rejected by the ARMv8.0 image gate (check_armv80.sh).
 unsigned long __aarch64_cas8_acq_rel(unsigned long aExp, unsigned long aNew, unsigned long* aPtr)
