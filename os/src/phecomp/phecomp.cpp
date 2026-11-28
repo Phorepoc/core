@@ -313,6 +313,7 @@ private:
 	TInt iDbg;								// wsini PHECOMPDBG <n> (diagnostics): 1 = do not draw the rest, 2 = clear red
 	TBool iFrameLog;						// wsini PHECOMPFRAMELOG: one log line per composed frame (the key-to-frame latency measurement)
 	TUint32 iComposeTicks, iComposeMax, iComposes;	// FastCounter time spent in Compose() since the last summary
+	TUint32 iR50EndTicks, iR50Ends;			// round 50 (test): of that, the time in the final Next()->End (libWFC)
 	TUint32 iLastSummary;					// User::NTickCount of the last summary
 	};
 
@@ -1129,7 +1130,10 @@ void CPheCompStage::Compose(TRequestStatus* aFinished)
 	dirty.Close();
 	if (!(iComposed++ & 0x3f))
 		RDebug::Printf("PH: [phecomp] composed #%u: %d groups, tiling %d", iComposed, iOrderCount, tiling);
+	const TUint32 r50t = User::FastCounter();	// round 50 (test): the wfc End inside Compose
 	Next()->End(aFinished);
+	iR50EndTicks += User::FastCounter() - r50t;
+	++iR50Ends;
 	}
 
 void CPheCompStage::End(TRequestStatus* aFinished)
@@ -1180,6 +1184,10 @@ void CPheCompStage::Summary()
 	const TUint32 perUs = freq >= 1000000 ? TUint32(freq / 1000000) : 1;
 	RDebug::Printf("PH: [phecomp] %u frames, compose avg %u us max %u us, redraws per group (id:n)%S", iFrames - iFramesLogged,
 				   iComposes ? iComposeTicks / iComposes / perUs : 0, iComposeMax / perUs, &line);
+	RDebug::Printf("PH: [r50] of the compose: wfc End avg %u us in %u, the rest (setup + DrawResource loop) avg %u us",
+				   iR50Ends ? iR50EndTicks / iR50Ends / perUs : 0, iR50Ends,
+				   (iComposes && iComposeTicks > iR50EndTicks) ? (iComposeTicks - iR50EndTicks) / iComposes / perUs : 0);
+	iR50EndTicks = iR50Ends = 0;
 	iComposeTicks = iComposeMax = iComposes = 0;
 	iFramesLogged = iFrames;
 	}
