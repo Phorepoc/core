@@ -1,0 +1,17 @@
+_ZN10TAutoCloseI11RSocketServE5CloseEPv
+_ZN10TAutoCloseI7RSocketE5CloseEPv
+_ZN21CWapBoundCLWSPServiceC1Ev
+_ZN22CWapBoundCLPushServiceC1Ev
+_ZN24CWapBoundDatagramServiceC1Ev
+_ZN25CWapFullySpecCLWSPServiceC1Ev
+_ZN26CWapFullySpecCLPushServiceC1Ev
+_ZN28CWapFullySpecDatagramServiceC1Ev
+_ZN3Dll3TlsEv
+_ZN3Dll6SetTlsEPv
+_ZN3Dll7FreeTlsEv
+_ZN3Dll8FileNameER4TBufILi256EE
+_ZdaPv
+_ZdlPv
+_Znam
+_Znwm
+_Znwmj

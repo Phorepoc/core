@@ -1,0 +1,15 @@
+_ZN12CleanupCloseI14RBufReadStreamE5CloseEPv
+_ZN12CleanupCloseI15RBufWriteStreamE5CloseEPv
+_ZN24RAccessoryConnectionBaseC1Ev
+_ZN24RAccessorySubsessionBaseC1Ev
+_ZN3Dll3TlsEv
+_ZN3Dll6SetTlsEPv
+_ZN3Dll7FreeTlsEv
+_ZN3Dll8FileNameER4TBufILi256EE
+_ZTV24RAccessoryConnectionBase
+_ZTV24RAccessorySubsessionBase
+_ZdaPv
+_ZdlPv
+_Znam
+_Znwm
+_Znwmj

@@ -1,0 +1,15 @@
+_ZN17CAriMp3DecWrapperD0Ev
+_ZN17CAriMp3DecWrapperD1Ev
+_ZN17CAriMp3DecWrapperD2Ev
+_ZN3Dll3TlsEv
+_ZN3Dll6SetTlsEPv
+_ZN3Dll7FreeTlsEv
+_ZN3Dll8FileNameER4TBufILi256EE
+_ZTV17CAriMp3DecWrapper
+_ZdaPv
+_ZdlPv
+_Znam
+_Znwm
+_Znwmj
+mp3dec_decode_frame
+mp3dec_init

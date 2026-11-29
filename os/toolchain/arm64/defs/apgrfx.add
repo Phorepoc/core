@@ -265,3 +265,9 @@ _ZTS9CArrayFixI18TApaAppServiceInfoE
 _ZTSN26CApaResourceFileWriterBase11RBufferSinkE
 _ZTSN26CApaResourceFileWriterBase9MDataSinkE
 _ZTSN27CDataRecognitionResultArray5CItemE
+_ZN3Dll8FileNameER4TBufILi256EE
+_ZdaPv
+_ZdlPv
+_Znam
+_Znwm
+_Znwmj

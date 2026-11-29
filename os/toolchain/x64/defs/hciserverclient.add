@@ -1,0 +1,14 @@
+_E32Dll
+_E32Dll_Body
+_ZN12CleanupCloseI11RSocketServE5CloseEPv
+_ZN12CleanupCloseI17RHCIServerSessionE5CloseEPv
+_ZN17RHCIServerSession5OpenLEi
+_ZN3Dll3TlsEv
+_ZN3Dll6SetTlsEPv
+_ZN3Dll7FreeTlsEv
+_ZN3Dll8FileNameER4TBufILi256EE
+_ZdaPv
+_ZdlPv
+_Znam
+_Znwm
+_Znwmj

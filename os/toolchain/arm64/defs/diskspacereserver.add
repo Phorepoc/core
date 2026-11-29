@@ -1,0 +1,17 @@
+_ZN11CDosWrapperD0Ev
+_ZN11CDosWrapperD1Ev
+_ZN11CDosWrapperD2Ev
+_ZN17CSharedDataServerD0Ev
+_ZN17CSharedDataServerD1Ev
+_ZN17CSharedDataServerD2Ev
+_ZN17RSharedDataClient27CleanupFreeDiskSpaceRequestEPv
+_ZN3Dll3TlsEv
+_ZN3Dll6SetTlsEPv
+_ZN3Dll7FreeTlsEv
+_ZN3Dll8FileNameER4TBufILi256EE
+_ZTV11CDosWrapper
+_ZdaPv
+_ZdlPv
+_Znam
+_Znwm
+_Znwmj

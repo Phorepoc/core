@@ -1,0 +1,12 @@
+_ZN19CMediatorPluginBase10ConstructLEv
+_ZN19CMediatorPluginBase11StartPluginEPv
+_ZN19CMediatorPluginBase12StartPluginLEv
+_ZN3Dll3TlsEv
+_ZN3Dll6SetTlsEPv
+_ZN3Dll7FreeTlsEv
+_ZN3Dll8FileNameER4TBufILi256EE
+_ZdaPv
+_ZdlPv
+_Znam
+_Znwm
+_Znwmj

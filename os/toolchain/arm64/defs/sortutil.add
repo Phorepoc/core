@@ -1,0 +1,16 @@
+_ZN3Dll3TlsEv
+_ZN3Dll6SetTlsEPv
+_ZN3Dll7FreeTlsEv
+_ZN3Dll8FileNameER4TBufILi256EE
+_ZN9CSortUtil10ConstructLEv
+_ZN9CSortUtilC1Ev
+_ZN9CSortUtilC2Ev
+_ZN9CSortUtilD0Ev
+_ZN9CSortUtilD1Ev
+_ZN9CSortUtilD2Ev
+_ZTV9CSortUtil
+_ZdaPv
+_ZdlPv
+_Znam
+_Znwm
+_Znwmj

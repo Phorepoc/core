@@ -1,0 +1,15 @@
+_ZN14CSsmPolicyBase18ResetLimitReachedLEv
+_ZN14CSsmPolicyBaseC1Ev
+_ZN3Dll3TlsEv
+_ZN3Dll6SetTlsEPv
+_ZN3Dll7FreeTlsEv
+_ZN3Dll8FileNameER4TBufILi256EE
+_ZTI23MSsmConditionalCallback
+_ZTS14CSsmPolicyBase
+_ZTS23MSsmConditionalCallback
+_ZThn8_N14CSsmPolicyBase26ConditionalCommandAllowedLER13CResourceFilei
+_ZdaPv
+_ZdlPv
+_Znam
+_Znwm
+_Znwmj

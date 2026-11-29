@@ -157,3 +157,12 @@ _ZTV24CApaServerAppExitMonitor
 _ZTV9CArrayFixI21TDataTypeWithPriorityE
 _ZTV9CArrayFixIP12CApaDocumentE
 _ZTV9CArrayFixIP15RApaApplicationE
+_ZN3Dll3TlsEv
+_ZN3Dll6SetTlsEPv
+_ZN3Dll7FreeTlsEv
+_ZN3Dll8FileNameER4TBufILi256EE
+_ZdaPv
+_ZdlPv
+_Znam
+_Znwm
+_Znwmj

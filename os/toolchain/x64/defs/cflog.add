@@ -1,0 +1,13 @@
+_E32Dll
+_E32Dll_Body
+_ZN3Dll3TlsEv
+_ZN3Dll6SetTlsEPv
+_ZN3Dll7FreeTlsEv
+_ZN3Dll8FileNameER4TBufILi256EE
+_ZN8CCFLogIf11WriteFormatERK6TDesC8S2_11TRefByValueIK7TDesC16ERA1_13__va_list_tag
+_ZN8CCFLogIf11WriteFormatERK6TDesC8S2_11TRefByValueIS1_ERA1_13__va_list_tag
+_ZdaPv
+_ZdlPv
+_Znam
+_Znwm
+_Znwmj

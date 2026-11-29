@@ -1,0 +1,16 @@
+_E32Dll
+_E32Dll_Body
+_Z13FeaturesPanic16TBTFeaturesPanic
+_Z5Panic14THCISharePanic
+_ZN11TBTFeatures4InitEy
+_ZN3Dll3TlsEv
+_ZN3Dll6SetTlsEPv
+_ZN3Dll7FreeTlsEv
+_ZN3Dll8FileNameER4TBufILi256EE
+_ZNK11TBTFeatures13Extract32BitsEii
+_ZNK11TBTFeatures19Extract32BitsOffsetEiii
+_ZdaPv
+_ZdlPv
+_Znam
+_Znwm
+_Znwmj

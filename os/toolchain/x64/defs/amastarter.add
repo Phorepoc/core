@@ -1,0 +1,11 @@
+X64U_HandleException
+X64U_RunThread
+_E32Startup
+_Z7E32Mainv
+_ZN12CleanupCloseI6RBuf16E5CloseEPv
+_ZdaPv
+_ZdlPv
+_Znam
+_Znwm
+_Znwmj
+globalDestructorFunc
