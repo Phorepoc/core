@@ -15,10 +15,10 @@
         <property  name="view" value=""/>
         <property  name="param" value="messaging:msg"/>
       </item>
-      <!-- Shortcut #3, Browser -->
+      <!-- Shortcut #3, Browser: the image's browser, UID 0xE7016B20 (the 2010 default 0x10008D39 is not shipped) -->
       <item id="third" name="Shortcut3" >
         <property  name="type" value="application"/>
-        <property  name="uid" value="0x10008D39"/>
+        <property  name="uid" value="0xE7016B20"/>
         <property  name="view" value=""/>
         <property  name="param" value=""/>
       </item>
