@@ -1,7 +1,7 @@
 # lp64_eka -- the LP64 shims of the user-side kernel headers and euser sources
 
-Whole-file copies of `kernel/eka` files (same relative paths: `include/`, `euser/`, `common/`, and `generated/`
-for the generated `exec_user.h`) with the changes the 64-bit (LP64) type model needs. Only the 64-bit builds
+Whole-file copies of `kernel/eka` files (same relative paths: `include/`, `euser/`, `common/`, `ewsrv/`, and
+`generated/` for the generated `exec_user.h`) with the changes the 64-bit (LP64) type model needs. Only the 64-bit builds
 (`phe component build -arch arm64|x64`) use them: their include dir comes before the kernel's, and a source that has
 a copy here is compiled from it. The 32-bit builds never see this directory.
 
