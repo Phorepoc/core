@@ -388,7 +388,7 @@ private:
     
     // Offset from the address of the file used by this font.
     // If the file has been deleted or cannot be used, the offest will be zero.
-    TInt iFileOffset;
+    TIntPtr iFileOffset;	// LP64: COpenFontFile is on FBSERV's heap, not the shared one
     
 	TInt iFaceIndex;										// index of the face in the font file
 
@@ -718,7 +718,9 @@ public:
 	IMPORT_C TInt ScriptTypeForMetrics() const;
 	static TBool IsCompensationForAspectRatioNeeded(TInt aPixelWidth, TInt aPixelHeight);
 	static TInt ApplyRatio(TInt& aValue,TInt aNumerator,TInt aDenominator);
-#if !defined(__SYMBIAN_LP64__)	// LP64: TInt32 is TInt, the TInt& overload serves both
+#if defined(__SYMBIAN_LP64__)
+	// LP64: TInt32 == TInt, the TInt& overload serves
+#else
 	static TInt ApplyRatio(TInt32& aValue,TInt aNumerator,TInt aDenominator);
 #endif
 public:
@@ -2470,3 +2472,4 @@ inline CShaperFactory::~CShaperFactory()
 }
 
 #endif	// __OPENFONT_H__
+

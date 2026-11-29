@@ -55,7 +55,7 @@ TInt ROffsetArray<T>::Create(RHeap* aHeap, TInt aCount)
         {
         return KErrNoMemory;
         }
-    iOffset = (TInt)p - (TInt)this;
+    iOffset = PHE_OFF(p, this);
     iCount = aCount;
     return KErrNone;
     }
@@ -87,7 +87,7 @@ T* ROffsetArray<T>::operator[](TInt aIndex) const
 template<class T>
 void ROffsetArray<T>::SetAt(TInt aIndex, T* aEntry)
     {
-    ((TInt*)PtrAdd(this, iOffset))[aIndex] = aEntry ? (TInt)aEntry - (TInt)this : 0;
+    ((TInt*)PtrAdd(this, iOffset))[aIndex] = aEntry ? PHE_OFF(aEntry, this) : 0;
     }
 
 
@@ -1029,22 +1029,22 @@ COpenFontSessionCacheList* COpenFont::SessionCacheList()const
         {
         return NULL;
         }
-    return reinterpret_cast<COpenFontSessionCacheList*>(reinterpret_cast<TInt>(this) + iSessionCacheListOffset);
+    return reinterpret_cast<COpenFontSessionCacheList*>(PHE_AT(this, iSessionCacheListOffset));
     }
 
 void COpenFont::SetSessionCacheList(COpenFontSessionCacheList* aSessionCacheList)
     {
-    iSessionCacheListOffset = aSessionCacheList ? reinterpret_cast<TInt>(aSessionCacheList) - reinterpret_cast<TInt>(this) : NULL;
+    iSessionCacheListOffset = aSessionCacheList ? PHE_OFF(aSessionCacheList, this) : 0;
     }
 
 void COpenFont::SetFile(COpenFontFile* aFile)
     {
-    iFileOffset = aFile ? reinterpret_cast<TInt>(aFile) - reinterpret_cast<TInt>(this) : NULL;
+    iFileOffset = aFile ? (TIntPtr)aFile - (TIntPtr)this : 0;
     }
 
 void COpenFont::SetGlyphCache(COpenFontGlyphCache* aGlyphCache)
     {
-    iGlyphCacheOffset = aGlyphCache ? reinterpret_cast<TInt>(aGlyphCache) - reinterpret_cast<TInt>(this) : NULL;
+    iGlyphCacheOffset = aGlyphCache ? PHE_OFF(aGlyphCache, this) : 0;
     }
 
 
@@ -1080,7 +1080,7 @@ COpenFontSessionCacheEntry* COpenFontSessionCacheEntry::New(RHeap* aHeap, const 
 
 void COpenFontGlyph::SetBitmap(const TAny* aBitmap)
 	{
-	iBitmapOffset = reinterpret_cast<TInt>(aBitmap) - reinterpret_cast<TInt>(this);
+	iBitmapOffset = PHE_OFF(aBitmap, this);
 	}
 
 COpenFontSessionCache* COpenFontSessionCache::NewL(RHeap* aHeap, TInt aSessionHandle, TInt aEntries)
@@ -1168,7 +1168,7 @@ TInt COpenFontSessionCacheList::AddCache(COpenFontSessionCache* aCache)
 		if (iSessionHandleArray[index] == 0)
 			{
 			iSessionHandleArray[index] = aCache->SessionHandle();
-			iCacheOffsetArray[index] = reinterpret_cast<TInt>(aCache) - reinterpret_cast<TInt>(this);
+			iCacheOffsetArray[index] = PHE_OFF(aCache, this);
 			return KErrNone;
 			}
 		}
@@ -1185,7 +1185,7 @@ COpenFontSessionCache* COpenFontSessionCacheList::FindCache(TInt aSessionHandle)
 		{
 		if (iSessionHandleArray[index] == aSessionHandle)
 			{
-			return reinterpret_cast<COpenFontSessionCache*>(reinterpret_cast<TInt>(this) + iCacheOffsetArray[index]);
+			return reinterpret_cast<COpenFontSessionCache*>(PHE_AT(this, iCacheOffsetArray[index]));
 			}
 		}
 	return NULL;
@@ -1958,7 +1958,7 @@ TBool TOpenFontSpec::ApplyRatio(TInt& aValue, TInt aNumerator, TInt aDenominator
 /**
 Same as above function but this takes a TInt32 not a TInt
 */
-#if !defined(__SYMBIAN_LP64__)	// LP64: TInt32 is TInt (the TInt& overload)
+#if !defined(__SYMBIAN_LP64__)	// LP64
 TBool TOpenFontSpec::ApplyRatio(TInt32& aValue, TInt aNumerator, TInt aDenominator)
 	{
 	TInt value = aValue;
@@ -2195,3 +2195,4 @@ EXPORT_C TGlyphBitmapType TOpenFontCharMetrics::GlyphType() const
 	else
 		return static_cast<TGlyphBitmapType>(iGlyphBitmapType);
 	}
+
