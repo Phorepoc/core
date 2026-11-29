@@ -578,14 +578,16 @@ COMPONENTS = {
                       supcxx_drop=["eh_exception.o"],   # (dll_main.cpp defines std::exception / bad_exception itself)
                       own_new=True, own_newdel=True,   # (libstd_cpp_init.cpp: its own operator new/delete, x86 / ARM)
                       extra=["toolchain/shims/stdcpp_board/stdcpp_x32.cpp"]),
+    # (arm32_only: the runtime of 32-bit ARM EABI SDK apps -- stdnew, libstdcppv5 and the compsupp DLLs -- which no
+    # 64-bit ARM image imports; arm_only alone = every ARM architecture, arm64 included)
     # Standard C++ (genericopenlibs/cppstdlib): stdnew.dll = the STDCPP target type's operator new/delete + std::exception,
-    "stdnew": dict(arm_only=True, mmp="oss.FCL.sf.os.ossrv/genericopenlibs/cppstdlib/group/stdnew.mmp", cdriver=True, rtti=True,
+    "stdnew": dict(arm_only=True, arm32_only=True, mmp="oss.FCL.sf.os.ossrv/genericopenlibs/cppstdlib/group/stdnew.mmp", cdriver=True, rtti=True,
                    # (STDCPP: __SYMBIAN_STDCPP_SUPPORT__ from the mmp; built with exceptions on as the GCCE flm does -- cxx_eh)
                    defs=["__SOFTFP="], own_new=True, own_newdel=True, cxx_eh=True, allow_wsd=True,
                    supcxx_drop=["eh_exception.o", "new_handler.o"],
                    extra=["toolchain/shims/stdcpp_board/stdnew_nothrow.cpp"]),   # (exception.cpp / set_new_handler.cpp define them)
     # libstdcppv5.dll (UID3 0x20017610): the Standard C++ library (STLport 5) SDK apps built with the STDCPP plug-in import
-    "libstdcppv5": dict(arm_only=True, mmp="oss.FCL.sf.os.ossrv/genericopenlibs/cppstdlib/group/libstdcpp.mmp", cdriver=True, allow_wsd=True,
+    "libstdcppv5": dict(arm_only=True, arm32_only=True, mmp="oss.FCL.sf.os.ossrv/genericopenlibs/cppstdlib/group/libstdcpp.mmp", cdriver=True, allow_wsd=True,
                         static_ctors=True, rtti=True, defs=["__SOFTFP="], own_new=True,
                         # the stream classes' typeinfo/vtables/VTTs (STLport's GCC config skips the library's forced
                         # instantiations; SDK apps import them -- std::stringstream died EUSRNIMP)
@@ -2413,13 +2415,13 @@ COMPONENTS = {
                         **{"def": "oss.FCL.sf.os.cellularsrv/telephonyserverplugins/licenseetsystub/licensee_tsy_stub/eabi/licenseetsyu.def"}),
     # kernelhwsrv/kernel/eka/compsupp mmps, built with GCC. The BUILTIN entries of the same names stay the link-time
     # providers (their .def = the frozen ordinals these DLLs export)
-    "scppnwdl": dict(arm_only=True, mmp=KHS + "symcpp/scppnwdl.mmp",
+    "scppnwdl": dict(arm_only=True, arm32_only=True, mmp=KHS + "symcpp/scppnwdl.mmp",
                  own_newdel=True,
                  # the compilers' own pre-include (GCCE/RVCT preinclude symcpp.h: std::nothrow_t + the nothrow overloads)
                  flags=["-include", os.path.join(SYMBIAN, "symbian-2010", KHS, "symcpp/symcpp.h")], **{"def": KHS + "eabi/scppnwdlu.def"}),
     # drtaeabi: ARM's EHABI reference sources + the Symbian glue of the release, built with GCC (src/phorepoc/compsupp/
     # are libsupc++'s / libgcc's. eh_dll: the DLL itself uses C++ exceptions (try/catch in __cxa_end_catch)
-    "drtaeabi": dict(arm_only=True, mmp=os.path.join(OS_ROOT, "src/phorepoc/compsupp/drtaeabi.mmp"), eh_dll=True, rtti=True, own_newdel=True,
+    "drtaeabi": dict(arm_only=True, arm32_only=True, mmp=os.path.join(OS_ROOT, "src/phorepoc/compsupp/drtaeabi.mmp"), eh_dll=True, rtti=True, own_newdel=True,
                      own_rtti_rt=True, own_crt=True, gcc_exports=True, allow_wsd=True,
                      supcxx_drop=["new_*.o", "del_*.o"],
                      flags=["-include", os.path.join(OS_ROOT, "src/phorepoc/compsupp/symaehabi/compsupp_pre.h")],
@@ -2427,12 +2429,12 @@ COMPONENTS = {
     # dfpaeabi: the release's mmp is no_extras.cpp + RVCT's f_t_p.l; the soft-float helpers here are libgcc's
     "dfpaeabi": dict(mmp=KHS + "rvct/dfpaeabi.mmp", gcc_exports=True, rtti=False, **{"def": KHS + "eabi/dfpaeabiu.def"}),
     # drtrvct2_2: the RVCT 2.2 runtime applications built with RVCT 2.2 import (src/phorepoc/compsupp/drtrvct2_2.cpp)
-    "drtrvct2_2": dict(arm_only=True, mmp=os.path.join(OS_ROOT, "src/phorepoc/compsupp/drtrvct2_2.mmp"), own_newdel=True, rtti=False,
+    "drtrvct2_2": dict(arm_only=True, arm32_only=True, mmp=os.path.join(OS_ROOT, "src/phorepoc/compsupp/drtrvct2_2.mmp"), own_newdel=True, rtti=False,
                        flags=["-include", os.path.join(SYMBIAN, "symbian-2010", KHS, "symcpp/symcpp.h")],
                        **{"def": KHS + "eabi/drtrvct2_2u.def"}),
     # dfprvct2_2: the RVCT 2.2 floating-point runtime (the release links ARM's proprietary fplib; ours is written from its
     # behaviour: src/phorepoc/compsupp/dfprvct2_2.cpp). The 40 ordinals of the release's dfprvct2_2u.def
-    "dfprvct2_2": dict(arm_only=True, mmp=os.path.join(OS_ROOT, "src/phorepoc/compsupp/dfprvct2_2.mmp"), rom="dfprvct2_2.dll", rtti=False,
+    "dfprvct2_2": dict(arm_only=True, arm32_only=True, mmp=os.path.join(OS_ROOT, "src/phorepoc/compsupp/dfprvct2_2.mmp"), rom="dfprvct2_2.dll", rtti=False,
                        **{"def": KHS + "eabi/dfprvct2_2u.def"}),
     "simatktsy": dict(mmp="oss.FCL.sf.os.cellularsrv/telephonyserverplugins/licenseetsystub/simatk_tsy_stub/group/simatktsy.mmp", rom="simatktsy.dll",
                       **{"def": "oss.FCL.sf.os.cellularsrv/telephonyserverplugins/licenseetsystub/simatk_tsy_stub/eabi/SIMATKTSYu.def"}),
