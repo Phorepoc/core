@@ -353,7 +353,8 @@ COMPONENTS = {
     # OURS: user-side exception delivery test (a handled software exception + a handled page fault); SSM_TEST=pheexctest
     "pheexctest": dict(mmp=os.path.join(OS_ROOT, "src/pheexctest/pheexctest.mmp"), test=True),
     # OURS: the C++ exception runtime test (throw/unwind/catch/rethrow through pheeh.dll); SSM_TEST=phecxxtest
-    "phecxxtest": dict(mmp=os.path.join(OS_ROOT, "src/phecxxtest/phecxxtest.mmp"), test=True, cxx_eh=True),
+    # (arm_only: C++ exceptions in an EXE's own code are the ARM / LP64 builds' cxx_eh; x32 has them for DLLs, eh=True)
+    "phecxxtest": dict(mmp=os.path.join(OS_ROOT, "src/phecxxtest/phecxxtest.mmp"), test=True, cxx_eh=True, arm_only=True),
     # OURS: load probe (RLibrary pheeh.dll + RProcess phecxxtest.exe, results printed); SSM_TEST=phestarttest
     "phestarttest": dict(mmp=os.path.join(OS_ROOT, "src/phestarttest/phestarttest.mmp"), test=True),
     # "keyrouter.dll" (wsini KEYROUTERPLUGIN overrides) and LEAVES without it -- the NGA boot's EWsPanicFailedToInitialise
