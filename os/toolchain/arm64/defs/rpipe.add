@@ -1,0 +1,14 @@
+_ZN3Dll3TlsEv
+_ZN3Dll6SetTlsEPv
+_ZN3Dll7FreeTlsEv
+_ZN3Dll8FileNameER4TBufILi256EE
+_ZN5RPipe11ReqCompleteER14TRequestStatusi
+_ZN5RPipe4OpenERKS_10TOwnerType
+_ZN5RPipe4WaitERK7TDesC16R14TRequestStatusi
+_ZN5RPipe6CreateEi10TOwnerType
+_ZNK5RPipe10PipeHandleEv
+_ZdaPv
+_ZdlPv
+_Znam
+_Znwm
+_Znwmj

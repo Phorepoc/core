@@ -55,3 +55,13 @@ _ZdlPv
 _Znam
 _Znwm
 _Znwmj
+_ZN8ScanList17SetCurrentMaxSizeEj
+_ZN8ScanList4CopyEPvPKvj
+_ZN8ScanList6AppendEjPKh
+_ZN8ScanListC1Ejj
+_ZN8ScanListC1Ev
+_ZN8ScanListC2Ejj
+_ZN8ScanListC2Ev
+_ZN8ScanListD1Ev
+_ZN8ScanListD2Ev
+_ZNK8ScanList9CheckDataEPKh

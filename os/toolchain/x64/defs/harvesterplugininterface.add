@@ -1,0 +1,17 @@
+_E32Dll
+_E32Dll_Body
+_Z6E32Dllv
+_ZN16CHarvesterPlugin10ConstructLEv
+_ZN16CHarvesterPlugin14SetNextRequestENS_15THarvesterStateE
+_ZN16CHarvesterPlugin21SetDefaultPropertiesLER14CHarvesterData
+_ZN16CHarvesterPluginC1Ev
+_ZN3Dll3TlsEv
+_ZN3Dll6SetTlsEPv
+_ZN3Dll7FreeTlsEv
+_ZN3Dll8FileNameER4TBufILi256EE
+_ZTS16CHarvesterPlugin
+_ZdaPv
+_ZdlPv
+_Znam
+_Znwm
+_Znwmj
