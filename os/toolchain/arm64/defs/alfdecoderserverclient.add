@@ -1,0 +1,14 @@
+_ZN18CAlfEffectObserverC1Ev
+_ZN18CAlfEffectObserverC2Ev
+_ZN3Dll3TlsEv
+_ZN3Dll6SetTlsEPv
+_ZN3Dll7FreeTlsEv
+_ZN3Dll8FileNameER4TBufILi256EE
+_ZTI18CAlfEffectObserver
+_ZTS18CAlfEffectObserver
+_ZTV18CAlfEffectObserver
+_ZdaPv
+_ZdlPv
+_Znam
+_Znwm
+_Znwmj

@@ -1,0 +1,27 @@
+# euser.tus -- the euser translation units of the arm64 (AArch64 LP64) build, one per line: a path relative to
+# kernel/eka/euser, or @<path> relative to core's os/ (the arch's own runtime). The arch-neutral set is euser.mmh's.
+cbase/ub_*.cpp
+us_*.cpp
+locmapping.cpp
+maths/um_*.cpp
+epoc/up_*.cpp
+../common/array.cpp
+../common/des8.cpp
+../common/des16.cpp
+../common/alloc.cpp
+../common/heap_hybrid.cpp
+../common/debugfunction.cpp
+../common/mem.cpp
+../common/secure.cpp
+unicode/collate.cpp
+unicode/unicode.cpp
+unicode/unitable.cpp
+unicode/Compare.cpp
+epoc/x86/uc_realx.cpp
+epoc/x86/uc_exec.cpp
+@toolchain/x32/x64user/xu_realx.cpp
+@toolchain/arm64/exec_stubs.cpp
+@toolchain/arm64/user_arm64.cpp
+@toolchain/user64/atomics.cpp
+@toolchain/user64/ptrkey.cpp
+@toolchain/user64/rtti.cpp

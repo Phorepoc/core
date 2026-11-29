@@ -1,0 +1,14 @@
+_E32Dll
+_E32Dll_Body
+_ZN14RSysMonSession10DoMonitorLERK18CStartupPropertiesPK8RProcessi
+_ZN14RSysMonSession8ValidateERK18CStartupProperties
+_ZN3Dll3TlsEv
+_ZN3Dll6SetTlsEPv
+_ZN3Dll7FreeTlsEv
+_ZN3Dll8FileNameER4TBufILi256EE
+_ZNK14RSysMonSession27ChangeToOldStylePropertiesLERK21CSsmStartupProperties
+_ZdaPv
+_ZdlPv
+_Znam
+_Znwm
+_Znwmj

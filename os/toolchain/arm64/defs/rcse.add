@@ -1,0 +1,16 @@
+_ZN17CRCSEProfileEntryC1Ev
+_ZN17CRCSEProfileEntryC2Ev
+_ZN20CRCSEProfileRegistry16FindByServiceIdLEjR13RPointerArrayI17CRCSEProfileEntryE
+_ZN20CRCSEProfileRegistryC1Ev
+_ZN20CRCSEProfileRegistryC2Ev
+_ZN3Dll3TlsEv
+_ZN3Dll6SetTlsEPv
+_ZN3Dll7FreeTlsEv
+_ZN3Dll8FileNameER4TBufILi256EE
+_ZTV17CRCSEProfileEntry
+_ZTV20CRCSEProfileRegistry
+_ZdaPv
+_ZdlPv
+_Znam
+_Znwm
+_Znwmj

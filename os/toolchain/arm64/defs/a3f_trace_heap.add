@@ -1,0 +1,17 @@
+_ZN3Dll3TlsEv
+_ZN3Dll6SetTlsEPv
+_ZN3Dll7FreeTlsEv
+_ZN3Dll8FileNameER4TBufILi256EE
+_ZN9TraceHeap10iTraceHeapE
+_ZN9TraceHeap10iTraceMaskE
+_ZN9TraceHeap11iTraceLevelE
+_ZN9TraceHeap12IsBelowLevelEj
+_ZN9TraceHeap12SetTraceMaskEj
+_ZN9TraceHeap8IsMaskOnEj
+_ZN9TraceHeap8SetLevelEj
+_ZN9TraceHeap8iApiOnlyE
+_ZdaPv
+_ZdlPv
+_Znam
+_Znwm
+_Znwmj

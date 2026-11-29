@@ -14,3 +14,6 @@ open4all
 mesa-symbian
 \blima\b
 hildon-ui
+# 2010 source text copied unchanged into the LP64 copies (an SVG viewBox variable, a hash modulus)
+!os/toolchain/shims/lp64_src/symbian-2010/oss.FCL.sf.mw.svgt/svgtopt/SVG/SVGImpl/src/SVGAnimationBase.cpp
+!os/toolchain/shims/lp64_src/symbian-2010/oss.FCL.sf.os.textandloc/fontservices/fontstore/src/FNTSTORE.CPP

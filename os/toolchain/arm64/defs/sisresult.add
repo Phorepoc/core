@@ -1,0 +1,15 @@
+_ZN3Dll3TlsEv
+_ZN3Dll6SetTlsEPv
+_ZN3Dll7FreeTlsEv
+_ZN3Dll8FileNameER4TBufILi256EE
+_ZN3Swi19CInstallationResultC1Ev
+_ZN3Swi19CInstallationResultC2Ev
+_ZN3Swi19CInstallationResultD0Ev
+_ZN3Swi19CInstallationResultD1Ev
+_ZN3Swi19CInstallationResultD2Ev
+_ZTSN3Swi19CInstallationResultE
+_ZdaPv
+_ZdlPv
+_Znam
+_Znwm
+_Znwmj

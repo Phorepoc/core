@@ -1,0 +1,17 @@
+_ZN21CWAPISecuritySettings5LoadLEjRN8CommsDat11CMDBSessionE
+_ZN3Dll3TlsEv
+_ZN3Dll6SetTlsEPv
+_ZN3Dll7FreeTlsEv
+_ZN3Dll8FileNameER4TBufILi256EE
+_ZNK21CWAPISecuritySettings5SaveLEjRN8CommsDat11CMDBSessionE
+_ZTI21CWAPISecuritySettings
+_ZTI23CWAPISecuritySettingsUi
+_ZTS21CWAPISecuritySettings
+_ZTS23CWAPISecuritySettingsUi
+_ZTV21CWAPISecuritySettings
+_ZTV23CWAPISecuritySettingsUi
+_ZdaPv
+_ZdlPv
+_Znam
+_Znwm
+_Znwmj

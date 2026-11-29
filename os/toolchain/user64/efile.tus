@@ -1,0 +1,53 @@
+# efile.tus -- the translation units of efile.exe (the file server, TARGETTYPE exexp) for both 64-bit (LP64) builds, one
+# per line: a path relative to the kernelhwsrv checkout. The list is efile.mmp's, as the x32 build's
+# ../x32/efile_census_x32.sh, with two differences: the loader is the 2010 sfile/sf_lepoc.cpp (its LP64 copy loads
+# 64-bit images, sfile/p64ldr.inl; x32's own copy loads x86 E32 images), and kernel/eka/kernel/byte_pair.cpp (portable
+# C++) replaces the ARM assembler byte_pair.cia, as on x32.
+userlibandfileserver/fileserver/sfsrv/cl_file.cpp
+userlibandfileserver/fileserver/sfsrv/cl_cli.cpp
+userlibandfileserver/fileserver/sfsrv/cl_dir.cpp
+userlibandfileserver/fileserver/sfile/sf_amh.cpp
+userlibandfileserver/fileserver/sfile/sf_dat.cpp
+userlibandfileserver/fileserver/sfile/sf_debug.cpp
+userlibandfileserver/fileserver/sfile/sf_dir.cpp
+userlibandfileserver/fileserver/sfile/sf_drv.cpp
+userlibandfileserver/fileserver/sfile/sf_file.cpp
+userlibandfileserver/fileserver/sfile/sf_fmt.cpp
+userlibandfileserver/fileserver/sfile/sf_ldr.cpp
+userlibandfileserver/fileserver/sfile/sf_main.cpp
+userlibandfileserver/fileserver/sfile/sf_nbs.cpp
+userlibandfileserver/fileserver/sfile/sf_ses.cpp
+userlibandfileserver/fileserver/sfile/sf_svr.cpp
+userlibandfileserver/fileserver/sfile/sf_sys.cpp
+userlibandfileserver/fileserver/sfile/sf_utl.cpp
+userlibandfileserver/fileserver/sfile/sf_mnt.cpp
+userlibandfileserver/fileserver/sfile/sf_raw.cpp
+userlibandfileserver/fileserver/sfile/sf_prel.cpp
+userlibandfileserver/fileserver/sfile/sf_disk.cpp
+userlibandfileserver/fileserver/sfile/sf_request.cpp
+userlibandfileserver/fileserver/sfile/sf_ops.cpp
+userlibandfileserver/fileserver/sfile/sf_notify.cpp
+userlibandfileserver/fileserver/sfile/sf_thread.cpp
+userlibandfileserver/fileserver/sfile/sf_local.cpp
+userlibandfileserver/fileserver/sfile/sf_obj.cpp
+userlibandfileserver/fileserver/sfile/sf_ext.cpp
+userlibandfileserver/fileserver/sfile/sf_hash.cpp
+userlibandfileserver/fileserver/sfile/sf_plugin.cpp
+userlibandfileserver/fileserver/sfile/sf_plugin_ops.cpp
+userlibandfileserver/fileserver/sfile/sf_plugin_man.cpp
+userlibandfileserver/fileserver/sfile/Sf_plugin_util.cpp
+userlibandfileserver/fileserver/sfile/sf_cache_man.cpp
+userlibandfileserver/fileserver/sfile/sf_cache_client.cpp
+userlibandfileserver/fileserver/sfile/sf_file_cache.cpp
+userlibandfileserver/fileserver/sfile/sf_memory_man.cpp
+userlibandfileserver/fileserver/sfile/sf_memory_client.cpp
+userlibandfileserver/fileserver/sfile/sf_plugin_shim.cpp
+userlibandfileserver/fileserver/sfile/sf_notifier_handlers.cpp
+userlibandfileserver/fileserver/sfile/sf_pool.cpp
+userlibandfileserver/fileserver/sfile/sf_lepoc.cpp
+userlibandfileserver/fileserver/sfile/sf_inflate.cpp
+userlibandfileserver/fileserver/sfile/sf_cache.cpp
+userlibandfileserver/fileserver/sfile/sf_decomp.cpp
+userlibandfileserver/fileserver/sfile/sf_pgcompr.cpp
+userlibandfileserver/fileserver/srom/sr_rom.cpp
+kernel/eka/kernel/byte_pair.cpp

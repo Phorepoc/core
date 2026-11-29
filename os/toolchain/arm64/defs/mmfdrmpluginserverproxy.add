@@ -1,0 +1,14 @@
+_ZN14CMmfIpcSession7CreateLERK13CMmfIpcServer
+_ZN14CMmfIpcSession7CreateLEv
+_ZN3Dll3TlsEv
+_ZN3Dll6SetTlsEPv
+_ZN3Dll7FreeTlsEv
+_ZN3Dll8FileNameER4TBufILi256EE
+_ZNK13CMmfIpcServer11NewSessionLERK8TVersionRK9RMessage2
+_ZTV13CMmfIpcServer
+_ZTV14CMmfIpcSession
+_ZdaPv
+_ZdlPv
+_Znam
+_Znwm
+_Znwmj

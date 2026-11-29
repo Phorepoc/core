@@ -1,0 +1,24 @@
+# efsrv.tus -- the translation units of efsrv.dll (the file server client) for both 64-bit (LP64) builds, one per line:
+# a path relative to the kernelhwsrv checkout. The list is efsrv.mmh's (the same as the x32 build's
+# ../x32/efsrv_census_x32.sh). A source with a copy below ../shims/lp64_src/kernelhwsrv compiles from that copy.
+userlibandfileserver/fileserver/sfsrv/cl_cdir.cpp
+userlibandfileserver/fileserver/sfsrv/cl_cli.cpp
+userlibandfileserver/fileserver/sfsrv/cl_debug.cpp
+userlibandfileserver/fileserver/sfsrv/cl_dir.cpp
+userlibandfileserver/fileserver/sfsrv/cl_drive.cpp
+userlibandfileserver/fileserver/sfsrv/cl_entry.cpp
+userlibandfileserver/fileserver/sfsrv/cl_file.cpp
+userlibandfileserver/fileserver/sfsrv/cl_find.cpp
+userlibandfileserver/fileserver/sfsrv/cl_fman.cpp
+userlibandfileserver/fileserver/sfsrv/cl_fmt.cpp
+userlibandfileserver/fileserver/sfsrv/cl_fraw.cpp
+userlibandfileserver/fileserver/sfsrv/cl_ftext.cpp
+userlibandfileserver/fileserver/sfsrv/cl_main.cpp
+userlibandfileserver/fileserver/sfsrv/cl_parse.cpp
+userlibandfileserver/fileserver/sfsrv/cl_scan.cpp
+userlibandfileserver/fileserver/sfsrv/cl_insecure.cpp
+userlibandfileserver/fileserver/sfsrv/cl_plugin.cpp
+userlibandfileserver/fileserver/sfsrv/cl_blockmap.cpp
+userlibandfileserver/fileserver/sfsrv/cl_clamp.cpp
+userlibandfileserver/fileserver/sfsrv/cl_shim.cpp
+userlibandfileserver/fileserver/sfsrv/cl_notification.cpp

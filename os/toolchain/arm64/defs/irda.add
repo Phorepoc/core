@@ -1,0 +1,16 @@
+_ZN12TIASResponse12SetToIntegerEj
+_ZN12TIASResponse13SetToOctetSeqERK6TDesC8
+_ZN12TIASResponse15SetToCharStringERK6TDesC8
+_ZN12TIASResponse15SetToCharStringERK7TDesC16
+_ZN32RIrdaDiscoveryResponseSuppressor15DefineAndSetKeyEi
+_ZN3Dll3TlsEv
+_ZN3Dll6SetTlsEPv
+_ZN3Dll7FreeTlsEv
+_ZN3Dll8FileNameER4TBufILi256EE
+_ZN8IrdaUtil5PanicE10TIrdaPanic
+_ZNK13TIrdaSockAddr7addrPtrEv
+_ZdaPv
+_ZdlPv
+_Znam
+_Znwm
+_Znwmj

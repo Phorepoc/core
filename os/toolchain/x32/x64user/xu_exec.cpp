@@ -47,9 +47,15 @@ NAKED TInt Exec::UTraceOut(TUint32 /*a0*/, TUint32 /*a1*/, const BTrace::SExecEx
 NAKED void ExitCurrentThread(TExitType /*aType*/, TInt /*aReason*/, const TDesC8* /*aCategory*/)
 	{
 	X64_EXEC_NUM(EExecThreadKill);
+#ifdef __LP64__		// x86-64 LP64: aCategory is a 64-bit pointer
+	__asm__("mov ebx, esi\n"
+			"mov rsi, rdx\n"
+			"mov edx, edi\n"
+#else
 	__asm__("mov ebx, esi\n"
 			"mov esi, edx\n"
 			"mov edx, edi\n"
+#endif
 			"mov ecx, 0xffff8001\n"			// KCurrentThreadHandle
 			"int 0x21\n"
 			"ud2\n");

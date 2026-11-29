@@ -1,0 +1,15 @@
+_ZN20CAccConfigFileParser10ConstructLERK7TDesC16
+_ZN20CAccConfigFileParser11ParseNamesLERKjR6RArrayIjE
+_ZN20CAccConfigFileParser15ParseSubblocksLERKyR6RArrayIyE
+_ZN20CAccConfigFileParser9BitNumberEy
+_ZN20CAccConfigFileParserC1Ev
+_ZN20CAccConfigFileParserC2Ev
+_ZN3Dll3TlsEv
+_ZN3Dll6SetTlsEPv
+_ZN3Dll7FreeTlsEv
+_ZN3Dll8FileNameER4TBufILi256EE
+_ZdaPv
+_ZdlPv
+_Znam
+_Znwm
+_Znwmj

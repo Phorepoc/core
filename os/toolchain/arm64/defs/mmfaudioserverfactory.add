@@ -1,0 +1,14 @@
+_ZN14CleanupReleaseI16MAudioSvrServiceE7ReleaseEPv
+_ZN22CMMFAudioServerFactory10ConstructLEv
+_ZN22CMMFAudioServerFactoryC1Ev
+_ZN22CMMFAudioServerFactoryC2Ev
+_ZN22CleanupResetAndDestroyI13RPointerArrayI26CImplementationInformationEE15ResetAndDestroyEPv
+_ZN3Dll3TlsEv
+_ZN3Dll6SetTlsEPv
+_ZN3Dll7FreeTlsEv
+_ZN3Dll8FileNameER4TBufILi256EE
+_ZdaPv
+_ZdlPv
+_Znam
+_Znwm
+_Znwmj

@@ -1,0 +1,6 @@
+# hal.tus -- the translation units of hal.dll (the user-side HAL client) for both 64-bit (LP64) builds, one per line: a
+# path relative to the kernelhwsrv checkout (as ../x32/hal_census_x32.sh). The build adds the two tables halcfg.pl
+# generates from the board's hal/values.hda and hal/config.hcf (a core build without a board: the 2010 template
+# variant's, bsptemplate/asspandvariant/template_variant/hal).
+halservices/hal/src/hal_main.cpp
+halservices/hal/src/userhal.cpp
