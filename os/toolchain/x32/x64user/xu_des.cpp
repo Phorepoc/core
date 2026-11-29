@@ -156,7 +156,11 @@ TUint8* TFormatDirective::CalculateDataPointer(const TUint8* aDataPtr,TInt aInde
 	while(numParams--)
 		{
 		TInt alignMask = (4<<(paramInfo&EMaskForAlignmentShift))-1;
+#ifdef __LP64__
+		aDataPtr = (TUint8*)(((TLinAddr)aDataPtr+alignMask)&~(TLinAddr)alignMask);
+#else
 		aDataPtr = (TUint8*)(((TInt)aDataPtr+alignMask)&~alignMask);
+#endif
 		if(!aIndex--)
 			break;
 		aDataPtr += paramInfo&EMaskForParameterSize;

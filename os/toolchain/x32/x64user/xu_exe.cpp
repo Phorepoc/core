@@ -75,7 +75,11 @@ __attribute__((naked, section(".text.entry"))) TInt _E32Startup()
 			"cmp ebx, 2\n"				// +16
 			"jae 1f\n"
 			"mov edi, ebx\n"
+#ifdef __LP64__
+			"mov rsi, rsp\n"			// x86-64 LP64: the full stack pointer
+#else
 			"mov esi, esp\n"
+#endif
 			"and rsp, -16\n"
 			"call X64U_RunThread\n"
 			"1:\n"
