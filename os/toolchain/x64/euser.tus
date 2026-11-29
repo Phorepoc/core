@@ -51,6 +51,7 @@ us_gcc.cpp
 ../common/heap_hybrid.cpp
 ../common/debugfunction.cpp
 ../common/secure.cpp
+../common/gcchelp.cpp
 maths/um_asin.cpp
 maths/um_atan.cpp
 maths/um_dtor.cpp
