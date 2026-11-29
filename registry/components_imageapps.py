@@ -19,24 +19,10 @@ for _d in ("group", "Common/Inc", "Common/inc", "EngInc", "IEBgps/inc", "IEBgpCl
 
 
 # Photo Browser's own registration lists no data types, so it is no candidate of Default applications > View images and File Manager
-# cannot hand it a picture. Its mmp is re-written next to the original (same folder, so every relative path stays right), with the
-# registration resource swapped for our patched copy (os/src/imageapps/PhotoBrowser_reg.rss: the JPEG types at High priority), which
-# is copied into the original's data/ folder too: the build runs on the host and in containers, where our os/ tree has other paths.
-_PB_MMP_SRC = os.path.join(_PBD, "group", "Imagic.mmp")
-_PB_MMP = _PB + "group/Imagic_phe.mmp"
-_PB_REG_SRC = os.path.join(OS_ROOT, "src/imageapps/PhotoBrowser_reg.rss")
-if os.path.isfile(_PB_MMP_SRC) and os.path.isfile(_PB_REG_SRC):
-    import re as _re
-    _t = open(_PB_MMP_SRC, encoding="latin-1", newline="").read()
-    _t2 = _re.sub(r"(?im)^(START RESOURCE\s+)PhotoBrowser_reg\.rss", lambda m: m.group(1) + "PhotoBrowser_phe_reg.rss", _t)
-    assert _t2 != _t, "Imagic.mmp: no PhotoBrowser_reg.rss resource to swap"
-    for _dst, _txt in ((os.path.join(_PBD, "group", "Imagic_phe.mmp"), _t2),
-                       (os.path.join(_PBD, "data", "PhotoBrowser_phe_reg.rss"), open(_PB_REG_SRC, encoding="latin-1", newline="").read())):
-        try:
-            if not os.path.isfile(_dst) or open(_dst, encoding="latin-1", newline="").read() != _txt:
-                open(_dst, "w", encoding="latin-1", newline="").write(_txt)
-        except OSError:
-            pass
+# cannot hand it a picture. Its registration source is swapped for our patched copy (os/src/imageapps/PhotoBrowser_reg.rss: the JPEG
+# types at High priority) through the build's rss_delta; the original's directory stays on the include path. Nothing is written into
+# the Symbian source tree (read-only in CI: the earlier rewritten Imagic_phe.mmp beside the original never existed there).
+_PB_MMP = _PB + "group/Imagic.mmp"
 
 COMPONENTS = {
     # --- Photo Browser ("Imagic"): Avkon + GLES 1.x; engine = ieutils (common) < iebgps (thumbnail server) < iebgpclient < ieengine
@@ -44,7 +30,7 @@ COMPONENTS = {
     "iebgps": dict(mmp=_PB + "IEBgps/group/IEBgps.mmp", flags=_PB_INC, drop=["IETNGenerator.cpp"], extra=["src/imageapps/IETNGenerator.cpp"], **{"def": os.path.join(OS_ROOT, "src/imageapps/iebgps.def")}),
     "iebgpclient": dict(mmp=_PB + "IEBgpClient/group/IEBgpClient.mmp", flags=_PB_INC, drop=["IEImagicGBPSAO.cpp"], extra=["src/imageapps/IEImagicGBPSAO.cpp"], **{"def": os.path.join(OS_ROOT, "src/imageapps/iebgpclient.def")}),
     "ieengine": dict(mmp=_PB + "group/IEEngine.mmp", flags=_PB_INC, drop=["IEBgpsController.cpp"], extra=["src/imageapps/IEBgpsController.cpp"], **{"def": os.path.join(OS_ROOT, "src/imageapps/ieengine.def")}),
-    "photobrowser": dict(mmp=_PB_MMP, flags=_PB_INC + ["-fpermissive", "-include", os.path.join(OS_ROOT, "src/imageapps/ImagicAppUi.h")],
+    "photobrowser": dict(mmp=_PB_MMP, rss_delta={"photobrowser_reg.rss": "src/imageapps/PhotoBrowser_reg.rss"}, flags=_PB_INC + ["-fpermissive", "-include", os.path.join(OS_ROOT, "src/imageapps/ImagicAppUi.h")],
                      drop=["DrawUtility.cpp", "ImagicContainerBrowser.cpp", "ImagicAppUi.cpp", "ImagicApp.cpp"],   # patched copies: implicit int, a case label crossing an initialization; ImagicAppUi(.h/.cpp): opens the one picture File Manager passes (PHOREPOC PATCH; the header is force-included so it wins over AppInc/)
                      extra=["src/imageapps/DrawUtility.cpp", "src/imageapps/ImagicContainerBrowser.cpp", "src/imageapps/ImagicAppUi.cpp", "src/imageapps/ImagicApp.cpp"]),
     # --- the imaging framework's test viewer, re-made in Avkon (its Techview UI libraries are not in the OS)

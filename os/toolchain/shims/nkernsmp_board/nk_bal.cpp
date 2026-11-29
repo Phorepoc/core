@@ -16,8 +16,8 @@
 // The Phorepoc Authors
 //
 // OURS: a copy of kernel/eka/nkernsmp/nk_bal.cpp (oss.FCL.sf.os.kernelhwsrv) with ONE change, in
-// TScheduler::ReBalance's heavy-thread loop (search "OURS (2026-11-22)"). The kernel builds (adaptation-a64
-// nkernsmp_compile_check.sh, adaptation-x32 build_nkernsmp_link.sh) compile this file instead of the mirror's.
+// TScheduler::ReBalance's heavy-thread loop (search "OURS (2026-11-22)"). The boards' SMP kernel builds
+// compile this file instead of the mirror's.
 //
 // Description:
 // e32\nkernsmp\nk_bal.cpp
