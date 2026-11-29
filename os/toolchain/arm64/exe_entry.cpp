@@ -3,8 +3,6 @@
 // Portions Copyright (c) Nokia Corporation and/or its subsidiary(-ies)
 // exe_entry.cpp -- eexe.lib for AArch64 LP64 (euser/epoc/x86/uc_exe.cia + uc_exe.cpp): _E32Startup,
 // RunThread and the user-exception resume, linked INTO each EXE (they call the EXE's E32Main), not into euser.dll.
-// Split out of ua_arm64.cpp when euser became a DLL.
-// AArch64). not-read: n/a.
 #include <e32svr.h>
 #include <u32exec.h>
 #include "us_std.h"
@@ -60,7 +58,16 @@ extern "C" void _E32Startup(TUintPtr aReason, SThreadCreateInfo* aInfo)
 typedef void (*TCtor)();
 extern "C" TCtor __init_array_start[] __attribute__((weak, visibility("hidden")));
 extern "C" TCtor __init_array_end[] __attribute__((weak, visibility("hidden")));
-static void GlobalDestructorFunc() {}		// the EXE's static destructors are not run yet
+extern "C" TCtor __fini_array_start[] __attribute__((weak, visibility("hidden")));
+extern "C" TCtor __fini_array_end[] __attribute__((weak, visibility("hidden")));
+// uc_exe.cpp globalDestructorFunc(): the EXE's static destructors, last constructed first. Built
+// -fno-use-cxa-atexit, g++ puts a file-scope object's destructor call in .fini_array (pdk lp64_init.ld names its
+// bounds); the main thread's exit calls this through the KGlobalDestructorTlsKey slot set below.
+static void GlobalDestructorFunc()
+	{
+	for (TCtor* d = __fini_array_end; d > __fini_array_start; )
+		(*--d)();
+	}
 extern "C" void RunThread(TBool aNotFirst, SThreadCreateInfo& aInfo)
 	{
 	SStdEpocThreadCreateInfo& cinfo = (SStdEpocThreadCreateInfo&)aInfo;

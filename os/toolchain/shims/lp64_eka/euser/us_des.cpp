@@ -111,7 +111,7 @@ void TFormatDirective::AppendParameter(TInt aSizeOfParameterInBytes, TInt aParam
 #if defined(__SYMBIAN_LP64__)
 	if (aParameterAlignment&0x100)
 		{
-		aSizeOfParameterInBytes|=2;	// floating-point class (F55)
+		aSizeOfParameterInBytes|=2;	// floating-point class
 		aParameterAlignment&=0xFF;
 		}
 #endif
