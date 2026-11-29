@@ -1,9 +1,9 @@
 # Copyright The Phorepoc Authors
 # SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
 
-# build.yml -- build core alone for each architecture on a push and publish the build tree as the image
-# ghcr.io/<owner>/core-<arch>:<commit> (+ :main). Boards start their builds from it (pdk board-image.yml,
-# docs/layering.md), so they only build what they add.
+# build.yml -- build core alone for each architecture (x32 and arm; arm64 and x64, the 64-bit ones) on a push and publish
+# the build tree as the image ghcr.io/<owner>/core-<arch>:<commit> (+ :main). Boards start their builds from it (pdk
+# board-image.yml, docs/layering.md), so they only build what they add.
 name: build
 
 on:
@@ -26,6 +26,23 @@ jobs:
       arch: ${{ matrix.arch }}
       images: false
       publish_layer: true
+    permissions:
+      contents: read
+      packages: write
+
+  # the 64-bit (LP64) architectures, being brought up: core-arm64 and core-x64 are published even when components fail
+  # (allow_failures; a job that calls a workflow cannot carry continue-on-error), so the 32-bit layers stay the verdict
+  layer64:
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [arm64, x64]
+    uses: Phorepoc/pdk/.github/workflows/board-image.yml@main
+    with:
+      arch: ${{ matrix.arch }}
+      images: false
+      publish_layer: true
+      allow_failures: true
     permissions:
       contents: read
       packages: write
