@@ -314,6 +314,7 @@ private:
 	TBool iFrameLog;						// wsini PHECOMPFRAMELOG: one log line per composed frame (the key-to-frame latency measurement)
 	TUint32 iComposeTicks, iComposeMax, iComposes;	// FastCounter time spent in Compose() since the last summary
 	TUint32 iR50EndTicks, iR50Ends;			// round 50 (test): of that, the time in the final Next()->End (libWFC)
+	TUint32 iR51Begin, iR51Clear, iR51Rest, iR51Loop, iR51LoopStart, iR51N;	// round 51 (test): the stages before End
 	TUint32 iLastSummary;					// User::NTickCount of the last summary
 	};
 
@@ -1032,7 +1033,9 @@ void CPheCompStage::Compose(TRequestStatus* aFinished)
 			}
 		dirty.Copy(all);
 		}
+	const TUint32 r51a = User::FastCounter();	// round 51 (test): Begin, Clear, the rest layer, the group loop
 	Next()->Begin(&dirty);
+	const TUint32 r51b = User::FastCounter();
 	// the next stage's context is shared: the window server's text cursor (MWsTextCursor, resolved from the next stage) draws in window
 	// coordinates and leaves the window's origin set -- a group composed with that origin lands that far down (the editors' 42 px)
 	iNextGc->SetOrigin(TPoint(0, 0));
@@ -1042,9 +1045,12 @@ void CPheCompStage::Compose(TRequestStatus* aFinished)
 	iNextGc->SetBrushStyle(MWsGraphicsContext::ESolidBrush);
 	iNextGc->SetBrushColor((iDbg & 2) ? TRgb(255, 0, 0, 255) : TRgb(0, 0, 0, 255));
 	iNextGc->Clear();
+	const TUint32 r51c = User::FastCounter();
 	iNextGc->SetDrawMode(MWsGraphicsContext::EDrawModePEN);
 	if (!(iDbg & 1))
 		iSources->DrawResource(iRestSource, screen, screen);
+	const TUint32 r51d = User::FastCounter();
+	iR51Begin += r51b - r51a; iR51Clear += r51c - r51b; iR51Rest += r51d - r51c; iR51LoopStart = r51d;
 	// a group placed smaller than the screen (R2): the rest of the screen is black, not the root window's white
 	if (!tiling)
 		for (TInt o = 0; o < iOrderCount; ++o)
@@ -1131,6 +1137,8 @@ void CPheCompStage::Compose(TRequestStatus* aFinished)
 	if (!(iComposed++ & 0x3f))
 		RDebug::Printf("PH: [phecomp] composed #%u: %d groups, tiling %d", iComposed, iOrderCount, tiling);
 	const TUint32 r50t = User::FastCounter();	// round 50 (test): the wfc End inside Compose
+	iR51Loop += r50t - iR51LoopStart;
+	++iR51N;
 	Next()->End(aFinished);
 	iR50EndTicks += User::FastCounter() - r50t;
 	++iR50Ends;
@@ -1187,6 +1195,10 @@ void CPheCompStage::Summary()
 	RDebug::Printf("PH: [r50] of the compose: wfc End avg %u us in %u, the rest (setup + DrawResource loop) avg %u us",
 				   iR50Ends ? iR50EndTicks / iR50Ends / perUs : 0, iR50Ends,
 				   (iComposes && iComposeTicks > iR50EndTicks) ? (iComposeTicks - iR50EndTicks) / iComposes / perUs : 0);
+	if (iR51N)
+		RDebug::Printf("PH: [r51] per compose (%u): Begin %u us, Clear %u us, rest layer %u us, group loop %u us", iR51N,
+					   iR51Begin / iR51N / perUs, iR51Clear / iR51N / perUs, iR51Rest / iR51N / perUs, iR51Loop / iR51N / perUs);
+	iR51Begin = iR51Clear = iR51Rest = iR51Loop = iR51N = 0;
 	iR50EndTicks = iR50Ends = 0;
 	iComposeTicks = iComposeMax = iComposes = 0;
 	iFramesLogged = iFrames;
