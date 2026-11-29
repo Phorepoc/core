@@ -110,7 +110,7 @@ int _dl_find_object(void* aPc, dl_find_object_* aResult)
 	return 0;
 	}
 // The board GCC's archives are built with outline atomics (Debian aarch64): libgcc's helpers ask the kernel's hwcaps once.
-// 0 = no LSE, the LL/SC path -- ARMv8.0, the PinePhone's A53. (The libsupc++ formatter, unused by the ABI half, needs
+// 0 = no LSE, the LL/SC path -- ARMv8.0 cores such as the Cortex-A53. (The libsupc++ formatter, unused by the ABI half, needs
 // std::__throw_out_of_range_fmt from libstdc++.)
 unsigned long __getauxval(unsigned long) { return 0; }
 #if defined(__aarch64__)

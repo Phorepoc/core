@@ -46,7 +46,7 @@ __attribute__((noinline)) static TInt Rethrow()
 GLDEF_C TInt E32Main()
 	{
 	// started with the first SSM list, the test waits 40 s so a death in the first throw still lands in the newest part
-	// of a keep-the-newest boot log (the 64-bit PinePhone's slot B trial)
+	// of a keep-the-newest boot log (a phone's trial boot slot)
 	User::After(40000000);
 	RDebug::Printf("PHECXXTEST start");
 	TInt typed = 0, any = 0, outer = 0;
@@ -58,7 +58,7 @@ GLDEF_C TInt E32Main()
 	try { Rethrow(); }
 	catch (TInt v) { outer = v; }
 	// the result is repeated every 2 s for 2 minutes: a board whose boot log is a keep-the-newest RAM ring (the 64-bit
-	// PinePhone's slot B trial, replayed from SD) would otherwise lose one early line
+	// a phone's trial boot, replayed from storage) would otherwise lose one early line
 	const TBool pass = typed == 42 && dtors == 2 && any == 1 && outer == 7;
 	for (TInt i = 0; i < 60; ++i)
 		{
