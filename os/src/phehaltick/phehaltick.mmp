@@ -1,0 +1,15 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
+
+// phehaltick: checks the HAL's timer attributes against the kernel (ENanoTickPeriod against NTickCount over 2 s,
+// EFastCounterFrequency against FastCounter). Started by SSM at boot (SSM_TEST=phehaltick); lines on the debug port.
+TARGET			phehaltick.exe
+TARGETTYPE		exe
+UID				0x1000007a 0xE701579A
+CAPABILITY		None
+VENDORID		0
+OS_LAYER_SYSTEMINCLUDE_SYMBIAN
+SOURCEPATH		.
+SOURCE			phehaltick.cpp
+LIBRARY			euser.lib hal.lib
+SMPSAFE

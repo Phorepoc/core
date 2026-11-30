@@ -350,6 +350,9 @@ COMPONENTS = {
     "phemodetest": dict(mmp=os.path.join(OS_ROOT, "src/phemodetest/phemodetest.mmp"), test=True),
     # OURS: R2e test client: a native group (asks for screen mode 0, draws a full-screen grid); SSM_TEST=phenative
     "phenative": dict(mmp=os.path.join(OS_ROOT, "src/phenative/phenative.mmp"), test=True),
+    # OURS: the HAL timer attributes against the kernel (ENanoTickPeriod x NTickCount, FastCounter / EFastCounterFrequency
+    # over 2 s); SSM_TEST=phehaltick
+    "phehaltick": dict(mmp=os.path.join(OS_ROOT, "src/phehaltick/phehaltick.mmp"), test=True),
     # OURS: user-side exception delivery test (a handled software exception + a handled page fault); SSM_TEST=pheexctest
     "pheexctest": dict(mmp=os.path.join(OS_ROOT, "src/pheexctest/pheexctest.mmp"), test=True),
     # OURS: the C++ exception runtime test (throw/unwind/catch/rethrow through pheeh.dll); SSM_TEST=phecxxtest
