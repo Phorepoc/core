@@ -27,6 +27,10 @@
 #include <e32debug.h>
 #include <hal.h>
 #include "../sfopenvg_board/ph_scratch.h"	// staging buffers: one cached block, no per-upload commit/decommit
+// VG handles (the paint, the path) -> objects: the LP64 build's handles are 32-bit window offsets (lp64_helpers.h)
+#ifndef PHE_WSP
+#define PHE_WSP(h) ((void*)(h))
+#endif
 // per-draw timing (an exec per User::FastCounter: ~10% of alfredserver in a game) only in ALF_TIMING builds
 #ifndef PH_FB_NOW
 #ifdef PH_RI_TIMING
@@ -649,7 +653,7 @@ static bool PhRiFastDrawImageImpl(VGContext* c, Image* img, const Matrix3x3& m)
 	if (c->m_masking || c->m_colorTransform)
 		{ PhDeny(0); ok = false; }
 	// VG_DRAW_IMAGE_MULTIPLY with a solid colour paint = the image times the paint colour (Hitchcock's opacity / tint)
-	Paint* paint = (Paint*)c->m_fillPaint;
+	Paint* paint = (Paint*)PHE_WSP(c->m_fillPaint);
 	bool multiply = false;
 	if (ok && c->m_imageMode == VG_DRAW_IMAGE_MULTIPLY)
 		{
@@ -1189,7 +1193,7 @@ bool PhRiFastFillRect(VGContext* c, VGPath vgpath, const Matrix3x3& m, VGbitfiel
 	if (paintModes != VG_FILL_PATH) { ++gFillDeny[0]; return false; }
 	if (c->m_masking || c->m_colorTransform || !m.isAffine()) { ++gFillDeny[1]; return false; }
 	if (c->m_blendMode != VG_BLEND_SRC && c->m_blendMode != VG_BLEND_SRC_OVER) { ++gFillDeny[2]; return false; }
-	Paint* paint = (Paint*)c->m_fillPaint;
+	Paint* paint = (Paint*)PHE_WSP(c->m_fillPaint);
 	const bool grad = paint && paint->m_paintType == VG_PAINT_TYPE_LINEAR_GRADIENT;
 	if (!paint || (paint->m_paintType != VG_PAINT_TYPE_COLOR && !grad))
 		{
@@ -1208,7 +1212,7 @@ bool PhRiFastFillRect(VGContext* c, VGPath vgpath, const Matrix3x3& m, VGbitfiel
 	if (!dst->m_data || dsd.bitsPerPixel != 32 || dsd.redBits != 8 || dsd.greenBits != 8 || dsd.blueBits != 8 || dsd.alphaBits != 8 || !dsd.isPremultiplied() || dsd.isLuminance() || !dsd.isNonlinear())
 		{ ++gFillDeny[5]; return false; }
 	RIfloat cn[4][2];
-	if (!PhPathIsRect((Path*)vgpath, cn))
+	if (!PhPathIsRect((Path*)PHE_WSP(vgpath), cn))
 		{ ++gFillDeny[6]; return false; }
 	if (PhAbs(m[0].y) > 1e-3f || PhAbs(m[1].x) > 1e-3f)
 		{ ++gFillDeny[7]; return false; }
