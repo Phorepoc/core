@@ -7,6 +7,7 @@
 //   - (the exec stubs: exec_stubs.cpp; the EXE entry: exe_entry.cpp)
 //   - TTrap::Trap / User::Leave (a setjmp/longjmp of the AAPCS64 callee-saved registers into TTrap::iState).
 #include <e32svr.h>
+#include <e32debug.h>
 #include <e32atomics.h>
 #include <u32exec.h>
 #include "us_std.h"
@@ -169,6 +170,9 @@ EXPORT_C void User::Leave(TInt aReason)
 EXPORT_C void EmptyFunction() {}
 extern "C" EXPORT_C int __cxa_pure_virtual()
 	{
+	// a pure virtual call panics USER 0 like User::Invariant; the caller's return address names the call site
+	TUintPtr lr = (TUintPtr)__builtin_return_address(0);
+	RDebug::Printf("[purevirt] lr=%x%08x", (TUint)(lr >> 32), (TUint)lr);
 	User::Invariant();
 	return 0;
 	}
