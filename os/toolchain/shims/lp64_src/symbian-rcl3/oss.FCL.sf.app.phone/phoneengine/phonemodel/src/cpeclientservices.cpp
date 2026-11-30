@@ -58,17 +58,11 @@ CPEClientServices::CPEClientServices(
 // Symbian OS default constructor may leave.
 // -----------------------------------------------------------------------------
 //
-#if defined(__SYMBIAN_LP64__)
-#include <e32debug.h>	// LP64: step trace of the Phone Engine client services
-#define PHE_PE_STEP(n, e) RDebug::Printf("[pe] client services step %d: %d", (n), (TInt)(e))
-#else
-#define PHE_PE_STEP(n, e)
-#endif
 void CPEClientServices::ConstructL()
     {
     TEFLOGSTRING( KTAOBJECT, "PE CPEClientServices::ConstructL()" );
 
-    { TInt e = iPhoneServer.Connect( ); PHE_PE_STEP( 1, e ); User::LeaveIfError( e ); }
+    User::LeaveIfError( iPhoneServer.Connect( ) );
 
 	// Need to call CreateAll so that Phone Server creates all managers
 	// (f.ex. USSD manager). Otherwise USSD requests/notifications don't
@@ -76,13 +70,12 @@ void CPEClientServices::ConstructL()
     TRequestStatus phoneServerStatus;
     iPhoneServer.CreateAll( phoneServerStatus );
     User::WaitForRequest( phoneServerStatus );
-    PHE_PE_STEP( 2, phoneServerStatus.Int() );
     User::LeaveIfError( phoneServerStatus.Int() );
         
     iEmergency = CPhCltEmergencyCall::NewL( NULL );
     
     iCallNotifier = CPhCltCallNotify::NewL();
-    { TInt e = iCallNotifier->Open( iPhoneServer ); PHE_PE_STEP( 3, e ); User::LeaveIfError( e ); }
+    User::LeaveIfError( iCallNotifier->Open( iPhoneServer ) );
     
     iClientCallRequestMonitor = CPEClientCallRequestMonitor::NewL( 
         iModel, 
