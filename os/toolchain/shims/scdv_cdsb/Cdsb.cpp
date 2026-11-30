@@ -17,6 +17,10 @@
 #include <hal.h>
 #include <cdsb.h>
 #include <e32hal.h>
+#ifdef __SYMBIAN_LP64__
+#include <e32svr.h>
+#include <u32hal.h>
+#endif
 
 #ifdef SYMBIAN_GRAPHICS_GCE
 #undef __WINS__
@@ -68,7 +72,11 @@ private:
 
 private:
 #ifndef __WINS__
+#ifdef __SYMBIAN_LP64__
+	TLinAddr iVideoAddress;		// a 64-bit build: a full address (the TInt HAL attribute cannot carry one)
+#else
 	TInt    iVideoAddress;
+#endif
 #endif
 #ifdef SYMBIAN_GRAPHICS_GCE
     CScreenDeviceHelper iSurfaceUpdater;
@@ -264,7 +272,16 @@ TInt CGenericDirectScreenBitmap::DoCreate()
 	if (r1 == KErrNotSupported)
 		{
 		// EDisplayMemoryHandle is not supported, use the address instead
+#ifdef __SYMBIAN_LP64__
+		// a 64-bit build: the display HAL's screen info carries the address as a pointer
+		TPckgBuf<TScreenInfoV01> screen;
+		r1 = UserSvr::HalFunction(EHalGroupDisplay, EDisplayHalScreenInfo, &screen, NULL, iScreenNo);
+		if (r1 == KErrNone && !screen().iScreenAddressValid)
+			r1 = KErrNotSupported;
+		iVideoAddress = r1 == KErrNone ? (TLinAddr)screen().iScreenAddress : 0;
+#else
 		r1 = HAL::Get(iScreenNo, HALData::EDisplayMemoryAddress, iVideoAddress);
+#endif
 		if (r1!=KErrNone)
 			{
 			return r1;
@@ -287,7 +304,11 @@ TInt CGenericDirectScreenBitmap::DoCreate()
 			{
 			return r1;
 			}
+#ifdef __SYMBIAN_LP64__
+		iVideoAddress = (TLinAddr)iChunk.Base();
+#else
 		iVideoAddress = (TInt)iChunk.Base();
+#endif
 		iHasChunk = ETrue;
 		}
 	else  
