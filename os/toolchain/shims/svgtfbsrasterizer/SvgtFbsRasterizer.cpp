@@ -477,7 +477,7 @@ void CSvgtFbsRasterizer::RenderMaskL(CSvgtRegisteredBitmap& aPixMap, CFbsBitmap 
     VGImageFormat format = ( aPixMap.DisplayMode() == EGray256 ) ? VG_A_8 : VG_BW_1;
     
     aPixMap.BeginDataAccess();
-    TUint * data = (TUint*)((TUint)aPixMap.DataAddress() + ( KStride * ( aPixMap.SizeInPixels().iHeight - 1  ) ) );
+    TUint * data = (TUint*)((TUintPtr)aPixMap.DataAddress() + ( KStride * ( aPixMap.SizeInPixels().iHeight - 1  ) ) );
     vgReadPixels( data, -KStride, format, 0, 0, bitmapSize.iWidth, bitmapSize.iHeight );
 #ifdef PHOREPOC_RASTER_TRACE
     if (aIconHeader.GetIconColor() & 0xFFFFFF)
@@ -1352,3 +1352,5 @@ void CSvgtFbsRasterizer::DiskMaintain()
     RDebug::Printf("PH: [raster] disk cache maintain: flushed %d, files=%d bytes=%d evict=%d, %u ms", flushed,
                    iDiskIdx.Count(), iDiskBytes, iDiskEvict, (TUint)(User::NTickCount() - t0));
     }
+
+// LP64 H156

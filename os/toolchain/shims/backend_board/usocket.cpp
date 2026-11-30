@@ -90,7 +90,7 @@ void TUSockAddr::Set (const TAny* aBuf, TUint aLen)
 		return;
 		}
 	
-	const TUint dataOffset = (TUint)&((struct sockaddr *)0)->sa_data[0];
+	const TUint dataOffset = (TUintPtr)&((struct sockaddr *)0)->sa_data[0];
 	// aLen should be atleast have minimum size.
 	if (aLen < dataOffset)
 		{
@@ -212,7 +212,7 @@ EXPORT_C void TUSockAddr::Get(TAny* addr, unsigned long* len)
 		SetLength(0);
 		return;
 		}
-	const TUint dataOffset = (TUint)&((struct sockaddr *)0)->sa_data[0];
+	const TUint dataOffset = (TUintPtr)&((struct sockaddr *)0)->sa_data[0];
 	// aLen should be atleast have minimum size.
 	if (*len < dataOffset)
 		{
@@ -2355,3 +2355,7 @@ TInt CSocketDesc::GetActiveInterface( void *aParam)
     ifr->ifr_index  = opt().iZone[1]; //IAP_ID
     return KErrNone;
     }
+
+// LP64 H60
+
+// LP64 H60b

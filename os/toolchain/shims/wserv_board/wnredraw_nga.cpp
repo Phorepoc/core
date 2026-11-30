@@ -61,7 +61,7 @@ static void PhRawChunkProbe(MWsUiBuffer* aUb)
 	TUint8* b=c.Base(); TInt sz=c.Size();
 	TUint v[3]; const TInt xs[3]={20,180,340}, ys[3]={100,320,600};
 	for (TInt i=0;i<3;i++) { const TUint32* p=(const TUint32*)(b+first+ys[i]*stride+xs[i]*4); v[i]=*p; }
-	RDebug::Printf("PH: rawchunk base=%08x size=%x first=%x stride=%d px(20,100)=%08x px(180,320)=%08x px(340,600)=%08x", (TUint)b, sz, first, stride, v[0],v[1],v[2]);
+	RDebug::Printf("PH: rawchunk base=%08x size=%x first=%x stride=%d px(20,100)=%08x px(180,320)=%08x px(340,600)=%08x", (TUint)(TUintPtr)b, sz, first, stride, v[0],v[1],v[2]);
 	c.Close();
 	if (aUb)
 		{
@@ -69,7 +69,7 @@ static void PhRawChunkProbe(MWsUiBuffer* aUb)
 		if (r==KErrNone && a)
 			{
 			const TUint32* p=(const TUint32*)((TUint8*)a+320*st+180*4); const TUint32* q=(const TUint32*)((TUint8*)a+100*st+20*4);
-			RDebug::Printf("PH: uibuf addr=%08x stride=%d px(20,100)=%08x px(180,320)=%08x", (TUint)a, st, (TUint)*q, (TUint)*p);
+			RDebug::Printf("PH: uibuf addr=%08x stride=%d px(20,100)=%08x px(180,320)=%08x", (TUint)(TUintPtr)a, st, (TUint)*q, (TUint)*p);
 			aUb->Unmap();
 			}
 		else RDebug::Printf("PH: uibuf map r=%d", r);
@@ -1016,3 +1016,5 @@ void CWsBlankWindow::DrawWindow()
 		DrawBackgroundColor(*iRedrawRegion,!iNoColor);
 		}
 	}
+
+// LP64 H142

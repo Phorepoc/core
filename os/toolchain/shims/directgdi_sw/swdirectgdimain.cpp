@@ -79,7 +79,11 @@ TInt CSwDirectGdiEngine::Activate(RDirectGdiImageTarget& aTarget)
 	GRAPHICS_ASSERT_DEBUG(aTarget.Handle(), EDirectGdiPanicActivateWithNullHandle);
 	GRAPHICS_ASSERT_ALWAYS(iDriver->ValidImageTarget(aTarget.Handle()), EDirectGdiPanicResourceHandleNotFound);
 		
+#if defined(__SYMBIAN_LP64__)
+	CSwDirectGdiImageTargetImpl* target = iDriver->PheTarget(aTarget.Handle());	// LP64 H142: the handle is a 32-bit key
+#else
 	CSwDirectGdiImageTargetImpl* target = reinterpret_cast<CSwDirectGdiImageTargetImpl*>(aTarget.Handle());
+#endif
 	if(iRenderingTarget == target)
 		{
 		return KErrNone;

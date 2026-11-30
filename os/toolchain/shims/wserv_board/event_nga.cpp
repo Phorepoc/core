@@ -824,7 +824,7 @@ void TWindowServerEvent::ProcessKeyPress(const TKeyEvent& aKeyEvent, TBool aChec
 			CWsHotKey *hotKey=iHotKeys;
 			while(hotKey)
 				{
-				if (hotKey->KeyHandle() == reinterpret_cast<TInt>(output.iCaptureHandle))
+				if (hotKey->KeyHandle() == reinterpret_cast<TIntPtr>(output.iCaptureHandle))
 					{
 					switch(hotKey->HotKeyType())
 						{
@@ -2115,3 +2115,5 @@ void CEventQueueRetry::CancelRetry()
 	{
 	Cancel();
 	}
+
+// LP64 H142

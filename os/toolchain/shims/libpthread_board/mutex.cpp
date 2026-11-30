@@ -290,8 +290,8 @@ int _internalMutexLock(pthread_mutex_t * mutex,const struct timespec *abstime)
 {
     if( !VALID_MUTEX(mutex) )
     {
-        RDebug::Printf("[pthread] lock EINVAL: mutex %x state %d ptr %x (%d created) from %x", (TUint)mutex, mutex ? (TInt)mutex->iState : 0,
-            mutex ? (TUint)mutex->iPtr : 0, gPhMutexCreates, (TUint)__builtin_return_address(0));
+        RDebug::Printf("[pthread] lock EINVAL: mutex %x state %d ptr %x (%d created) from %x", (TUint)(TUintPtr)mutex, mutex ? (TInt)mutex->iState : 0,
+            mutex ? (TUint)(TUintPtr)mutex->iPtr : 0, gPhMutexCreates, (TUint)(TUintPtr)__builtin_return_address(0));
         return EINVAL;
     }
 
@@ -347,3 +347,5 @@ int _internalMutexLock(pthread_mutex_t * mutex,const struct timespec *abstime)
 }
 
 //End of File
+
+// LP64 H60

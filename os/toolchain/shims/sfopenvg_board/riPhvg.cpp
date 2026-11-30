@@ -566,7 +566,7 @@ bool PhvgTryBlitOut(const Surface* aS, Image* aDst, int aSx, int aSy, int aDx, i
 			TUint gv = 0xdeadbeef;
 			if (px >= 0 && py >= 0 && px < aW && py < aH)
 				{ const TUint8* q = buf + (py * aW + px) * 4; gv = q[0] | (q[1] << 8) | (q[2] << 16) | ((TUint)q[3] << 24); }
-			RDebug::Printf("PH: phvg BLITOUT surf=%08x dst=%08x(stride %d) src %d,%d dst %d,%d %dx%d dirty=%d,%d-%d,%d gpuPx(180,320)=%08x (RGBA bytes)", (TUint)aS, (TUint)aDst->m_data, (int)aDst->m_stride, aSx, aSy, aDx, aDy, aW, aH, dirty[0], dirty[1], dirty[2], dirty[3], gv);
+			RDebug::Printf("PH: phvg BLITOUT surf=%08x dst=%08x(stride %d) src %d,%d dst %d,%d %dx%d dirty=%d,%d-%d,%d gpuPx(180,320)=%08x (RGBA bytes)", (TUint)(TUintPtr)aS, (TUint)(TUintPtr)aDst->m_data, (int)aDst->m_stride, aSx, aSy, aDx, aDy, aW, aH, dirty[0], dirty[1], dirty[2], dirty[3], gv);
 			}
 	}
 	const TBool pre = d.isPremultiplied();
@@ -1234,3 +1234,5 @@ bool PhvgStats(int* aOut8)
 	}
 
 }	//namespace OpenVGRI
+
+// LP64 H86

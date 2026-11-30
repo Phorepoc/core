@@ -227,8 +227,8 @@ private:
 	TInt GetGlyphOutline(TUint aCode, TBool aIsGlyphId, 
 	            TBool aHinted, TAny*& aOutline, TInt &aLength);
 
-	inline TAny* operator new(TUint aSize, TAny* aBase) __NO_THROW;
-	inline TAny* operator new(TUint aSize) __NO_THROW;
+	inline TAny* operator new(TSizeT aSize, TAny* aBase) __NO_THROW;
+	inline TAny* operator new(TSizeT aSize) __NO_THROW;
 	inline void operator delete(void*, TAny*) __NO_THROW;
 	inline void operator delete(void*) __NO_THROW;
 
@@ -242,9 +242,9 @@ private:
 #warning Using patented technology!
 #endif
 
-inline TAny* CFreeTypeFont::operator new(TUint aSize, TAny* aBase) __NO_THROW
+inline TAny* CFreeTypeFont::operator new(TSizeT aSize, TAny* aBase) __NO_THROW
 	{ return CBase::operator new(aSize, aBase); }
-inline TAny* CFreeTypeFont::operator new(TUint aSize) __NO_THROW
+inline TAny* CFreeTypeFont::operator new(TSizeT aSize) __NO_THROW
 	{ return CBase::operator new(aSize); }
 
 inline void CFreeTypeFont::operator delete(void*, TAny*) __NO_THROW {}
@@ -1841,7 +1841,7 @@ TAny* CFreeTypeFontFile::GetTrueTypeTable(TInt& aError, TInt aFaceIndex,
 	TT_Face ttface = (TT_Face)face;
 
 	// locate the table & find the length
-	TUint32 length = 0;
+	FT_ULong length = 0;
 	FT_Error fterror = ttface->goto_table(ttface, aTag, face->stream, &length);
 	if (fterror != 0)
 		{
@@ -2138,3 +2138,5 @@ void CFaceList::DeleteLastFace()
 		delete p;
 		}
 	}
+
+// LP64 H113

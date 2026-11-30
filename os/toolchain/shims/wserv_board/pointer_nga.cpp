@@ -1364,7 +1364,7 @@ Callback function for event queue walk
 */
 TEventQueueWalkRet PointerRepeatPurgeFunc(TAny* aReqPtrNum, TWsEvent* aQueueEvent)
 	{
-	return(TWsPointer::PointerRepeatPurgeCheck(aQueueEvent, reinterpret_cast<TUint>(aReqPtrNum)));
+	return(TWsPointer::PointerRepeatPurgeCheck(aQueueEvent, (TUint)reinterpret_cast<TUintPtr>(aReqPtrNum)));
 	}
 
 TBool TWsPointer::PointerEventRepeatCheck(const TWsEvent* aEvent, TUint32 aHandle)
@@ -1904,3 +1904,5 @@ void CWsPointerBuffer::AdjustMaxSizeL()
 		iPointerBuffer->SetLengthL(max);
 		}
 	}
+
+// LP64 H142

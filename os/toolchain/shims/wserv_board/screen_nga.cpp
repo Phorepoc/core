@@ -412,7 +412,7 @@ void CScreen::ApplyRemainingWsiniSettingsL()
 
 void CScreen::AcquireDsaScreenDeviceL()
 	{
-	RDebug::Printf("PH: dsa acquire enter dev=%x n=%d", (TUint)iDsaDevice, iNumberDrawingDsa);
+	RDebug::Printf("PH: dsa acquire enter dev=%x n=%d", (TUint)(TUintPtr)iDsaDevice, iNumberDrawingDsa);
 	//creates WSERV's DSA buffer handle
 	//registers the DSA surface into the scene accordingly to the value of aRegisterSurface
 	if(!iDsaDevice)
@@ -2381,3 +2381,5 @@ TBool CScreen::IsAnimating() const
     {
     return iRedraw->IsAnimating();
     }
+
+// LP64 H142

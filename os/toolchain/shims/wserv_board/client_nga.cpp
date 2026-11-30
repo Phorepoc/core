@@ -308,7 +308,7 @@ void CWsClient::CreateNewAnimDllL(const TWsClCmdUnion &aParams)
 	CleanupStack::Pop();
 	}	
 
-void CWsClient::CreateNewScreenDeviceL(TInt aDefaultScreenNumber, TUint aClientScreenDevicePointer)
+void CWsClient::CreateNewScreenDeviceL(TInt aDefaultScreenNumber, TUintPtr aClientScreenDevicePointer)
 	{
 	DWsScreenDevice* screenDevice = new(ELeave) DWsScreenDevice(this, aDefaultScreenNumber,aClientScreenDevicePointer);
 	CleanupStack::PushL(screenDevice);
@@ -648,7 +648,7 @@ void CWsClient::ExecuteCommandL(TInt aOpcode, const TAny* aCmdData)	// (step #6)
 		case EWsClOpCreateScreenDevice:
 			{
 			const TInt screenNumber = pData.CreateScreenDevice->screenNumber;
-			const TUint clientScreenDevicePointer = pData.CreateScreenDevice->clientScreenDevicePointer;
+			const TUintPtr clientScreenDevicePointer = pData.CreateScreenDevice->clientScreenDevicePointer;
 			if (screenNumber<0 || screenNumber>=CWsTop::NumberOfScreens())
 				{
 				PPanic(EWservPanicScreenNumber);
@@ -2264,3 +2264,5 @@ void CWsClient::RemoveRetryFlag(TEventCode aEventCode)
 		}
 	}
 
+
+// LP64 H141
