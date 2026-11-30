@@ -2144,7 +2144,8 @@ COMPONENTS = {
     "homescreen": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.homescreensrv/idlefw/group/homescreen.mmp"),   # the root
     "ailaunch": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.homescreensrv/idlefw/hslaunch/group/hslaunch.mmp"),   # the root
     "aidevstaplg": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.homescreensrv/idlefw/plugins/devicestatus/group/aidevstaplg.mmp"),   # the root
-    "mcsplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.homescreensrv/idlefw/plugins/mcsplugin/group/mcsplugin.mmp"),   # the root
+    "mcsplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.homescreensrv/idlefw/plugins/mcsplugin/group/mcsplugin.mmp",   # the root
+                      drop=["mcsplugindata.cpp"], extra=["toolchain/shims/mcsplugin_fix/mcsplugindata.cpp"]),   # a stock-browser shortcut -> the image browser
     "mcspluginhandler": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.homescreensrv/idlefw/plugins/mcsplugin/group/mcspluginhandler.mmp"),   # the root
     "mcspluginsettings": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.homescreensrv/idlefw/plugins/mcsplugin/group/mcspluginsettings.mmp"),   # the root
     "aiprofileplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.homescreensrv/idlefw/plugins/profileplugin/group/aiprofileplugin.mmp"),   # the root
