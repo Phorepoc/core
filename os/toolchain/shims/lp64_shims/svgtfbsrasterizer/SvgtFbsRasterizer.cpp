@@ -973,7 +973,7 @@ void CSvgtFbsRasterizer::ClearAlphaCache()
 // checksummed (header and payload); a mismatch deletes it. Total bounded at KDiskMaxBytes, oldest (by use) evicted first.
 // C: has FileCacheWrite ON, so the create+write costs a memcpy; the real flush happens in the background.
 static const TUint32 KDiskMagic = 0x43494850u;      // 'PHIC'
-static const TUint32 KDiskVersion = 1;              // bump when the pixel pipeline / file layout changes
+static const TUint32 KDiskVersion = 2;              // bump when the pixel pipeline / file layout changes (2: LP64 estlib floor fixed -- version 1 entries of a 64-bit build are blank)
 static const TInt KDiskMaxBytes = 4 * 1024 * 1024;
 static const TInt KDiskMaxFile = 256 * 1024;
 static const TInt KDiskHdrWords = 12;
