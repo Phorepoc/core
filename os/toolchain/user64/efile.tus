@@ -51,3 +51,6 @@ userlibandfileserver/fileserver/sfile/sf_decomp.cpp
 userlibandfileserver/fileserver/sfile/sf_pgcompr.cpp
 userlibandfileserver/fileserver/srom/sr_rom.cpp
 kernel/eka/kernel/byte_pair.cpp
+# the loader's answer for a driver built into the kernel (LoadLogicalDevice = KErrAlreadyExists; pdk lp64link wraps
+# E32Image::LoadCodeSeg for it, as the 32-bit build_efile_exe.py)
+os:toolchain/efile_exe/ldr_builtin_devices.cpp
