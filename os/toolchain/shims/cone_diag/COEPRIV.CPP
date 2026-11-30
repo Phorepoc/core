@@ -79,7 +79,11 @@ void CCoeRedrawer::RunL()
 	iWsSession.GetRedraw(redraw);
 	const TUint handle = redraw.Handle();
 	__ASSERT_ALWAYS(IsHandleValid(handle), Panic(ECoePanicInvalidHandle)); 
+#ifdef __SYMBIAN_LP64__
+	CCoeControl* window=(CCoeControl*)PHE_WSP(handle);	// LP64: the handle is the low 32 bits of the address
+#else
 	CCoeControl* window=REINTERPRET_CAST(CCoeControl*,handle);
+#endif
 	Queue();
 #if defined(_DEBUG)
 	if (window)
