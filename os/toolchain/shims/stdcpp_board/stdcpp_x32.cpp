@@ -4,7 +4,7 @@
 // stdcpp_x32.cpp -- OURS (Path C board, x32): what the RVCT/GCCE builds of Open C++ (ossrv/stdcpp, libstdcpp.dll)
 // got from their toolchains and our ELF GCC does not provide.
 //
-// 1. num_get / num_put<char, stream iterators>::GetFacetLocaleId(): member templates defined only in the library's
+// 1. num_get / num_put<char / wchar_t, stream iterators>::GetFacetLocaleId(): member templates defined only in the library's
 //    libstdcppwsd.h, while the classes are explicitly instantiated in TUs that never include it -- so the two
 //    members were never instantiated (RVCT emitted them through dllexport). Instantiated here, where it is visible.
 // 2. std::type_info::operator!=: Symbian's <typeinfo.h> (the RVCT ABI) declares it out of line and exported; GCC's
@@ -32,6 +32,11 @@
 _STLP_BEGIN_NAMESPACE
 template locale::id& num_get<char, istreambuf_iterator<char, char_traits<char> > >::GetFacetLocaleId();
 template locale::id& num_put<char, ostreambuf_iterator<char, char_traits<char> > >::GetFacetLocaleId();
+# ifndef _STLP_NO_WCHAR_T
+// (the wide pair, also in the frozen .def: the 64-bit Java runtime's javautils / javamidpruntime import them)
+template locale::id& num_get<wchar_t, istreambuf_iterator<wchar_t, char_traits<wchar_t> > >::GetFacetLocaleId();
+template locale::id& num_put<wchar_t, ostreambuf_iterator<wchar_t, char_traits<wchar_t> > >::GetFacetLocaleId();
+# endif
 _STLP_END_NAMESPACE
 
 namespace std {
