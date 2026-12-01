@@ -1280,8 +1280,8 @@ COMPONENTS = {
     # XML Engine DOM headers flat (<xmlengdom.h>); the 2010 xmlsrv exports them under xml/dom/
     "hnutilities": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.homescreen/menufw/hierarchynavigator/hnutilities/group/hnutilities.mmp", **_XDOM),
     "hnmetadatamodel": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.homescreen/menufw/hierarchynavigator/hnmetadatamodel/group/hnmetadatamodel.mmp", **_XDOM,
-                            # OURS one-line stem: a TLex built from a non-NUL-terminated HBufC::Ptr()
-                            drop=["hnxmlmodelprovider.cpp"], extra=["toolchain/shims/stems/hnxmlmodelprovider.cpp"]),
+                            # OURS stems: a TLex built from a non-NUL-terminated HBufC::Ptr(); LP64 "true"/"false" vs a TInt32 boolean
+                            drop=["hnxmlmodelprovider.cpp", "hnsimplecondition.cpp"], extra=["toolchain/shims/stems/hnxmlmodelprovider.cpp", "toolchain/shims/stems/hnsimplecondition.cpp"]),
     "hnpresentationmodel": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.homescreen/menufw/hierarchynavigator/hnpresentationmodel/group/hnpresentationmodel.mmp", **_XDOM),
     "hnengine": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.homescreen/menufw/hierarchynavigator/hnengine/group/hnengine.mmp", **_XDOM),
     "mmextensionmanager": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.homescreen/menufw/menufwui/mmextensions/mmextensionmanager/group/mmextensionmanager.mmp", **_XDOM),
