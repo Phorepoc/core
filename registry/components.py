@@ -464,7 +464,8 @@ COMPONENTS = {
     "win874": dict(mmp=f"{TXT}/charconvfw/charconvplugins/group/Win874.mmp", drop=["g_win874.cpp"], extra=["data/charconv/generatedcpp/g_win874.cpp"]),
     "sysutil": dict(mmp="oss.FCL.sf.os.devicesrv/commonservices/sysutil/group/sysutil.mmp"),
     "centralrepositorysrv": dict(
-        mmp=f"{PDATA}/persistentstorage/centralrepository/group/cenrepsrv.mmp"),   # bring-up tip: defs=["CENTREP_TRACE"] names a corrupt/missing repository on serial
+        mmp=f"{PDATA}/persistentstorage/centralrepository/group/cenrepsrv.mmp",
+        drop=["shrepos.cpp"], extra=["src/phorepoc/cenrep/shrepos.cpp"]),   # a power-cut .tmp without its .cre is recovered   # bring-up tip: defs=["CENTREP_TRACE"] names a corrupt/missing repository on serial
     # --- tier 6: application framework (control environment) -----------------------
     "numberconversion": dict(mmp=f"{TXT}/textrendering/numberformatting/group/NumberConversion.mmp"),
     "ssmcmn": dict(mmp="oss.FCL.sf.os.devicesrv/sysstatemgmt/systemstatemgr/cmn/group/ssmcmn.mmp"),
