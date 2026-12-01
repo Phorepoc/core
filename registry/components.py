@@ -362,6 +362,8 @@ COMPONENTS = {
                        package_only=True),
     # OURS: load probe (RLibrary pheeh.dll + RProcess phecxxtest.exe, results printed); SSM_TEST=phestarttest
     "phestarttest": dict(mmp=os.path.join(OS_ROOT, "src/phestarttest/phestarttest.mmp"), test=True),
+    # OURS: the composition benchmark navigation, in the guest (composition.md round 38: VMware has no host key injection); SSM_TEST=phenav
+    "phenav": dict(mmp=os.path.join(OS_ROOT, "src/phenav/phenav.mmp"), test=True),
     # "keyrouter.dll" (wsini KEYROUTERPLUGIN overrides) and LEAVES without it -- the NGA boot's EWsPanicFailedToInitialise
     "keyrouter": dict(mmp=f"{G}/windowing/windowserverplugins/keyeventrouting/group/keyeventrouting.mmp", nga=True,
                       drop=["keyrouter.cpp"], extra=["toolchain/shims/keyrouter_board/keyrouter.cpp"],   # no combined power/end key
