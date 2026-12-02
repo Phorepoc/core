@@ -28,6 +28,38 @@ extern "C" {
 
 #ifndef __MEMMOVE_MACHINE_CODED__
 
+#if defined(__SYMBIAN_LP64__)
+// LP64 (Phorepoc): the 2010 C fallbacks move one 32-bit word per iteration; the 32-bit ARM euser has hand-written
+// LDM/STM copies instead. On the arm64 phone that made the window server's CPU composer (4 MB per 720x1440 frame into
+// the write-buffered screen memory) about 6x slower than on 32-bit. Both pointers 8-byte aligned: four 64-bit words per
+// iteration in general registers (paired 16-byte loads/stores; no FP/SIMD -- the kernel builds this file too).
+static inline TBool Ph64Aligned(const TAny* aA, const TAny* aB)
+	{
+	return (((TUintPtr)aA | (TUintPtr)aB) & 7) == 0;
+	}
+static void Ph64CopyFwd(TUint64* aD, const TUint64* aS, TSizeT aN)
+	{
+	for (; aN >= 4; aN -= 4, aD += 4, aS += 4)
+		{
+		const TUint64 w0 = aS[0], w1 = aS[1], w2 = aS[2], w3 = aS[3];
+		aD[0] = w0; aD[1] = w1; aD[2] = w2; aD[3] = w3;
+		}
+	while (aN--)
+		*aD++ = *aS++;
+	}
+static void Ph64CopyBwd(TUint64* aDEnd, const TUint64* aSEnd, TSizeT aN)
+	{
+	for (; aN >= 4; aN -= 4)
+		{
+		aDEnd -= 4; aSEnd -= 4;
+		const TUint64 w0 = aSEnd[0], w1 = aSEnd[1], w2 = aSEnd[2], w3 = aSEnd[3];
+		aDEnd[0] = w0; aDEnd[1] = w1; aDEnd[2] = w2; aDEnd[3] = w3;
+		}
+	while (aN--)
+		*--aDEnd = *--aSEnd;
+	}
+#endif
+
 // See header file e32cmn.h for the in-source documentation.
 #if defined(__SYMBIAN_LP64__)
 EXPORT_C TAny* memcpy(TAny* aTrg, const TAny* aSrc, TSizeT aLength)	// LP64
@@ -49,6 +81,30 @@ EXPORT_C TAny* memmove(TAny* aTrg, const TAny* aSrc, unsigned int aLength)
 	{
 	if (aLength==0)
 		return((TUint8*)aTrg);
+#if defined(__SYMBIAN_LP64__)
+	if (aLength >= 32 && Ph64Aligned(aTrg, aSrc))	// LP64: the 64-bit word path (above)
+		{
+		TUint8* t = (TUint8*)aTrg;
+		const TUint8* src = (const TUint8*)aSrc;
+		const TSizeT n = aLength >> 3;
+		if (t < src || t >= src + aLength)
+			{
+			Ph64CopyFwd((TUint64*)t, (const TUint64*)src, n);
+			for (TSizeT i = n << 3; i < aLength; ++i)
+				t[i] = src[i];
+			}
+		else if (t > src)
+			{
+			for (TSizeT i = aLength; i > (n << 3); )
+				{
+				--i;
+				t[i] = src[i];
+				}
+			Ph64CopyBwd((TUint64*)t + n, (const TUint64*)src + n, n);
+			}
+		return aTrg;
+		}
+#endif
 #if defined(__SYMBIAN_LP64__)
 	TSizeT aLen32=0;	// LP64
 #else
@@ -114,6 +170,24 @@ EXPORT_C TAny* memset(TAny* aTrg, TInt aValue, unsigned int aLength)
 #endif
 	{
 #if defined(__SYMBIAN_LP64__)
+	if (aLength >= 32 && Ph64Aligned(aTrg, aTrg))	// LP64: the 64-bit word path (memmove's note)
+		{
+		TUint64 f = aValue & 0xff;
+		f |= f << 8; f |= f << 16; f |= f << 32;
+		TUint64* p = (TUint64*)aTrg;
+		TSizeT n = aLength >> 3;
+		for (; n >= 4; n -= 4, p += 4)
+			{
+			p[0] = f; p[1] = f; p[2] = f; p[3] = f;
+			}
+		while (n--)
+			*p++ = f;
+		for (TSizeT i = aLength & ~(TSizeT)7; i < aLength; ++i)
+			((TUint8*)aTrg)[i] = TUint8(aValue);
+		return aTrg;
+		}
+#endif
+#if defined(__SYMBIAN_LP64__)
 	TSizeT aLen32=0;	// LP64
 #else
 	TInt aLen32=0;
@@ -159,6 +233,8 @@ EXPORT_C TAny* wordmove(TAny* aTrg, const TAny* aSrc, unsigned int aLength)
 	if (aLength==0)
 		return((TUint8*)aTrg);
 #if defined(__SYMBIAN_LP64__)
+	if (aLength >= 32 && Ph64Aligned(aTrg, aSrc))	// LP64: the 64-bit word path (memmove)
+		return memmove(aTrg, aSrc, aLength);
 	TSizeT len=aLength>>2;	// LP64
 #else
 	TInt len=aLength>>2;
