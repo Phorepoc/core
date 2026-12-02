@@ -17,7 +17,7 @@ OS_LAYER_SYSTEMINCLUDE_SYMBIAN
 SOURCEPATH		.
 SOURCE			glpixmaptest.cpp
 
-LIBRARY			euser.lib ws32.lib sgresource.lib
+LIBRARY			euser.lib ws32.lib sgresource.lib hal.lib
 LIBRARY			libEGL.lib libGLESv1_CM.lib
 
 SMPSAFE
