@@ -292,6 +292,8 @@ private:
 	MWsScene* iScene;						// wsini PHECOMPSCENE: the groups are scene elements (no per-frame copy)
 	MWsElement* iSceneTop;					// the topmost element that is not ours (the window server's UI element)
 	TBool iSceneShown;						// our elements are in the scene
+	MWsElement* iSceneStack[KMaxGroups];	// our elements as last stacked, bottom to top (restack only on a change)
+	TInt iSceneStackN;
 	TSize iSize;							// the targets: square, the screen's longer side (either orientation fits)
 	MWsScreenDevice* iDevice;
 	TInt iScreenNumber;
@@ -435,6 +437,7 @@ void CPheCompStage::DropTarget(CPheTarget*& aTarget, TAny*& aSource)
 		{
 		iScene->RemoveSceneElement(aTarget->iElement);	// (not inserted: KErrArgument, harmless)
 		iScene->DestroySceneElement(aTarget->iElement);
+		iSceneStackN = 0;		// (a new element may get this one's address: restack next time)
 		iScene->UnregisterSurface(aTarget->SurfaceId());
 		aTarget->iElement = NULL;
 		iFull = ETrue;
@@ -636,9 +639,23 @@ void CPheCompStage::SceneElements(TBool aShow, const TRect& aScreen)
 		}
 	if (iSceneShown && !iFull)
 		return;
-	for (TInt i = 0; i < iCount; ++i)
-		if (iGroups[i].iTarget && iGroups[i].iTarget->iElement)
-			iScene->RemoveSceneElement(iGroups[i].iTarget->iElement);
+	// the stack this frame wants, bottom to top: when it is the one already in the scene, only the rectangles are
+	// updated (a full frame used to take every element out and put it back -- each frame of an app switch)
+	MWsElement* want[KMaxGroups];
+	TInt wantN = 0;
+	for (TInt o = iOrderCount - 1; o >= 0; --o)
+		{
+		TGroup* g = Group(iOrder[o]);
+		if (g && g->iTarget && g->iTarget->iElement && !g->iCovered)
+			want[wantN++] = g->iTarget->iElement;
+		}
+	TBool same = iSceneShown && iSceneTop && wantN == iSceneStackN;
+	for (TInt k = 0; same && k < wantN; ++k)
+		same = want[k] == iSceneStack[k];
+	if (!same)
+		for (TInt i = 0; i < iCount; ++i)
+			if (iGroups[i].iTarget && iGroups[i].iTarget->iElement)
+				iScene->RemoveSceneElement(iGroups[i].iTarget->iElement);
 	MWsElement* below = iSceneTop;
 	for (TInt o = iOrderCount - 1; o >= 0; --o)
 		{
@@ -657,6 +674,8 @@ void CPheCompStage::SceneElements(TBool aShow, const TRect& aScreen)
 		TRect clip(placed ? g->Placed(g->iBounds) : g->iBounds);
 		clip.Intersection(dest);
 		e->SetDestinationClippingRect(clip.IsEmpty() ? dest : clip);
+		if (same)
+			continue;
 		if (!below)
 			{
 			// the first time: put ours at the bottom, walk up to the top of the others, and put it back above that
@@ -673,6 +692,9 @@ void CPheCompStage::SceneElements(TBool aShow, const TRect& aScreen)
 			RDebug::Printf("PH: [phecomp] scene insert: %d", err);
 		below = e;
 		}
+	for (TInt k = 0; k < wantN; ++k)
+		iSceneStack[k] = want[k];
+	iSceneStackN = wantN;
 	iSceneShown = ETrue;
 	}
 
