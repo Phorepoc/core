@@ -11,6 +11,7 @@
 #include <e32std.h>
 #include <e32base.h>
 #include <e32debug.h>
+#include <hal.h>
 #include <sgresource/sgresource.h>
 #include <sgresource/sgimage.h>
 #include <sgresource/sgimage_sw.h>
@@ -38,6 +39,62 @@ static TUint32 GlPixel(TInt aX, TInt aY)
 	TUint8 p[4] = { 0, 0, 0, 0 };
 	glReadPixels(aX, aY, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, p);
 	return (TUint32)p[3] << 24 | (TUint32)p[0] << 16 | (TUint32)p[1] << 8 | p[2];		// as BGRA bytes read as a dword: A R G B
+	}
+
+// R4 go/no-go (TODO composition): one screen-size pixmap on the svga renderer, timed -- the CPU fills it and GL sees it
+// (eglWaitNative = the upload), GL clears it and the CPU sees it (eglWaitClient = the readback); 10 rounds each
+static TUint32 Us(TUint32 aTicks)
+	{
+	TInt f = 0;
+	HAL::Get(HAL::EFastCounterFrequency, f);
+	return (TUint32)((TUint64)aTicks * 1000000 / (f ? f : 1));
+	}
+
+static void Bench(EGLDisplay aDpy, EGLConfig aCfg)
+	{
+	const TSize size(720, 1440);
+	RSgImage image;
+	const TSgImageInfo info(size, ESgPixelFormatARGB_8888, ESgUsageBitOpenGlesSurface | ESgUsageBitOpenGlesTexture2D);
+	if (image.Create(info, NULL, 0) != KErrNone)
+		{
+		RDebug::Printf("[glpixmaptest] bench: no 720x1440 image");
+		return;
+		}
+	TAny* itf = NULL;
+	image.GetInterface(TUid::Uid(MSgImage_Sw::EInterfaceUid), itf);
+	const MSgImage_Sw* sw = static_cast<const MSgImage_Sw*>(itf);
+	const EGLint pixAttr[] = { EGL_NONE };
+	EGLSurface surf = eglCreatePixmapSurface(aDpy, aCfg, (EGLNativePixmapType)&image, pixAttr);
+	const EGLint ctxAttr[] = { EGL_CONTEXT_CLIENT_VERSION, 1, EGL_NONE };
+	EGLContext ctx = eglCreateContext(aDpy, aCfg, EGL_NO_CONTEXT, ctxAttr);
+	if (surf == EGL_NO_SURFACE || ctx == EGL_NO_CONTEXT || !eglMakeCurrent(aDpy, surf, surf, ctx))
+		{
+		RDebug::Printf("[glpixmaptest] bench: no surface/context 0x%x", eglGetError());
+		image.Close();
+		return;
+		}
+	TUint32 up = 0, upMax = 0, down = 0, downMax = 0;
+	for (TInt r = 0; r < 10; ++r)
+		{
+		Mem::Fill((TAny*)sw->DataAddress(), sw->DataStride() * size.iHeight, 0x40 + r);
+		TUint32 t0 = User::FastCounter();
+		eglWaitNative(EGL_CORE_NATIVE_ENGINE);
+		glFinish();
+		TUint32 d = Us(User::FastCounter() - t0);
+		up += d; upMax = Max(upMax, d);
+		glClearColor(0.0f, 0.1f * r, 0.0f, 1.0f);
+		glClear(GL_COLOR_BUFFER_BIT);
+		t0 = User::FastCounter();
+		eglWaitClient();
+		d = Us(User::FastCounter() - t0);
+		down += d; downMax = Max(downMax, d);
+		}
+	RDebug::Printf("[glpixmaptest] bench 720x1440: upload avg %u us max %u, clear+readback avg %u us max %u", up / 10, upMax,
+				   down / 10, downMax);
+	eglMakeCurrent(aDpy, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+	eglDestroyContext(aDpy, ctx);
+	eglDestroySurface(aDpy, surf);
+	image.Close();
 	}
 
 static void MainL()
@@ -113,6 +170,7 @@ static void MainL()
 	eglMakeCurrent(dpy, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
 	eglDestroyContext(dpy, ctx);
 	eglDestroySurface(dpy, surf);
+	Bench(dpy, cfg);
 	eglTerminate(dpy);
 	image.Close();
 	drv.Close();
