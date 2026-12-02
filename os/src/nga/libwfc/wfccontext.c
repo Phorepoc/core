@@ -50,6 +50,7 @@ extern int PhGpu_Want(void);
 /* why a scene stays on the CPU (phgpucompose.cpp: said for the first few refusals) */
 extern void PhGpu_Refused(const char* aWhy, const void* aData, int aFormat, int aLinear, int aW, int aH, int aStride);
 extern void PhGpu_NoteFastpath(void);
+extern void PhWfc_CountFastpath(void);
 extern int PhGpu_SourceOk(const void* aData, int aFormat, int aLinear, int aW, int aH, int aStride);
 extern int PhGpu_Begin(void* aStream, void* aBuffer, void* aPixels, int aW, int aH, int aStride, int aFormat,
                        int aIw, int aIh, int aRot, unsigned aBackground);
@@ -1202,7 +1203,9 @@ WFC_Context_PhGpuCompose(WFC_CONTEXT* context)
     OWF_IMAGE*  internal;
     OWFboolean  screenRotation;
 
-    if (!scene || !PhGpu_Want())
+    if (!scene)
+        return PhGpu_Refused("no committed scene yet", 0, 0, 0, 0, 0, 0), OWF_FALSE;
+    if (!PhGpu_Want())
         return OWF_FALSE;
     for (node = scene->elements; NULL != node; node = node->next)
     {
@@ -1426,6 +1429,7 @@ WFC_Context_DoCompose0(WFC_CONTEXT* context)
         if (OWF_DisplayContext_FastpathEnabled(context->displayContext))
             {
             WFC_ELEMENT* topmostElement = NULL;
+            PhWfc_CountFastpath();   /* OURS: this compose posts the lone layer ([wfc] line) */
             topmostElement = WFC_Scene_TopMostElement(context->committedScene);
             owfSymElementNotifications(context, topmostElement);
             }

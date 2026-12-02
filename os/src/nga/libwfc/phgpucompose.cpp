@@ -343,9 +343,13 @@ extern "C" {
 // a scene that goes the fastpath (a lone layer posted as is, wfccontext.c) never asks for the GPU, so "GPU composition up"
 // never prints: say once that the composer runs, the way it does (Classic home screen on the phone, phone_gate 2026-11-26)
 static TUint32 gStatFast;	// fastpath posts since the last [wfc] line
-void PhGpu_NoteFastpath(void)
+void PhWfc_CountFastpath(void)
 	{
 	gStatFast++;
+	}
+
+void PhGpu_NoteFastpath(void)
+	{
 	static TBool noted = EFalse;
 	if (!noted)
 		{
