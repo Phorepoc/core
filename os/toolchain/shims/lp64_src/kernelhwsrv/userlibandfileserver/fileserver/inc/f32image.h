@@ -642,7 +642,8 @@ TInt E32ImageHeaderV::ValidateHeader(TInt aFileSize, TUint32& aUncompressedSize)
 	if(!isARM)
 		RETURN_FAILURE(KErrNotSupported);
 #elif defined(__CPU_X86)
-	if(cpu!=ECpuX86)
+	// LP64: the 64-bit image format (p64image.py: 'PH64', KImageLP64, cpu 0x2003) is the x64 port's own format too
+	if(cpu!=ECpuX86 && !(cpu==(TCpu)0x2003 && iSignature==0x34364850 && (iFlags&0x00008000u)))
 		RETURN_FAILURE(KErrNotSupported);
 #endif
 	TUint32 pointerAlignMask = isARM ? 3 : 0;	// mask of bits which must be zero for aligned pointers/offsets
