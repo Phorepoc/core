@@ -134,7 +134,12 @@ def _svg_glyph(glyph, attrs):
     return "<g %s>%s</g>" % (attrs, "".join(parts))
 
 
-def svg(glyph, accent, title="icon"):
+# the licence an icon states in its artwork note: the licence of the repository the icon belongs to (core's own files
+# default to core's; a caller in another repository passes its own, e.g. "AGPL-3.0-only")
+DEFAULT_LICENCE = "EPL-2.0 OR GPL-2.0-or-later"
+
+
+def svg(glyph, accent, title="icon", licence=DEFAULT_LICENCE):
     """the icon as an SVG (100 x 100, no scripts, no external references)"""
     top, bottom = tile_colours(accent)
     L = LIGHT
@@ -149,7 +154,7 @@ def svg(glyph, accent, title="icon"):
     stroke = 'fill="none" stroke-width="%g" stroke-linecap="round" stroke-linejoin="round"' % STROKE
     return """<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100" role="img">
   <title>%(title)s</title>
-  <!-- Original artwork, EPL-2.0 OR GPL-2.0-or-later (The Phorepoc Authors), drawn to the Etesian design language: squircle |x|^2.8 + |y|^2.8 = 1,
+  <!-- Original artwork, %(licence)s (The Phorepoc Authors), drawn to the Etesian design language: squircle |x|^2.8 + |y|^2.8 = 1,
        24-grid glyph with one 2 px round stroke, lit from above (icongen.py) -->
   <defs>
     <linearGradient id="tile" gradientUnits="userSpaceOnUse" x1="0" y1="%(g0).2f" x2="0" y2="%(g1).2f">
@@ -167,7 +172,7 @@ def svg(glyph, accent, title="icon"):
   <g color="%(hi)s" stroke="%(hi)s" transform="translate(0 -0.6)">%(glyph_hi)s</g>
   <g color="#EAE9E3" stroke="url(#glyph)">%(glyph_main)s</g>
 </svg>
-""" % dict(title=title, g0=100 * L["gradient_start"], g1=100 * L["gradient_end"], top=_tohex(top), bottom=_tohex(bottom),
+""" % dict(title=title, licence=licence, g0=100 * L["gradient_start"], g1=100 * L["gradient_end"], top=_tohex(top), bottom=_tohex(bottom),
            y0=y0, y1=y1, c0=L["glyph"][0], c1=L["glyph"][1], c2=L["glyph"][2], tile=_path(tile), shifted=_path(shifted),
            blur=100 * L["cast_blur"], rim=rim, rimop=L["rim_opacity"], cast=100 * L["cast_offset"], castop=L["cast_opacity"],
            shadow=shadow, hi=L["highlight"],
@@ -205,7 +210,7 @@ def _clip_convex(subject, clipper):
     return out
 
 
-def svg_tiny(glyph, accent, title="icon"):
+def svg_tiny(glyph, accent, title="icon", licence=DEFAULT_LICENCE):
     """the icon as SVG-Tiny for mifconv/svgtbinencode (the launcher's scalable icon): svg() without what Tiny lacks --
     no filter (the glyph's cast shadow is drawn unblurred and lighter), no clipPath (the rim is the tile minus its
     intersection with the shifted tile, computed here), no group opacity, no currentColor"""
@@ -229,7 +234,7 @@ def svg_tiny(glyph, accent, title="icon"):
     castop = L["cast_opacity"] * 0.6
     return """<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" baseProfile="tiny" width="100" height="100" viewBox="0 0 100 100">
   <title>%(title)s</title>
-  <!-- Original artwork, EPL-2.0 OR GPL-2.0-or-later (The Phorepoc Authors): the SVG-Tiny form of %(title)s_icon.svg (icongen.py svg_tiny) -->
+  <!-- Original artwork, %(licence)s (The Phorepoc Authors): the SVG-Tiny form of %(title)s_icon.svg (icongen.py svg_tiny) -->
   <defs>
     <linearGradient id="tile" gradientUnits="userSpaceOnUse" x1="0" y1="%(g0).2f" x2="0" y2="%(g1).2f">
       <stop offset="0" stop-color="%(top)s"/><stop offset="1" stop-color="%(bottom)s"/>
@@ -244,7 +249,7 @@ def svg_tiny(glyph, accent, title="icon"):
   <g transform="translate(0 -0.6)">%(glyph_hi)s</g>
   %(glyph_main)s
 </svg>
-""" % dict(title=title, g0=100 * L["gradient_start"], g1=100 * L["gradient_end"], top=_tohex(top), bottom=_tohex(bottom),
+""" % dict(title=title, licence=licence, g0=100 * L["gradient_start"], g1=100 * L["gradient_end"], top=_tohex(top), bottom=_tohex(bottom),
            y0=y0, y1=y1, c0=L["glyph"][0], c1=L["glyph"][1], c2=L["glyph"][2], tile=_path(tile), inner=_path(inner),
            rim=rim, rimop=L["rim_opacity"], cast=100 * L["cast_offset"],
            glyph_shadow=glyph_in(shadow, ' stroke-opacity="%.2f" fill-opacity="%.2f"' % (castop, castop)),
