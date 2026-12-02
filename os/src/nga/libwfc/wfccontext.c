@@ -1290,8 +1290,20 @@ WFC_Context_PhGpuCompose(WFC_CONTEXT* context)
  *  the composition pipeline.
  *  \param context Context to compose.
  *----------------------------------------------------------------------------*/
+extern void PhWfc_StatBegin(void);
+extern void PhWfc_StatEnd(void);
+static void WFC_Context_DoCompose0(WFC_CONTEXT* context);
+/* OURS: every composition timed (phgpucompose.cpp prints '[wfc] N composes, avg .. us max ..', the nav benchmark's wfc column) */
 static void
 WFC_Context_DoCompose(WFC_CONTEXT* context)
+{
+    PhWfc_StatBegin();
+    WFC_Context_DoCompose0(context);
+    PhWfc_StatEnd();
+}
+
+static void
+WFC_Context_DoCompose0(WFC_CONTEXT* context)
 {
     WFC_SCENE*              scene   = NULL;
     OWF_NODE*               node    = NULL;

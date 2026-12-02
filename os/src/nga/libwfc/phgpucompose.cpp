@@ -360,6 +360,30 @@ void PhGpu_Refused(const char* aWhy, const void* aData, int aFormat, int aLinear
 			(TUint)aData, aFormat, aLinear, aW, aH, aStride, aData ? MemFormat(aFormat) : 0);
 	}
 
+static TUint32 gStatT0, gStatN, gStatSum, gStatMax, gStatLast;
+void PhWfc_StatBegin(void)
+	{
+	gStatT0 = User::FastCounter();
+	}
+
+void PhWfc_StatEnd(void)
+	{
+	if (!gFreq)
+		HAL::Get(HAL::EFastCounterFrequency, gFreq);
+	const TUint32 us = (TUint32)((TUint64)(User::FastCounter() - gStatT0) * 1000000 / (gFreq ? gFreq : 1));
+	gStatN++;
+	gStatSum += us;
+	if (us > gStatMax)
+		gStatMax = us;
+	const TUint32 now = User::NTickCount();
+	if (now - gStatLast >= 250)
+		{
+		RDebug::Printf("PH: [wfc] %u composes, avg %u us max %u fastpath 0", gStatN, gStatSum / gStatN, gStatMax);
+		gStatN = gStatSum = gStatMax = 0;
+		gStatLast = now;
+		}
+	}
+
 int PhGpu_Want(void)
 	{
 	if (gState == 0)
