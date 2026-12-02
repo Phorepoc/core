@@ -315,6 +315,8 @@ COMPONENTS = {
     "graphicsresourceadapter": dict(
         mmp=f"{G}/graphicsresourceservices/graphicsresourceadaptation/group/graphicsresourceadapter_sw.mmp", nga=True,
         rom="graphicsresourceadapter.dll",
+        # PH: the pixels start on a page (the GPU composer imports whole pages; src/nga/sgadapter/sgdriverimpl.cpp)
+        drop=["sgdriverimpl.cpp"], extra=["src/nga/sgadapter/sgdriverimpl.cpp"],
         **{"def": f"{G}/graphicsresourceservices/graphicsresource/eabi/graphicsresourceadapteru.def"}),
     # the REAL software sgresource in an NGA=1 ROM (the same build as "sgresource"; NGA_TWINS pairs them)
     "sgresource_nga": dict(

@@ -352,10 +352,20 @@ void PhGpu_NoteFastpath(void)
 		}
 	}
 
+void PhGpu_Refused(const char* aWhy, const void* aData, int aFormat, int aLinear, int aW, int aH, int aStride)
+	{
+	static TInt said;
+	if (said++ < 4)
+		RDebug::Printf("PH: wfc gpu: scene on the CPU: %s (data %08x fmt %x linear %d %dx%d stride %d, mem fmt %x)", aWhy,
+			(TUint)aData, aFormat, aLinear, aW, aH, aStride, aData ? MemFormat(aFormat) : 0);
+	}
+
 int PhGpu_Want(void)
 	{
 	if (gState == 0)
 		gState = Init() ? 1 : -1;
+	if (gState == 1 && (TUint)RThread().Id() != gThread)
+		PhGpu_Refused("another thread than the GL context's", 0, 0, 0, 0, 0, 0);
 	return gState == 1 && (TUint)RThread().Id() == gThread;
 	}
 

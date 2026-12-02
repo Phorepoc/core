@@ -314,6 +314,7 @@ private:
 	TInt iCursorLog;
 	TInt iDbg;								// wsini PHECOMPDBG <n> (diagnostics): 1 = do not draw the rest, 2 = clear red
 	TBool iFrameLog;						// wsini PHECOMPFRAMELOG: one log line per composed frame (the key-to-frame latency measurement)
+	TUint32 iSplit[4];						// PHECOMPFRAMELOG: FastCounter at scene set up, rest drawn, groups drawn, next stage ended
 	TUint32 iComposeTicks, iComposeMax, iComposes;	// FastCounter time spent in Compose() since the last summary
 	TUint32 iLastSummary;					// User::NTickCount of the last summary
 	};
@@ -1021,6 +1022,7 @@ void CPheCompStage::Compose(TRequestStatus* aFinished)
 	const TRect screen(size);
 	if (iScene)
 		SceneElements(!tiling, screen);		// before iFull is consumed below
+	iSplit[0] = User::FastCounter();
 	TRegionFix<1> all(screen);
 	// only what changed, unless the layout changed (tiles are scaled: always whole)
 	RRegion dirty;
@@ -1066,6 +1068,7 @@ void CPheCompStage::Compose(TRequestStatus* aFinished)
 	iNextGc->SetDrawMode(MWsGraphicsContext::EDrawModePEN);
 	if (!(iDbg & 1))
 		iSources->DrawResource(iRestSource, screen, screen);
+	iSplit[1] = User::FastCounter();
 	// a group placed smaller than the screen (R2): the rest of the screen is black, not the root window's white
 	if (!tiling)
 		for (TInt o = 0; o < iOrderCount; ++o)
@@ -1151,7 +1154,9 @@ void CPheCompStage::Compose(TRequestStatus* aFinished)
 	dirty.Close();
 	if (!(iComposed++ & 0x3f))
 		RDebug::Printf("PH: [phecomp] composed #%u: %d groups, tiling %d", iComposed, iOrderCount, tiling);
+	iSplit[2] = User::FastCounter();
 	Next()->End(aFinished);
+	iSplit[3] = User::FastCounter();
 	}
 
 void CPheCompStage::End(TRequestStatus* aFinished)
@@ -1160,13 +1165,16 @@ void CPheCompStage::End(TRequestStatus* aFinished)
 		{
 		iProxy.iTarget = iRest->Gc();
 		const TUint32 t0 = User::FastCounter();
+		iSplit[0] = iSplit[1] = iSplit[2] = iSplit[3] = t0;
 		Compose(aFinished);
 		const TUint32 d = User::FastCounter() - t0;
 		if (iFrameLog)
 			{
 			TInt freq = 0;
 			HAL::Get(HAL::EFastCounterFrequency, freq);
-			RDebug::Printf("PH: [phecomp] frame %u composed in %u us", iFrames, d / (freq >= 1000000 ? TUint32(freq / 1000000) : 1));
+			const TUint32 us = freq >= 1000000 ? TUint32(freq / 1000000) : 1;
+			RDebug::Printf("PH: [phecomp] frame %u composed in %u us (scene %u rest %u groups %u end %u)", iFrames, d / us,
+						   (iSplit[0] - t0) / us, (iSplit[1] - iSplit[0]) / us, (iSplit[2] - iSplit[1]) / us, (iSplit[3] - iSplit[2]) / us);
 			}
 		iComposeTicks += d;
 		if (d > iComposeMax)

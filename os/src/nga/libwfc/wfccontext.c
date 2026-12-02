@@ -47,6 +47,8 @@
 /* OURS (G8): the scene composed by the GPU (phgpucompose.cpp); every function declines (0) when the GPU path is off,
  * unavailable (no GPU channel) or cannot do what the scene asks, and the 2010 CPU pipeline composes instead. */
 extern int PhGpu_Want(void);
+/* why a scene stays on the CPU (phgpucompose.cpp: said for the first few refusals) */
+extern void PhGpu_Refused(const char* aWhy, const void* aData, int aFormat, int aLinear, int aW, int aH, int aStride);
 extern void PhGpu_NoteFastpath(void);
 extern int PhGpu_SourceOk(const void* aData, int aFormat, int aLinear, int aW, int aH, int aStride);
 extern int PhGpu_Begin(void* aStream, void* aBuffer, void* aPixels, int aW, int aH, int aStride, int aFormat,
@@ -1209,11 +1211,12 @@ WFC_Context_PhGpuCompose(WFC_CONTEXT* context)
         if (e->skipCompose)
             continue;
         if ((e->transparencyTypes & WFC_TRANSPARENCY_MASK) && e->mask)
-            return OWF_FALSE;
+            return PhGpu_Refused("a masked element", 0, 0, 0, 0, 0, 0), OWF_FALSE;
         src = e->source ? e->source->lockedStream.image : NULL;
         if (!src || !src->data ||
             !PhGpu_SourceOk(src->data, src->format.pixelFormat, src->format.linear, src->width, src->height, src->stride))
-            return OWF_FALSE;
+            return PhGpu_Refused("a source the GPU cannot import", src ? src->data : 0, src ? (int)src->format.pixelFormat : 0,
+                                 src ? (int)src->format.linear : 0, src ? src->width : 0, src ? src->height : 0, src ? src->stride : 0), OWF_FALSE;
     }
     if (!WFC_Context_LockTargetForWriting(context))
         return OWF_FALSE;
