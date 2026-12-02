@@ -51,7 +51,12 @@ static inline void P64WidenCode(E32Image& a)
 
 static inline void P64CopyDataImage(E32Image& a)
 	{
-	if (!a.iHeader->iDataSize || (TUint32)a.iCodeSize == (TUint32)a.iHeader->iCodeSize)
+	// the window at the data's link distance: inside the (widened or emitter-padded) code, past the text. p64image.py
+	// pads the code section over it whenever the image has data (its export directory follows), so an unwidened code
+	// size does not mean "no copy": skipping it left every data-section import slot of such an image at its addend
+	// (a SIS-installed DLL's PLT jumped to 0)
+	const TUint32 at = a.iHeader->iDataBase - a.iHeader->iCodeBase;
+	if (!a.iHeader->iDataSize || at < (TUint32)a.iHeader->iTextSize || at + a.iHeader->iDataSize > (TUint32)a.iCodeSize)
 		return;
 	a.MemCopy((TAny*)(a.iCodeLoadAddress + (a.iHeader->iDataBase - a.iHeader->iCodeBase)),
 	          (const TAny*)a.iDataLoadAddress, a.iHeader->iDataSize);
