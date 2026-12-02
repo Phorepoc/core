@@ -342,8 +342,10 @@ extern "C" {
 
 // a scene that goes the fastpath (a lone layer posted as is, wfccontext.c) never asks for the GPU, so "GPU composition up"
 // never prints: say once that the composer runs, the way it does (Classic home screen on the phone, phone_gate 2026-11-26)
+static TUint32 gStatFast;	// fastpath posts since the last [wfc] line
 void PhGpu_NoteFastpath(void)
 	{
+	gStatFast++;
 	static TBool noted = EFalse;
 	if (!noted)
 		{
@@ -360,7 +362,7 @@ void PhGpu_Refused(const char* aWhy, const void* aData, int aFormat, int aLinear
 			(TUint)aData, aFormat, aLinear, aW, aH, aStride, aData ? MemFormat(aFormat) : 0);
 	}
 
-static TUint32 gStatT0, gStatN, gStatSum, gStatMax, gStatLast;
+static TUint32 gStatT0, gStatN, gStatSum, gStatMax, gStatLast, gStatComp;
 void PhWfc_StatBegin(void)
 	{
 	gStatT0 = User::FastCounter();
@@ -378,8 +380,11 @@ void PhWfc_StatEnd(void)
 	const TUint32 now = User::NTickCount();
 	if (now - gStatLast >= 250)
 		{
-		RDebug::Printf("PH: [wfc] %u composes, avg %u us max %u fastpath 0", gStatN, gStatSum / gStatN, gStatMax);
-		gStatN = gStatSum = gStatMax = 0;
+		// of the N: fastpath = a lone layer posted as is, gpu = scenes the GPU composed; the rest = the CPU composed
+		RDebug::Printf("PH: [wfc] %u composes, avg %u us max %u fastpath %u gpu %u", gStatN, gStatSum / gStatN, gStatMax,
+			gStatFast, gComp - gStatComp);
+		gStatN = gStatSum = gStatMax = gStatFast = 0;
+		gStatComp = gComp;
 		gStatLast = now;
 		}
 	}
