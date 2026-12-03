@@ -66,12 +66,12 @@ typedef int EGLBoolean;
 typedef int EGLint;
 typedef int EGLenum;
 
-/* Phorepoc LP64: EGL handles are pointers (Mesa objects); as int they lost their top 32 bits */
-typedef void* EGLDisplay;
-typedef void* EGLConfig;
-typedef void* EGLSurface;
-typedef void* EGLContext;
-typedef void* EGLClientBuffer;
+/* Phorepoc LP64: the handles hold Mesa pointers, so pointer-sized; still integers (the sources cast VGImage and other ints to them, as int allowed) */
+typedef long EGLDisplay;
+typedef long EGLConfig;
+typedef long EGLSurface;
+typedef long EGLContext;
+typedef long EGLClientBuffer;
 
 typedef int    NativeDisplayType;
 typedef void*  NativeWindowType;
