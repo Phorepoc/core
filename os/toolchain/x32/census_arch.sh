@@ -13,5 +13,7 @@ if [ "$ARCH" = i686 ]; then
   CXX="$(echo "$CXX" | sed 's/-mx32/-m32 -march=i686 -fno-use-cxa-atexit/')"
   DEFS="$DEFS -D__X86__"
   INCS="-I toolchain/i686/include -I baseline/kernelhwsrv/kernel/eka/common/x86 $(echo "$INCS" | sed "s# -I $PORT/x64user##")"
+  # kernel/hal_int.h, f32plugin.h ...: the exported epoc32 tree (epoc32_export.py) as the last resort
+  INCS="$INCS -idirafter ${PHOREPOC_BUILD:-/b}/epoc32/include"
   LDM="elf_i386"
 fi
