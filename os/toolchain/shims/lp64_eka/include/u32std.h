@@ -765,7 +765,10 @@ inline TInt PlatSec::CreatorPolicyCheckFail(const SSecurityInfo& aMissing, const
 
 const TInt KTlsArrayGranularity=2;
 
-#ifdef __CPU_HAS_CP15_THREAD_ID_REG
+// AArch64: TPIDR_EL0 is the user read-write thread register the ARM build uses (TPIDRURW, SET_RWRW_TID): the kernel points
+// it at the TLocalThreadData block at the top of the user stack, so User::Heap, the active scheduler and the trap
+// handler are a load instead of an executive call (every User::Alloc, every TRAP).
+#if defined(__CPU_HAS_CP15_THREAD_ID_REG) || defined(__aarch64__)
 
 #define __USERSIDE_THREAD_DATA__
 
