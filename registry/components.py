@@ -265,7 +265,9 @@ COMPONENTS = {
                    # OURS owfnotifications.cpp: a source update wakes the composer thread (the 2010 one polled every
                    drop=["owfnotifications.cpp", "wfcscene.c", "wfccontext.c", "owfthread.c", "owfnativestreamstub.cpp"], extra=["src/nga/libwfc/owfnotifications.cpp", "src/nga/libwfc/owfnativestreamstub.cpp", "src/nga/libwfc/phtrace_wfc.cpp", "src/nga/libwfc/wfcscene.c",
                          # G8: the scene composed on the GPU (phgpucompose.cpp; our wfccontext.c tries it first)
-                         "src/nga/libwfc/wfccontext.c", "src/nga/libwfc/phgpucompose.cpp", "src/nga/libwfc/owfthread.c"],
+                         "src/nga/libwfc/wfccontext.c", "src/nga/libwfc/phgpucompose.cpp", "src/nga/libwfc/owfthread.c",
+                         # the scratch buffers' memory on demand (wfccontext.c reserves, the CPU pipeline commits)
+                         "src/nga/libwfc/phscratch.cpp"],
                    libs=["centralrepository.lib", "hal.lib"],
                    **{"def": f"{G}/graphicscomposition/openwfcinterface/eabi/libWFCu.def"}),
     # (the mmp's ARM TARGET is openwfc_ri_displaychannel.dll; libWFC links it as openwfc_ri_display.lib)

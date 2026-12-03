@@ -56,6 +56,39 @@ extern int PhGpu_Element(void* aStream, void* aBuffer, void* aPixels, int aW, in
                          int aLinearFilter, int aSourceAlpha, float aGlobalAlpha);
 extern int PhGpu_End(void);
 
+/* OURS: the scratch buffers' memory on demand (phscratch.cpp): reserved when the context starts, committed when the CPU
+ * pipeline first runs, given back after PH_SCRATCH_IDLE_FRAMES frames the GPU composed in a row. */
+extern void* PhScratch_Reserve(int aBytes);
+extern int PhScratch_Commit(void* aBase);
+extern void PhScratch_Release(void* aBase);
+extern void PhScratch_Free(void* aBase);
+#define PH_SCRATCH_IDLE_FRAMES 600
+static int phScratchGpuFrames = 0;
+
+/* every scratch buffer committed: 0 = the CPU pipeline may run */
+static int
+WFC_Context_PhScratchReady(WFC_CONTEXT* context)
+{
+    int ii;
+    for (ii = 0; ii < SCRATCH_BUFFER_COUNT; ii++)
+    {
+        if (PhScratch_Commit(context->scratchBuffer[ii]) != 0)
+            return 0;
+    }
+    phScratchGpuFrames = 0;
+    return 1;
+}
+
+static void
+WFC_Context_PhScratchGpuFrame(WFC_CONTEXT* context)
+{
+    int ii;
+    if (++phScratchGpuFrames != PH_SCRATCH_IDLE_FRAMES)
+        return;
+    for (ii = 0; ii < SCRATCH_BUFFER_COUNT; ii++)
+        PhScratch_Release(context->scratchBuffer[ii]);
+}
+
 
 /*! maximum number of elements per scene */
 #define MAX_ELEMENTS            512
@@ -211,7 +244,7 @@ void WFC_CONTEXT_Dtor(void* self)
 
     for (ii = 0; ii < SCRATCH_BUFFER_COUNT; ii++)
     {
-        OWF_Image_FreeData(context->displayContext, &context->scratchBuffer[ii]);
+        PhScratch_Free(context->scratchBuffer[ii]);     /* OURS (phscratch.cpp) */
         context->scratchBuffer[ii] = 0;
     }
 
@@ -472,29 +505,22 @@ WFC_Context_Initialize(WFC_CONTEXT* context,
        WFC_Context_SetTargetStream(context, stream);
     }
     
+    /* OURS: address ranges only (phscratch.cpp), committed when the CPU pipeline first runs. Four buffers of
+     * OWF_IMAGE_ARGB_INTERNAL (sizeof(OWFpixel) = 4 bytes a pixel, its row padding) and the one-channel alpha buffer
+     * (OWF_IMAGE_L32, 4 bytes): the size OWF_Image_AllocData would have committed for each. */
     nbufs = SCRATCH_BUFFER_COUNT-1;
-    for (ii = 0; ii < nbufs; ii++)
+    for (ii = 0; ii < SCRATCH_BUFFER_COUNT; ii++)
     {
-        scratch[ii] = OWF_Image_AllocData(context->displayContext, MAX_SOURCE_WIDTH,
-                MAX_SOURCE_HEIGHT,
-                OWF_IMAGE_ARGB_INTERNAL);
+        scratch[ii] = PhScratch_Reserve(MAX_SOURCE_WIDTH * MAX_SOURCE_HEIGHT * (int)sizeof(OWFpixel));
         fail = fail || (scratch[ii] == NULL);
     }
-
-    /*
-     * allocate one-channel buffer for alpha
-     * obs! this assumes sizeof(OWFsubpixel) is 4.
-     */
-    scratch[nbufs] = OWF_Image_AllocData(context->displayContext, MAX_SOURCE_WIDTH,
-                                         MAX_SOURCE_HEIGHT,
-                                         OWF_IMAGE_L32);
-    fail = fail || (scratch[nbufs] == NULL);
+    (void)nbufs;
     
     if (fail)
     {
         for (ii = 0; ii < SCRATCH_BUFFER_COUNT; ii++)
         {
-            OWF_Image_FreeData(context->displayContext, &scratch[ii]);
+            PhScratch_Free(scratch[ii]);
         }
         WFC_Context_Shutdown(context);
         return NULL;
@@ -1230,6 +1256,11 @@ WFC_Context_PhGpuCompose(WFC_CONTEXT* context)
     {
         /* the target is locked already: the CPU pipeline composes into it (PrepareComposition's clear, no relock) */
         OWFsubpixel r, g, b, a;
+        if (!WFC_Context_PhScratchReady(context))   /* OURS: no memory for the CPU pipeline now: next frame */
+        {
+            WFC_Context_UnlockTarget(context, OWF_FALSE);
+            return OWF_TRUE;
+        }
         r = (OWFsubpixel) OWF_RED_MAX_VALUE * ((context->backgroundColor >> 24) & 0xFF) / OWF_BYTE_MAX_VALUE;
         g = (OWFsubpixel) OWF_GREEN_MAX_VALUE * ((context->backgroundColor >> 16) & 0xFF) / OWF_BYTE_MAX_VALUE;
         b = (OWFsubpixel) OWF_BLUE_MAX_VALUE * ((context->backgroundColor >> 8) & 0xFF) / OWF_BYTE_MAX_VALUE;
@@ -1266,6 +1297,7 @@ WFC_Context_PhGpuCompose(WFC_CONTEXT* context)
                       (e->transparencyTypes & WFC_TRANSPARENCY_SOURCE) != 0, ga ? (float)e->globalAlpha / (float)OWF_ALPHA_MAX_VALUE : 1.0f);
     }
     PhGpu_End();
+    WFC_Context_PhScratchGpuFrame(context);
     /* the notifications only once the GPU has sampled the sources: "composed" lets a client draw into a
        single-buffered surface again, and a GPU job still queued would read its half-drawn next frame */
     for (node = scene->elements; NULL != node; node = node->next)
@@ -1419,6 +1451,8 @@ WFC_Context_DoCompose(WFC_CONTEXT* context)
         {
         DPRINT(("== WFC_Context_DoCompose(context = %p) -   Composing", context));
         if (WFC_Context_PhGpuCompose(context))  /* OURS (G8) */
+            goto composed;
+        if (!WFC_Context_PhScratchReady(context))   /* OURS: no memory for the CPU pipeline now: next frame */
             goto composed;
         WFC_Context_PrepareComposition(context);
 
