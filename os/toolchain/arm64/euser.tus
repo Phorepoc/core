@@ -19,6 +19,7 @@ unicode/unitable.cpp
 unicode/Compare.cpp
 epoc/x86/uc_realx.cpp
 epoc/x86/uc_exec.cpp
+epoc/arm/uc_data.cpp
 @toolchain/x32/x64user/xu_realx.cpp
 @toolchain/arm64/exec_stubs.cpp
 @toolchain/arm64/user_arm64.cpp
