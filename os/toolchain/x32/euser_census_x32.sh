@@ -20,7 +20,6 @@
 #   with core os/toolchain/i686 in front (cpudefs.h: GCC naked functions; atomics.cia: ELF symbol names).
 set -u
 cd /repo
-ARCH="${ARCH:-x32}"
 EKA=baseline/kernelhwsrv/kernel/eka
 PORT=toolchain/x32
 OUT=/out/euser-census; mkdir -p "$OUT"
@@ -29,12 +28,6 @@ LINK="${LINK:-0}"; OBJ="$OUT/obj"; [ "$LINK" = 1 ] && { rm -rf "$OBJ"; mkdir -p 
 # User side: SSE is allowed (no -mgeneral-regs-only), red zone is fine, still freestanding.
 CXX="gcc -mx32 -ffreestanding -fno-pic -fno-stack-protector -nostdinc -std=gnu++03 \
      -fno-exceptions -fno-rtti -fno-lifetime-dse -fstack-reuse=named_vars -fno-strict-aliasing -fno-delete-null-pointer-checks -fcheck-new -w -masm=intel -O2 -fno-builtin -fno-tree-loop-distribute-patterns -fshort-wchar"
-LDM="elf32_x86_64"
-if [ "$ARCH" = i686 ]; then
-  CXX="$(echo "$CXX" | sed 's/-mx32/-m32 -march=i686 -fno-use-cxa-atexit/')"
-  EXTRA_DEFS="-D__X86__ ${EXTRA_DEFS:-}"
-  LDM="elf_i386"
-fi
 # SYMBIAN_DISTINCT_LOCALE_MODEL (X4.72): variant-wide on S^3 (Symbian_OS.hrh) -- every other component compiles with
 # it; without it euser's three-DLL TExtendedLocale::LoadLocale is a stub returning KErrNotSupported and SSM's
 # language selection (ssmlangselcmd) failed the boot
@@ -45,9 +38,8 @@ INCS="-idirafter baseline -I toolchain/overlay -I $PORT/x64user -I $EKA/include 
       -I baseline/kernelhwsrv/halservices/hal/inc -I toolchain/kinc -I toolchain/generated -I $PORT"
 # Linux: the source keeps some headers in mixed case (F32plugin.h); the build's casefix links answer the lower-case name
 [ -d /out/casefix ] && INCS="$INCS -idirafter /out/casefix"
-# i686: no amd64 exec-stub shadow (the 2010 u32exec.h is IA-32's own); the i686 overlay first
-[ "$ARCH" = i686 ] && INCS="-I toolchain/i686/include -I $EKA/common/x86 $(echo "$INCS" | sed "s# -I $PORT/x64user##")"
 PRE="-include $PORT/port_prelude.h -include e32def.h"
+. toolchain/x32/census_arch.sh
 # LINK=1: publish the exact compile line so emitter/build_euser_x32.py builds its own TUs
 # (xu_dll.cpp, the unimpl stubs) with the SAME flags instead of a drifting copy of them.
 [ "$LINK" = 1 ] && echo "$CXX $DEFS $INCS $PRE" > "$OUT/flags.txt"

@@ -37,6 +37,7 @@ INCS="-I toolchain/overlay -I $PORT/x64user -I $HAL/inc -I $EKA/include -I $EKA/
 # Linux: the source keeps some headers in mixed case (F32plugin.h); the build's casefix links answer the lower-case name
 [ -d /out/casefix ] && INCS="$INCS -idirafter /out/casefix"
 PRE="-include $PORT/port_prelude.h -include e32def.h"
+. toolchain/x32/census_arch.sh
 [ "$LINK" = 1 ] && echo "$CXX $DEFS $INCS $PRE" > "$OUT/flags.txt"
 
 pass=0; fail=0; : > "$OUT/failed.txt"; : > "$OUT/errors.txt"
@@ -53,12 +54,12 @@ for src in "$HAL/src/hal_main.cpp" "$HAL/src/userhal.cpp" "$OUT/hal_values.cpp" 
     { echo "=== $tu"; grep -m4 "error" "$OUT/one.err" | cut -c1-220; } >> "$OUT/errors.txt"
   fi
 done
-echo "=== hal census -mx32: $pass OK, $fail FAIL ==="
+echo "=== hal census $ARCH: $pass OK, $fail FAIL ==="
 head -20 "$OUT/failed.txt"
 echo "--- first errors (full list: $OUT/errors.txt)"; head -40 "$OUT/errors.txt"
 
 if [ "$LINK" = 1 ]; then
-  ld -m elf32_x86_64 -r -o "$OUT/hal.rel.o" "$OBJ"/*.o 2>"$OUT/ld.log" || head -5 "$OUT/ld.log"
+  ld -m $LDM -r -o "$OUT/hal.rel.o" "$OBJ"/*.o 2>"$OUT/ld.log" || head -5 "$OUT/ld.log"
   nm -u "$OUT/hal.rel.o" | c++filt | sed 's/^ *[Uw] //' | sort -u > "$OUT/undefined.txt"
   echo "=== hal relocatable link: $(wc -l < "$OUT/undefined.txt") UNDEFINED -> $OUT/undefined.txt ==="
   size "$OUT/hal.rel.o" | tail -1

@@ -47,6 +47,7 @@ INCS="-I toolchain/x32/f32 -I toolchain/overlay -I $PORT/x64user -I $FS/sfsrv -I
 # Linux: the source keeps some headers in mixed case (F32plugin.h); the build's casefix links answer the lower-case name
 [ -d /out/casefix ] && INCS="$INCS -idirafter /out/casefix"
 PRE="-include $PORT/port_prelude.h -include e32def.h"
+. toolchain/x32/census_arch.sh
 [ "$LINK" = 1 ] && echo "$CXX $DEFS $QUOTE $INCS $PRE" > "$OUT/flags.txt"
 
 TUS="$FS/sfsrv/cl_file.cpp $FS/sfsrv/cl_cli.cpp $FS/sfsrv/cl_dir.cpp
@@ -82,12 +83,12 @@ for tu in $TUS; do
     { echo "=== $(basename "$tu")"; grep -m4 "error" "$OUT/one.err" | cut -c1-220; } >> "$OUT/errors.txt"
   fi
 done
-echo "=== efile census -mx32: $pass OK, $fail FAIL ==="
+echo "=== efile census $ARCH: $pass OK, $fail FAIL ==="
 head -40 "$OUT/failed.txt"
 echo "--- first errors (full list: $OUT/errors.txt)"; head -60 "$OUT/errors.txt"
 
 if [ "$LINK" = 1 ]; then
-  ld -m elf32_x86_64 -r -o "$OUT/efile.rel.o" "$OBJ"/*.o 2>"$OUT/ld.log" || head -5 "$OUT/ld.log"
+  ld -m $LDM -r -o "$OUT/efile.rel.o" "$OBJ"/*.o 2>"$OUT/ld.log" || head -5 "$OUT/ld.log"
   nm -u "$OUT/efile.rel.o" | c++filt | sed 's/^ *U //' | sort -u > "$OUT/undefined.txt"
   echo "=== efile relocatable link: $(wc -l < "$OUT/undefined.txt") UNDEFINED -> $OUT/undefined.txt ==="
   size "$OUT/efile.rel.o" | tail -1
