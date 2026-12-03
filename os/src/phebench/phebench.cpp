@@ -147,6 +147,13 @@ TInt E32Main()
 	HAL::Get(HAL::EFastCounterFrequency, gFreq);
 	User::After(20000000);		// 20 s: let the boot's own work settle first
 	RDebug::Printf("PH: [phebench] start (%d-bit pointers, fast counter %d Hz)", (TInt)sizeof(TAny*) * 8, gFreq);
+	// warm-up: 600 ms of busy work first, so a frequency governor that stepped down during the 20 s wait is back at
+	// its top clock before anything is timed (an ondemand-like governor raises the clock only after a busy sample; the
+	// first test otherwise ran at the lowest clock on some boots, int 160 -> 285 ms)
+	{
+	TUint32 c0 = User::FastCounter();
+	while ((TUint32)(User::FastCounter() - c0) < (TUint32)(gFreq / 1000 * 600)) gSink += c0;
+	}
 	Measure("int", IntWork);
 	Measure("mem", MemWork);
 	Measure("fpu", FpuWork);
