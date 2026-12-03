@@ -127,6 +127,23 @@ void SlowExecWork()
 	for (TInt i = 0; i < 400000; ++i) gSink += (TUint32)t.Priority();
 	}
 
+// process start-up, the part of every app launch that is the OS's: create this exe again with "noop" (it returns at
+// once, see E32Main), resume it, wait for its exit -- the loader, the relocations, the DLLs' static data, thread setup
+void LaunchWork()
+	{
+	const TFileName self = RProcess().FileName();
+	for (TInt i = 0; i < 20; ++i)
+		{
+		RProcess p;
+		if (p.Create(self, _L("noop")) != KErrNone) { RDebug::Printf("PH: [phebench] launch: create failed"); return; }
+		TRequestStatus s;
+		p.Logon(s);
+		p.Resume();
+		User::WaitForRequest(s);
+		p.Close();
+		}
+	}
+
 void Measure(const char* aName, void (*aFn)())
 	{
 	TUint32 best = 0xFFFFFFFFu;
@@ -143,6 +160,13 @@ void Measure(const char* aName, void (*aFn)())
 
 TInt E32Main()
 	{
+	TBuf<8> arg;
+	if (User::CommandLineLength() <= arg.MaxLength())
+		{
+		User::CommandLine(arg);
+		if (arg == _L("noop"))
+			return KErrNone;		// LaunchWork's child
+		}
 	CTrapCleanup* tc = CTrapCleanup::New();
 	HAL::Get(HAL::EFastCounterFrequency, gFreq);
 	User::After(20000000);		// 20 s: let the boot's own work settle first
@@ -161,6 +185,7 @@ TInt E32Main()
 	Measure("ipc", IpcWork);
 	Measure("fexec", FastExecWork);
 	Measure("sexec", SlowExecWork);
+	Measure("launch", LaunchWork);	// 20 process starts
 	RDebug::Printf("PH: [phebench] done (sink %u)", gSink);
 	delete tc;
 	return KErrNone;
