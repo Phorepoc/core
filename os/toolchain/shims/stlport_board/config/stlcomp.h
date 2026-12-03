@@ -160,8 +160,8 @@
 #   include <config/_gcc.h>
 #   include <config/stl_gccxml.h>
 //#  warning *****************************************
-# elif defined(__SYMBIAN32__) && defined(__GCC32__) && (defined(__x86_64__) || defined(__aarch64__))
-/* PHOREPOC board delta (x32, x64, arm64): GCC building Symbian as __GCC32__ (not GCCE's ARM EABI) fell through to
+# elif defined(__SYMBIAN32__) && defined(__GCC32__) && (defined(__x86_64__) || defined(__aarch64__) || defined(__i386__))
+/* PHOREPOC board delta (x32, x64, arm64, i686): GCC building Symbian as __GCC32__ (not GCCE's ARM EABI) fell through to
    the NO-OP branch below -- no compiler configuration at all. GCCE's is the same compiler family.
    The compiler is a Linux GCC (x86-64, -mx32 or LP64; aarch64): its __linux__ made _gcc.h configure for glibc
    (vendor long-double math, native headers), its __unix the Unix float formatting -- GCCE targets bare ARM: */
