@@ -208,6 +208,12 @@
 #if defined(__X86__)
 # ifdef __GCC32__
 #  define __NAKED__ __attribute__((naked))	// Phorepoc: modern GCC supports naked functions on x86
+#  undef __fastcall						// Phorepoc: the IA-32 calling conventions are real (uc_exe.cia: RunThread takes ecx/edx)
+#  define __fastcall __attribute__((fastcall))
+#  undef __cdecl
+#  define __cdecl __attribute__((cdecl))
+#  undef __stdcall
+#  define __stdcall __attribute__((stdcall))
 # else
 #  define __NAKED__ __declspec( naked )
 # endif
