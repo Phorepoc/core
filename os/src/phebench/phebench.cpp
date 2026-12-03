@@ -41,7 +41,7 @@ void IntWork()
 		for (TInt i = 0; i < n; ++i) { x = x * 1103515245u + 12345u; a[i] = x; }
 		for (TInt s = n / 2 - 1; s >= 0; --s) SiftDown(a, s, n - 1);
 		for (TInt e = n - 1; e > 0; --e) { const TUint32 t = a[0]; a[0] = a[e]; a[e] = t; SiftDown(a, 0, e - 1); }
-		if (a[0] > a[n - 1]) RDebug::Printf("[phebench] int: NOT SORTED");
+		if (a[0] > a[n - 1]) RDebug::Printf("PH: [phebench] int: NOT SORTED");
 		gSink += a[n / 2];
 		}
 	delete[] a;
@@ -124,7 +124,7 @@ void Measure(const char* aName, void (*aFn)())
 		const TUint32 ms = Ms(User::FastCounter() - t0);
 		if (ms < best) best = ms;
 		}
-	RDebug::Printf("[phebench] %s %u ms", aName, best);
+	RDebug::Printf("PH: [phebench] %s %u ms", aName, best);
 	}
 }
 
@@ -133,13 +133,13 @@ TInt E32Main()
 	CTrapCleanup* tc = CTrapCleanup::New();
 	HAL::Get(HAL::EFastCounterFrequency, gFreq);
 	User::After(20000000);		// 20 s: let the boot's own work settle first
-	RDebug::Printf("[phebench] start (%d-bit pointers, fast counter %d Hz)", (TInt)sizeof(TAny*) * 8, gFreq);
+	RDebug::Printf("PH: [phebench] start (%d-bit pointers, fast counter %d Hz)", (TInt)sizeof(TAny*) * 8, gFreq);
 	Measure("int", IntWork);
 	Measure("mem", MemWork);
 	Measure("fpu", FpuWork);
 	Measure("heap", HeapWork);
 	Measure("ipc", IpcWork);
-	RDebug::Printf("[phebench] done (sink %u)", gSink);
+	RDebug::Printf("PH: [phebench] done (sink %u)", gSink);
 	delete tc;
 	return KErrNone;
 	}
