@@ -363,7 +363,7 @@ int PhGpu_SourceOk(const void* aData, int aFormat, int aLinear, int aW, int aH, 
 	{
 	// the GPU import maps whole pages: a buffer that does not start on one (Classic's streams: header + 0x60) stays
 	// on the CPU
-	return ((TUint)aData & 0xFFF) == 0 && MemFormat(aFormat) != 0 && !aLinear && aW > 0 && aH > 0 && aW <= 4096 && aH <= 4096 && (aStride & 7) == 0;
+	return ((TLinAddr)aData & 0xFFF) == 0 && MemFormat(aFormat) != 0 && !aLinear && aW > 0 && aH > 0 && aW <= 4096 && aH <= 4096 && (aStride & 7) == 0;
 	}
 
 int PhGpu_Begin(void* aStream, void* aBuffer, void* aPixels, int aW, int aH, int aStride, int aFormat, int aIw, int aIh,
@@ -374,7 +374,7 @@ int PhGpu_Begin(void* aStream, void* aBuffer, void* aPixels, int aW, int aH, int
 	gT0 = User::FastCounter();
 	if (gComp <= 3 || gComp % 300 == 0)
 		RDebug::Printf("PH: wfc gpu: comp %u target %dx%d stride %d fmt %x pixels %08x internal %dx%d rot %d", gComp, aW, aH, aStride, aFormat, (TUint)aPixels, aIw, aIh, aRot);
-	if (!MemFormat(aFormat) || (aStride & 7) || ((TUint)aPixels & 0xFFF))
+	if (!MemFormat(aFormat) || (aStride & 7) || ((TLinAddr)aPixels & 0xFFF))
 		return 0;
 	TEntry* t = Lookup(aStream, aBuffer, aPixels, aW, aH, aStride, aFormat, 1);
 	if (!t)
