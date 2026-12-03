@@ -1381,6 +1381,8 @@ COMPONENTS = {
                                           # Photos sets it by file name on opening an image; missing, SetEffectL leaves -1 out of the
                                           # view activation and the half-activated view panics (KERN-EXEC 3) on deactivation
                                           "resource\\effects\\photos_fullscreen_open.fxml=" + os.path.join(OS_ROOT, "data/effects/photos_fullscreen_open.fxml"),
+                                          # the background fade under popups (alfbridge RegisterFadeEffectL); missing = a white wash
+                                          "resource\\effects\\fade_effect.fxml=" + os.path.join(OS_ROOT, "data/effects/fade_effect.fxml"),
                                           "resource\\skins\\101f84b9\\101f84b9.sel=" + os.path.join(OS_ROOT, "data/effects/phorepoc.sel")]),
     "huirenderpluginvg": dict(mmp=_ALF + "coretoolkit/rendervg10/group/huirendervg10.mmp", alf=2, vfp=True, defs=["__SOFTFP="],
                           allow_wsd=True, libs=["surfacemanager.lib", "surfaceupdateclient.lib", "hal.lib"],   # phvgwindow.h (the alf window surface)
