@@ -252,8 +252,11 @@ COMPONENTS = {
         rom="surfaceupdateclient_nga.dll", rom_as="surfaceupdateclient.dll"),
     "wfcinterop": dict(mmp=f"{G}/graphicscomposition/openwfsupport/group/openwfc_interop.mmp", nga=True,
                        rom="wfcinterop.dll", **{"def": f"{G}/graphicscomposition/openwfsupport/eabi/WFCinteropu.def"},
-                       drop=["contentupdateproxy.cpp", "streammap.cpp"],
-                       extra=["toolchain/shims/wfcinterop_board/contentupdateproxy.cpp", "toolchain/shims/wfcinterop_board/streammap.cpp"],
+                       # surfacestream.cpp: the LP64 copy on every width (its LP64 parts are #if __SYMBIAN_LP64__); it carries the
+                       # fix that releases iRefCountMutex when GetBufferPtrL leaves (a leave skips destructors: longjmp)
+                       drop=["contentupdateproxy.cpp", "streammap.cpp", "surfacestream.cpp"],
+                       extra=["toolchain/shims/wfcinterop_board/contentupdateproxy.cpp", "toolchain/shims/wfcinterop_board/streammap.cpp",
+                              "toolchain/shims/lp64_src/symbian-2010/oss.FCL.sf.os.graphics/graphicscomposition/openwfsupport/src/surfacestream.cpp"],
                        flags=["-include", "e32debug.h"]),
     # the Khronos OpenWF-C reference compositor (C, over P.I.P.S. libc/libpthread/libm)
     "libwfc": dict(mmp=f"{G}/graphicscomposition/openwfcompositionengine/group/openwfc.mmp", nga=True,
