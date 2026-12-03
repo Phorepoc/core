@@ -695,9 +695,18 @@ TInt CSurfaceStream::GetWriteBufferIndex()
 void* CSurfaceStream::GetBufferPtrL(SymbianStreamBuffer aBuffer)
 	 {
      TInt bufferIndex = BufferHandleToIndex(aBuffer);  
+     // Phorepoc: a leave unwinds by longjmp (TTrap), so g1's destructor never ran and iRefCountMutex stayed held:
+     // the next composition deadlocked WSERV. The leaving part now runs in a local trap; the guard is released on
+     // the normal path and the error is raised after it.
+     TUint8* pBufferStart = NULL;
+     TInt trapErr = KErrNone;
+     {
      Guard g1(iRefCountMutex);
      __ASSERT_DEBUG(iBufferInfo[bufferIndex].iRefCount > 0,
              (iRefCountMutex.Signal(),Panic(EOwfPanicSurfaceStreamBufferNotLocked)));
+     TTrap trap;
+     if (trap.Trap(trapErr) == 0)
+     {
              
      switch (SurfaceId().Type())
          {
@@ -746,7 +755,11 @@ void* CSurfaceStream::GetBufferPtrL(SymbianStreamBuffer aBuffer)
 	         User::Leave(KErrNotSupported);
 	     }
 	 
-     TUint8 *pBufferStart = iBufferChunk.Base() + iBufferInfo[bufferIndex].iOffset;
+     pBufferStart = iBufferChunk.Base() + iBufferInfo[bufferIndex].iOffset;
+     TTrap::UnTrap();
+     }
+     }
+     User::LeaveIfError(trapErr);
      return static_cast<void*>(pBufferStart);	 
 	 }
 
