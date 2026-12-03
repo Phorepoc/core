@@ -15,8 +15,12 @@
 #   atomics.cia -> x64smp/x64s_atomics.cpp (shared with the kernel)   cmem.cia -> generic common/mem.cpp
 #   uc_realx.cia (3348 lines of TRealX asm) -> xu_realx.cpp (portable integer C++, hosted test realx_test.cpp)
 #   uc_seh.cpp = Win32 SEH, n/a.
+#   ARCH=i686: the same census for 32-bit IA-32 PCs: -m32 -march=i686, and the 2010 IA-32 .cia
+#   files themselves instead of the amd64 siblings (their asm is the __GCC32__ branch: cdecl/fastcall exist on i686),
+#   with core os/toolchain/i686 in front (cpudefs.h: GCC naked functions; atomics.cia: ELF symbol names).
 set -u
 cd /repo
+ARCH="${ARCH:-x32}"
 EKA=baseline/kernelhwsrv/kernel/eka
 PORT=toolchain/x32
 OUT=/out/euser-census; mkdir -p "$OUT"
@@ -25,6 +29,12 @@ LINK="${LINK:-0}"; OBJ="$OUT/obj"; [ "$LINK" = 1 ] && { rm -rf "$OBJ"; mkdir -p 
 # User side: SSE is allowed (no -mgeneral-regs-only), red zone is fine, still freestanding.
 CXX="gcc -mx32 -ffreestanding -fno-pic -fno-stack-protector -nostdinc -std=gnu++03 \
      -fno-exceptions -fno-rtti -fno-lifetime-dse -fstack-reuse=named_vars -fno-strict-aliasing -fno-delete-null-pointer-checks -fcheck-new -w -masm=intel -O2 -fno-builtin -fno-tree-loop-distribute-patterns -fshort-wchar"
+LDM="elf32_x86_64"
+if [ "$ARCH" = i686 ]; then
+  CXX="$(echo "$CXX" | sed 's/-mx32/-m32 -march=i686 -fno-use-cxa-atexit/')"
+  EXTRA_DEFS="-D__X86__ ${EXTRA_DEFS:-}"
+  LDM="elf_i386"
+fi
 # SYMBIAN_DISTINCT_LOCALE_MODEL (X4.72): variant-wide on S^3 (Symbian_OS.hrh) -- every other component compiles with
 # it; without it euser's three-DLL TExtendedLocale::LoadLocale is a stub returning KErrNotSupported and SSM's
 # language selection (ssmlangselcmd) failed the boot
@@ -35,6 +45,8 @@ INCS="-idirafter baseline -I toolchain/overlay -I $PORT/x64user -I $EKA/include 
       -I baseline/kernelhwsrv/halservices/hal/inc -I toolchain/kinc -I toolchain/generated -I $PORT"
 # Linux: the source keeps some headers in mixed case (F32plugin.h); the build's casefix links answer the lower-case name
 [ -d /out/casefix ] && INCS="$INCS -idirafter /out/casefix"
+# i686: no amd64 exec-stub shadow (the 2010 u32exec.h is IA-32's own); the i686 overlay first
+[ "$ARCH" = i686 ] && INCS="-I toolchain/i686/include -I $EKA/common/x86 $(echo "$INCS" | sed "s# -I $PORT/x64user##")"
 PRE="-include $PORT/port_prelude.h -include e32def.h"
 # LINK=1: publish the exact compile line so emitter/build_euser_x32.py builds its own TUs
 # (xu_dll.cpp, the unimpl stubs) with the SAME flags instead of a drifting copy of them.
@@ -57,9 +69,13 @@ epoc/up_lib.cpp epoc/up_utl.cpp
 epoc/x86/uc_exec.cpp epoc/x86/uc_i64.cpp epoc/x86/uc_realx.cpp epoc/x86/uc_trp.cpp epoc/x86/uc_utl.cpp
 unicode/collate.cpp unicode/unicode.cpp unicode/unitable.cpp unicode/Compare.cpp"
 
+if [ "$ARCH" = i686 ]; then
+  # the 2010 IA-32 back end in place of the amd64 siblings (@x64user/..., @x64smp/...)
+  TUS="$(echo "$TUS" | sed -e 's#@x64user/xu_des.cpp#us_des.cpp#' -e 's#@x64user/xu_mem.cpp#../common/mem.cpp#'         -e 's#@x64user/xu_exec.cpp @x64user/xu_utl.cpp @x64user/xu_realx.cpp @x64smp/x64s_atomics.cpp#epoc/x86/uc_exec.cia epoc/x86/uc_trp.cia epoc/x86/uc_utl.cia epoc/x86/uc_i64.cia epoc/x86/uc_realx.cia @i686:common/x86/atomics.cia ../common/x86/cmem.cia#')"
+fi
 pass=0; fail=0; : > "$OUT/failed.txt"; : > "$OUT/errors.txt"
 for tu in $TUS; do
-  src="$EKA/euser/$tu"; case "$tu" in @*) src="$PORT/${tu#@}";; esac
+  src="$EKA/euser/$tu"; case "$tu" in @i686:*) src="toolchain/i686/${tu#@i686:}";; @*) src="$PORT/${tu#@}";; esac
   tuflags=""; case "$tu" in */des8.cpp|*/des16.cpp) tuflags="-DPORT_FOFF_DYNAMIC";; esac
   [ -f "$src" ] || { echo "MISSING $tu" >> "$OUT/failed.txt"; fail=$((fail+1)); continue; }
   o=/dev/null; [ "$LINK" = 1 ] && o="$OBJ/$(echo "$tu" | tr "/.@" "___").o"
@@ -71,12 +87,12 @@ for tu in $TUS; do
     { echo "=== $tu"; grep -m4 "error" "$OUT/one.err" | cut -c1-220; } >> "$OUT/errors.txt"
   fi
 done
-echo "=== euser census -mx32: $pass OK, $fail FAIL ==="
+echo "=== euser census $ARCH: $pass OK, $fail FAIL ==="
 head -40 "$OUT/failed.txt"
 echo "--- first errors (full list: $OUT/errors.txt)"; head -60 "$OUT/errors.txt"
 
 if [ "$LINK" = 1 ]; then
-  ld -m elf32_x86_64 -r -o "$OUT/euser.rel.o" "$OBJ"/*.o 2>"$OUT/ld.log" || head -5 "$OUT/ld.log"
+  ld -m $LDM -r -o "$OUT/euser.rel.o" "$OBJ"/*.o 2>"$OUT/ld.log" || head -5 "$OUT/ld.log"
   nm -u "$OUT/euser.rel.o" | c++filt | sed 's/^ *U //' | sort -u > "$OUT/undefined.txt"
   echo "=== euser relocatable link: $(wc -l < "$OUT/undefined.txt") UNDEFINED -> $OUT/undefined.txt ==="
   size "$OUT/euser.rel.o" | tail -1
