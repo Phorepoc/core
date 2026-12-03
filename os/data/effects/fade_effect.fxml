@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<layers>
+	<comment>Copyright The Phorepoc Authors. SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later</comment>
+	<comment>The background fade under popups and dialogs (alfbridge RegisterFadeEffectL loads z:\resource\effects\fade_effect.fxml).
+	Without it ALF fades with wserv's default maps (black 128, white 255) = a white wash at half opacity. brightness -0.25 with
+	contrast 0.5 = out 0.44 x in (rendervg10 HuiFxVg10BrightnessContrastFilter: scale (1 - |b|/2) c, offset b - c/2 + 1/2 = 0),
+	an even dark dim on light and dark skins alike, drawn by the GPU renderer.</comment>
+	<visual src="Item"/>
+	<filter type="brightness_contrast">
+		<param name="brightness">-0.25</param>
+		<param name="contrast">0.5</param>
+	</filter>
+</layers>
