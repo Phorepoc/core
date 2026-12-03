@@ -12,6 +12,16 @@
 #include "us_std.h"
 #include <e32hashtab.h>
 // The exec stubs themselves: exec_stubs.cpp (a TU of their own, see there).
+#ifdef __USERSIDE_THREAD_DATA__
+// uc_utl.cia LocalThreadData (GET_RWRW_TID): the kernel set TPIDR_EL0 to this thread's TLocalThreadData when the thread
+// first entered user mode (the top of its user stack)
+TLocalThreadData* LocalThreadData()
+	{
+	TLocalThreadData* p;
+	__asm__ __volatile__("mrs %0, tpidr_el0" : "=r"(p));
+	return p;
+	}
+#endif
 void ExitCurrentThread(TExitType aType, TInt aReason, const TDesC8* aCategory)
 	{
 	Exec::ThreadKill(KCurrentThreadHandle, aType, aReason, aCategory);
