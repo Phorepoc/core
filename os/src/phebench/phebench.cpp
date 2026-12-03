@@ -114,6 +114,19 @@ void IpcWork()
 	fs.Close();
 	}
 
+// fexec: 400 000 fast executive calls (User::Heap = Exec::Heap); sexec: 400 000 slow ones (RThread::Priority =
+// Exec::ThreadGetPriority): the cost of entering and leaving the kernel, which heap and ipc pay per call
+void FastExecWork()
+	{
+	for (TInt i = 0; i < 400000; ++i) gSink += (TUint32)(TUintPtr)&User::Heap();
+	}
+
+void SlowExecWork()
+	{
+	RThread t;
+	for (TInt i = 0; i < 400000; ++i) gSink += (TUint32)t.Priority();
+	}
+
 void Measure(const char* aName, void (*aFn)())
 	{
 	TUint32 best = 0xFFFFFFFFu;
@@ -139,6 +152,8 @@ TInt E32Main()
 	Measure("fpu", FpuWork);
 	Measure("heap", HeapWork);
 	Measure("ipc", IpcWork);
+	Measure("fexec", FastExecWork);
+	Measure("sexec", SlowExecWork);
 	RDebug::Printf("PH: [phebench] done (sink %u)", gSink);
 	delete tc;
 	return KErrNone;
