@@ -23,6 +23,7 @@
 #include <gdi.h>
 #include <bitdev.h>
 #include <mifconvdefs.h>
+#include <e32debug.h>
 
 #include "AknIconSrvUtils.h"
 #include "AknIconFormatHandler.h"
@@ -167,7 +168,26 @@ TAknContentDimensions AknIconSrvUtils::RenderPreparedIconL(
     aHandler.SetScaleMode( aMode );
     aHandler.SetRotation( aRotationAngle );
     aknIcon = CAknBitmap::DynamicCast(aBitmap);
-    aHandler.RenderPreparedIconL(renderBitmap, aMask ,resultSize, aBitmapDepth, EGray256,aColor, isAppIcon);
+    // Phorepoc: an icon whose data cannot be rendered (e.g. an SVG element the engine does not support) must not reach the
+    // client as a bitmap without content -- the home screen was panicked by WSERV (panic 7) over one. On any error but
+    // KErrNoMemory the icon becomes a valid, fully transparent bitmap + mask of the requested size, and the error is logged.
+    TRAPD( renderErr, aHandler.RenderPreparedIconL(renderBitmap, aMask ,resultSize, aBitmapDepth, EGray256,aColor, isAppIcon) );
+    if ( renderErr != KErrNone )
+        {
+        if ( renderErr == KErrNoMemory )
+            {
+            User::Leave( renderErr );
+            }
+        RDebug::Printf( "PH: [akniconsrv] icon render failed (%d), %dx%d: drawn transparent", renderErr, resultSize.iWidth, resultSize.iHeight );
+        TSize blank( resultSize.iWidth > 0 ? resultSize.iWidth : 1, resultSize.iHeight > 0 ? resultSize.iHeight : 1 );
+        User::LeaveIfError( renderBitmap->Create( blank, aBitmapDepth ) );
+        if ( aMask )
+            {
+            User::LeaveIfError( aMask->Create( blank, EGray256 ) );
+            // a newly created bitmap is zero-filled: an all-zero mask is fully transparent
+            }
+        resultSize = blank;
+        }
 
     // Copy from temp. render bitmap to real bitmap,
     // and convert display depth to EGray256.
