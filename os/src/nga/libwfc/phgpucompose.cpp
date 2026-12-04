@@ -352,6 +352,19 @@ void PhGpu_NoteFastpath(void)
 		}
 	}
 
+// why a frame stays on the CPU, once (1 = not the composer thread or GPU not up, 2 = a masked element)
+void PhGpu_NoteWhy(int aWhy)
+	{
+	RDebug::Printf("PH: wfc gpu: the CPU composes: %s (state %d thread %u composer %u)", aWhy == 1 ? "not up / not the composer thread" : "a masked element",
+		gState, (TUint)RThread().Id(), (TUint)gThread);
+	}
+
+void PhGpu_NoteSource(const void* aData, int aFormat, int aLinear, int aW, int aH, int aStride)
+	{
+	RDebug::Printf("PH: wfc gpu: the CPU composes: source %08x%08x fmt %x linear %d %dx%d stride %d not importable",
+		(TUint)((TUint64)(TLinAddr)aData >> 32), (TUint)(TLinAddr)aData, aFormat, aLinear, aW, aH, aStride);
+	}
+
 int PhGpu_Want(void)
 	{
 	if (gState == 0)
