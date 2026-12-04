@@ -42,9 +42,9 @@ const GLenum KGlTexture2D = 0x0DE1, KGlTextureMinFilter = 0x2801, KGlTextureMagF
 	KGlLinkStatus = 0x8B82, KGlTexture0 = 0x84C0, KGlScissorTest = 0x0C11, KGlDither = 0x0BD0;
 #define EGL_SYMBIAN_MEMORY_IMAGE_PH 0x3FF1		// egl_symbian.c: buffer = a symgl_sgimage (below)
 #define EGL_NO_CONFIG_KHR ((EGLConfig)0)
-#ifndef EGL_KHR_image
-typedef void* EGLImageKHR;
-#endif
+// the image handle as a pointer whatever eglext.h says: the 2010 eglext.h has "typedef int EGLImageKHR", which cut a
+// 64-bit handle to 32 bits -- the GPU composer's every texture then failed GL_INVALID_VALUE and the CPU composed
+typedef void* TPhEglImage;
 
 namespace
 	{
@@ -93,8 +93,8 @@ namespace
 		void (*Finish)();
 		GLenum (*GetError)();
 		void (*EGLImageTargetTexture2DOES)(GLenum, GLeglImageOES);
-		EGLImageKHR (*CreateImageKHR)(EGLDisplay, EGLContext, EGLenum, EGLClientBuffer, const EGLint*);
-		EGLBoolean (*DestroyImageKHR)(EGLDisplay, EGLImageKHR);
+		TPhEglImage (*CreateImageKHR)(EGLDisplay, EGLContext, EGLenum, EGLClientBuffer, const EGLint*);
+		EGLBoolean (*DestroyImageKHR)(EGLDisplay, TPhEglImage);
 		};
 
 	// one cached EGLImage (a source buffer, or a target buffer with its framebuffer)
@@ -104,7 +104,7 @@ namespace
 		TInt iIndex;			// buffer index in the surface
 		void* iData;
 		TInt iW, iH, iStride, iFormat;
-		EGLImageKHR iImage;
+		TPhEglImage iImage;
 		GLuint iTex, iFbo;
 		TUint iUsed;			// composition number of the last use
 		};
@@ -287,7 +287,7 @@ namespace
 		m.iHeight = aH;
 		m.iFormat = MemFormat(aOwf);
 		m.iUsage = aUsage;		// 1 = the composition target (EGL keeps it out of the sources' clean-only cache rule)
-		EGLImageKHR img = gl.CreateImageKHR(gDpy, EGL_NO_CONTEXT, EGL_SYMBIAN_MEMORY_IMAGE_PH, (EGLClientBuffer)&m, NULL);
+		TPhEglImage img = gl.CreateImageKHR(gDpy, EGL_NO_CONTEXT, EGL_SYMBIAN_MEMORY_IMAGE_PH, (EGLClientBuffer)&m, NULL);
 		if (!img)
 			{
 			const EGLint err = eglGetError();
