@@ -322,7 +322,15 @@ Symbolic definition for a false value.
 
 Symbolic definition for a NULL value.
 */
-#define NULL 0
+// LP64 (Phorepoc): pointer-sized. A plain 0 is an int: as the NULL that ends a variadic list (glsl add_function,
+// CDesCArray-style builders) it fills only 32 bits of a 64-bit slot and the callee reads stale high bits as a pointer.
+#if defined(__cplusplus) && defined(__GNUC__)
+#define NULL __null
+#elif defined(__cplusplus)
+#define NULL 0L
+#else
+#define NULL ((void*)0)
+#endif
 #endif
 
 
