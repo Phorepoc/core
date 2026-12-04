@@ -56,6 +56,5 @@ def make_app_icon(folder, name, glyph, accent, licence=icongen.DEFAULT_LICENCE):
     with open(os.path.join(folder, name + "_icon_tiny.svg"), "w", newline="\n") as f:
         f.write(icongen.svg_tiny(g, accent, name, licence))
     icongen.render_png(g, accent, 256).save(os.path.join(folder, name + "_icon_preview.png"))
-    with open(os.path.join(folder, name + "_icon.mbm"), "wb") as f:
-        f.write(mbm(icongen.render_png(g, accent, S, ss=8)))
-    print("wrote %s_icon.svg, .mbm, _preview.png" % name)
+    # no bitmap icon: every Phorepoc icon is scalable (the registration's icon_file is the .mif)
+    print("wrote %s_icon.svg, _icon_tiny.svg, _preview.png" % name)

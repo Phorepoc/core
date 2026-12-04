@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
 """make_icon.py -- renders the qttest launcher icon (a flask) to the Etesian design language
 (https://language.etesian-design.com; see ../../../../tools/icongen/icongen.py). Writes qttest_icon.svg (the source),
-qttest_icon.mbm (64x64 bitmap + mask, the registration's icon_file) and qttest_icon_preview.png. Run: py make_icon.py (needs Pillow)."""
+qttest_icon_tiny.svg (its SVG-Tiny form, made into qttest_icon.mif, the registration's icon_file) and qttest_icon_preview.png. Run: py make_icon.py (needs Pillow)."""
 import os
 import sys
 
