@@ -290,8 +290,11 @@ namespace
 		EGLImageKHR img = gl.CreateImageKHR(gDpy, EGL_NO_CONTEXT, EGL_SYMBIAN_MEMORY_IMAGE_PH, (EGLClientBuffer)&m, NULL);
 		if (!img)
 			{
-			RDebug::Printf("PH: wfc gpu: no EGLImage over %08x %dx%d stride %d fmt %x (%x)", aData, aW, aH, aStride, aOwf,
-				eglGetError());
+			const EGLint err = eglGetError();
+			static TUint noted = 0;		// the first few, then every 300th: a failing import repeats every frame
+			if (noted++ < 3 || noted % 300 == 0)
+				RDebug::Printf("PH: wfc gpu: no EGLImage over %08x%08x %dx%d stride %d fmt %x (%x, #%u)", (TUint)((TUint64)(TLinAddr)aData >> 32),
+					(TUint)(TLinAddr)aData, aW, aH, aStride, aOwf, err, noted);
 			return NULL;
 			}
 		TEntry& e = *lru;
@@ -306,9 +309,12 @@ namespace
 		gl.EGLImageTargetTexture2DOES(KGlTexture2D, img);
 		gl.TexParameteri(KGlTexture2D, KGlTextureWrapS, KGlClampToEdge);
 		gl.TexParameteri(KGlTexture2D, KGlTextureWrapT, KGlClampToEdge);
-		if (gl.GetError())
+		const GLenum glErr = gl.GetError();
+		if (glErr)
 			{
-			RDebug::Printf("PH: wfc gpu: texture over the EGLImage failed");
+			static TUint noted = 0;
+			if (noted++ < 3 || noted % 300 == 0)
+				RDebug::Printf("PH: wfc gpu: texture over the EGLImage failed (GL %x, usage %u fmt %u, #%u)", glErr, aUsage, m.iFormat, noted);
 			Drop(e);
 			return NULL;
 			}
