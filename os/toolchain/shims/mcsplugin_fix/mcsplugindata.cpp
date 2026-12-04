@@ -118,7 +118,9 @@ TMenuItem& CMCSData::MenuItem()
 //
 TDesC& CMCSData::Name()
     {
-    return *iName;
+    // Phorepoc: only bookmarks get a name (SetNameL); UpdateDataL compares the names of id-0 slots, so an unnamed one
+    // dereferenced NULL and closed Idle when the Menu key was pressed (i686, 2026-12-04)
+    return iName ? *iName : const_cast<TDesC&>( static_cast<const TDesC&>( KNullDesC ) );
     }
     
 // ---------------------------------------------------------------------------
