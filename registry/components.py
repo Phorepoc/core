@@ -541,7 +541,8 @@ COMPONENTS = {
                     # root, so dynamic_cast<CAknAppUi*>(CEikAppUi*) across DLLs works (SDK apps' orientation code; King Oddball)
                     import_typeinfo=True),    # eikprivate.cpp: _FOFF(TUnlimitedFileName, iBuf[maxLength]), a run-time index
     # eikcba.cpp = OURS fix (toolchain/shims/eikcba_fix): an embedded CBA (the options menu's softkeys) keeps the
-    # transparent window background it was created with -- the opaque toolbar colour showed white around its frames
+    # transparent window background it was created with -- the opaque toolbar colour showed white around its frames;
+    # and the home screen's semi-transparent soft keys are one band across the bar (DrawSemiTransparency), not three boxes
     "eikcoctl": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.classicui/uifw/EikStd/coctlsrc/EIKCOCTL.MMP",
                      drop=["eikcba.cpp"], extra=["toolchain/shims/eikcba_fix/eikcba.cpp"],
                      # (-fkeep-inline-functions: CTextListItemDrawer::Font is `EXPORT_C inline` -- RVCT emitted the out-of-line body the

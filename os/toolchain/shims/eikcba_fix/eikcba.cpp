@@ -787,7 +787,20 @@ public:
         TAknsItemID SemiButtonCenterID        = KAknsIIDQgnFrSctrlSkButtonCenter;
         TAknsItemID SemiButtonPressedID       = KAknsIIDQgnFrSctrlSkButtonPressed;
         TAknsItemID SemiButtonPressedCenterID = KAknsIIDQgnFrSctrlSkButtonCenterPressed;
-        
+
+        // Phorepoc: the home screen's soft keys as ONE band across the whole bar, not three separate boxes with the
+        // wallpaper between them: the skin's soft-key frame is drawn once over the bar, and a key draws its own frame only
+        // while it is pressed (the idle frames below become KAknsIIDNone, which DrawFrame skips).
+        {
+        TRect bar( iOwner.Rect() );
+        TRect barInner( bar );
+        barInner.Shrink( 4, 4 );
+        AknsDrawUtils::DrawFrame( AknsUtils::SkinInstance(), aGc, bar, barInner,
+                                  KAknsIIDQgnFrSctrlSkButton, KAknsIIDQgnFrSctrlSkButtonCenter );
+        SemiButtonID       = KAknsIIDNone;
+        SemiButtonCenterID = KAknsIIDNone;
+        }
+
         CEikCbaButton* button1 = static_cast<CEikCbaButton*>
             (iOwner.Control(KControlArrayCBAButton1Posn));
         CEikCbaButton* button2 = static_cast<CEikCbaButton*>
