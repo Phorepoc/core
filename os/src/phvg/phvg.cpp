@@ -39,9 +39,8 @@
 #define GL_DEPTH24_STENCIL8_OES 0x88F0
 #endif
 #define EGL_SYMBIAN_MEMORY_IMAGE_PH 0x3FF1		// Mesa egl_symbian.c: the client buffer is a symgl_sgimage (TMemImage below)
-#ifndef EGL_KHR_image
-typedef void* EGLImageKHR;
-#endif
+// the image handle as a pointer whatever eglext.h says (the 2010 eglext.h: "typedef int EGLImageKHR" cut a 64-bit handle)
+typedef void* TPhEglImage;
 
 namespace
 	{
@@ -1174,15 +1173,15 @@ namespace
 		{
 		TUint8*		iBase;
 		TInt		iStride, iW, iH;
-		EGLImageKHR	iImg;
+		TPhEglImage	iImg;
 		GLuint		iTex, iFbo;
 		TUint		iUsed;
 		};
 	const TInt KTargets = 4;
 	TTarget			gTgt[KTargets];
 	TUint			gTgtClock;
-	EGLImageKHR		(*gCreateImage)(EGLDisplay, EGLContext, EGLenum, EGLClientBuffer, const EGLint*);
-	EGLBoolean		(*gDestroyImage)(EGLDisplay, EGLImageKHR);
+	TPhEglImage		(*gCreateImage)(EGLDisplay, EGLContext, EGLenum, EGLClientBuffer, const EGLint*);
+	EGLBoolean		(*gDestroyImage)(EGLDisplay, TPhEglImage);
 	void			(*gImageTarget)(GLenum, GLeglImageOES);
 	TInt			gPresentUp;			// 0 not tried, 1 ready, -1 unavailable
 
@@ -1201,8 +1200,8 @@ namespace
 		{
 		if (!gPresentUp)
 			{
-			gCreateImage = (EGLImageKHR (*)(EGLDisplay, EGLContext, EGLenum, EGLClientBuffer, const EGLint*))eglGetProcAddress("eglCreateImageKHR");
-			gDestroyImage = (EGLBoolean (*)(EGLDisplay, EGLImageKHR))eglGetProcAddress("eglDestroyImageKHR");
+			gCreateImage = (TPhEglImage (*)(EGLDisplay, EGLContext, EGLenum, EGLClientBuffer, const EGLint*))eglGetProcAddress("eglCreateImageKHR");
+			gDestroyImage = (EGLBoolean (*)(EGLDisplay, TPhEglImage))eglGetProcAddress("eglDestroyImageKHR");
 			gImageTarget = (void (*)(GLenum, GLeglImageOES))eglGetProcAddress("glEGLImageTargetTexture2DOES");
 			gPresentUp = (gCreateImage && gDestroyImage && gImageTarget && gProgFlip) ? 1 : -1;
 			if (gPresentUp < 0)
@@ -1231,7 +1230,7 @@ namespace
 		m.iHeight = aH;
 		m.iFormat = 1;
 		m.iUsage = 1;
-		EGLImageKHR img = gCreateImage(gDpy, EGL_NO_CONTEXT, EGL_SYMBIAN_MEMORY_IMAGE_PH, (EGLClientBuffer)&m, NULL);
+		TPhEglImage img = gCreateImage(gDpy, EGL_NO_CONTEXT, EGL_SYMBIAN_MEMORY_IMAGE_PH, (EGLClientBuffer)&m, NULL);
 		if (!img)
 			{
 			RDebug::Printf("PH: vg2 phvg present: no EGLImage over %08x %dx%d stride %d (%x)", (TUint)aBase, aW, aH, aStride, eglGetError());

@@ -42,9 +42,9 @@ const GLenum KGlTexture2D = 0x0DE1, KGlTextureMinFilter = 0x2801, KGlTextureMagF
 	KGlLinkStatus = 0x8B82, KGlTexture0 = 0x84C0, KGlScissorTest = 0x0C11, KGlDither = 0x0BD0;
 #define EGL_SYMBIAN_MEMORY_IMAGE_PH 0x3FF1		// egl_symbian.c: buffer = a symgl_sgimage (below)
 #define EGL_NO_CONFIG_KHR ((EGLConfig)0)
-#ifndef EGL_KHR_image
-typedef void* EGLImageKHR;
-#endif
+// the image handle as a pointer whatever eglext.h says: the 2010 eglext.h has "typedef int EGLImageKHR", which cut a
+// 64-bit handle to 32 bits -- the GPU composer's every texture then failed GL_INVALID_VALUE and the CPU composed
+typedef void* TPhEglImage;
 
 namespace
 	{
@@ -93,8 +93,8 @@ namespace
 		void (*Finish)();
 		GLenum (*GetError)();
 		void (*EGLImageTargetTexture2DOES)(GLenum, GLeglImageOES);
-		EGLImageKHR (*CreateImageKHR)(EGLDisplay, EGLContext, EGLenum, EGLClientBuffer, const EGLint*);
-		EGLBoolean (*DestroyImageKHR)(EGLDisplay, EGLImageKHR);
+		TPhEglImage (*CreateImageKHR)(EGLDisplay, EGLContext, EGLenum, EGLClientBuffer, const EGLint*);
+		EGLBoolean (*DestroyImageKHR)(EGLDisplay, TPhEglImage);
 		};
 
 	// one cached EGLImage (a source buffer, or a target buffer with its framebuffer)
@@ -104,7 +104,7 @@ namespace
 		TInt iIndex;			// buffer index in the surface
 		void* iData;
 		TInt iW, iH, iStride, iFormat;
-		EGLImageKHR iImage;
+		TPhEglImage iImage;
 		GLuint iTex, iFbo;
 		TUint iUsed;			// composition number of the last use
 		};
@@ -287,11 +287,14 @@ namespace
 		m.iHeight = aH;
 		m.iFormat = MemFormat(aOwf);
 		m.iUsage = aUsage;		// 1 = the composition target (EGL keeps it out of the sources' clean-only cache rule)
-		EGLImageKHR img = gl.CreateImageKHR(gDpy, EGL_NO_CONTEXT, EGL_SYMBIAN_MEMORY_IMAGE_PH, (EGLClientBuffer)&m, NULL);
+		TPhEglImage img = gl.CreateImageKHR(gDpy, EGL_NO_CONTEXT, EGL_SYMBIAN_MEMORY_IMAGE_PH, (EGLClientBuffer)&m, NULL);
 		if (!img)
 			{
-			RDebug::Printf("PH: wfc gpu: no EGLImage over %08x %dx%d stride %d fmt %x (%x)", aData, aW, aH, aStride, aOwf,
-				eglGetError());
+			const EGLint err = eglGetError();
+			static TUint noted = 0;		// the first few, then every 300th: a failing import repeats every frame
+			if (noted++ < 3 || noted % 300 == 0)
+				RDebug::Printf("PH: wfc gpu: no EGLImage over %08x%08x %dx%d stride %d fmt %x (%x, #%u)", (TUint)((TUint64)(TLinAddr)aData >> 32),
+					(TUint)(TLinAddr)aData, aW, aH, aStride, aOwf, err, noted);
 			return NULL;
 			}
 		TEntry& e = *lru;
@@ -306,9 +309,12 @@ namespace
 		gl.EGLImageTargetTexture2DOES(KGlTexture2D, img);
 		gl.TexParameteri(KGlTexture2D, KGlTextureWrapS, KGlClampToEdge);
 		gl.TexParameteri(KGlTexture2D, KGlTextureWrapT, KGlClampToEdge);
-		if (gl.GetError())
+		const GLenum glErr = gl.GetError();
+		if (glErr)
 			{
-			RDebug::Printf("PH: wfc gpu: texture over the EGLImage failed");
+			static TUint noted = 0;
+			if (noted++ < 3 || noted % 300 == 0)
+				RDebug::Printf("PH: wfc gpu: texture over the EGLImage failed (GL %x, usage %u fmt %u, #%u)", glErr, aUsage, m.iFormat, noted);
 			Drop(e);
 			return NULL;
 			}
@@ -352,6 +358,19 @@ void PhGpu_NoteFastpath(void)
 		}
 	}
 
+// why a frame stays on the CPU, once (1 = not the composer thread or GPU not up, 2 = a masked element)
+void PhGpu_NoteWhy(int aWhy)
+	{
+	RDebug::Printf("PH: wfc gpu: the CPU composes: %s (state %d thread %u composer %u)", aWhy == 1 ? "not up / not the composer thread" : "a masked element",
+		gState, (TUint)RThread().Id(), (TUint)gThread);
+	}
+
+void PhGpu_NoteSource(const void* aData, int aFormat, int aLinear, int aW, int aH, int aStride)
+	{
+	RDebug::Printf("PH: wfc gpu: the CPU composes: source %08x%08x fmt %x linear %d %dx%d stride %d not importable",
+		(TUint)((TUint64)(TLinAddr)aData >> 32), (TUint)(TLinAddr)aData, aFormat, aLinear, aW, aH, aStride);
+	}
+
 int PhGpu_Want(void)
 	{
 	if (gState == 0)
@@ -363,7 +382,7 @@ int PhGpu_SourceOk(const void* aData, int aFormat, int aLinear, int aW, int aH, 
 	{
 	// the GPU import maps whole pages: a buffer that does not start on one (Classic's streams: header + 0x60) stays
 	// on the CPU
-	return ((TUint)aData & 0xFFF) == 0 && MemFormat(aFormat) != 0 && !aLinear && aW > 0 && aH > 0 && aW <= 4096 && aH <= 4096 && (aStride & 7) == 0;
+	return ((TLinAddr)aData & 0xFFF) == 0 && MemFormat(aFormat) != 0 && !aLinear && aW > 0 && aH > 0 && aW <= 4096 && aH <= 4096 && (aStride & 7) == 0;
 	}
 
 int PhGpu_Begin(void* aStream, void* aBuffer, void* aPixels, int aW, int aH, int aStride, int aFormat, int aIw, int aIh,
@@ -374,7 +393,7 @@ int PhGpu_Begin(void* aStream, void* aBuffer, void* aPixels, int aW, int aH, int
 	gT0 = User::FastCounter();
 	if (gComp <= 3 || gComp % 300 == 0)
 		RDebug::Printf("PH: wfc gpu: comp %u target %dx%d stride %d fmt %x pixels %08x internal %dx%d rot %d", gComp, aW, aH, aStride, aFormat, (TUint)aPixels, aIw, aIh, aRot);
-	if (!MemFormat(aFormat) || (aStride & 7) || ((TUint)aPixels & 0xFFF))
+	if (!MemFormat(aFormat) || (aStride & 7) || ((TLinAddr)aPixels & 0xFFF))
 		return 0;
 	TEntry* t = Lookup(aStream, aBuffer, aPixels, aW, aH, aStride, aFormat, 1);
 	if (!t)

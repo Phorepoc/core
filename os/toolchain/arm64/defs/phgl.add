@@ -8,10 +8,14 @@ _Znam
 _Znwm
 _Znwmj
 __wrap__ZdaPv
+__wrap__ZdaPvm
 __wrap__ZdlPv
 __wrap__ZdlPvj
+__wrap__ZdlPvm
 __wrap__Znaj
+__wrap__Znam
 __wrap__Znwj
+__wrap__Znwm
 __wrap_asprintf
 __wrap_calloc
 __wrap_free

@@ -48,6 +48,8 @@
  * unavailable (no GPU channel) or cannot do what the scene asks, and the 2010 CPU pipeline composes instead. */
 extern int PhGpu_Want(void);
 extern void PhGpu_NoteFastpath(void);
+extern void PhGpu_NoteWhy(int aWhy);
+extern void PhGpu_NoteSource(const void* aData, int aFormat, int aLinear, int aW, int aH, int aStride);
 extern int PhGpu_SourceOk(const void* aData, int aFormat, int aLinear, int aW, int aH, int aStride);
 extern int PhGpu_Begin(void* aStream, void* aBuffer, void* aPixels, int aW, int aH, int aStride, int aFormat,
                        int aIw, int aIh, int aRot, unsigned aBackground);
@@ -1226,8 +1228,12 @@ WFC_Context_PhGpuCompose(WFC_CONTEXT* context)
     OWF_IMAGE*  internal;
     OWFboolean  screenRotation;
 
+    static int phWhyNoted;   /* OURS: the first reason the CPU composes, once */
     if (!scene || !PhGpu_Want())
+    {
+        if (scene && !(phWhyNoted & 1)) { phWhyNoted |= 1; PhGpu_NoteWhy(1); }
         return OWF_FALSE;
+    }
     for (node = scene->elements; NULL != node; node = node->next)
     {
         WFC_ELEMENT* e = ELEMENT(node->data);
@@ -1235,11 +1241,17 @@ WFC_Context_PhGpuCompose(WFC_CONTEXT* context)
         if (e->skipCompose)
             continue;
         if ((e->transparencyTypes & WFC_TRANSPARENCY_MASK) && e->mask)
+        {
+            if (!(phWhyNoted & 2)) { phWhyNoted |= 2; PhGpu_NoteWhy(2); }
             return OWF_FALSE;
+        }
         src = e->source ? e->source->lockedStream.image : NULL;
         if (!src || !src->data ||
             !PhGpu_SourceOk(src->data, src->format.pixelFormat, src->format.linear, src->width, src->height, src->stride))
+        {
+            if (!(phWhyNoted & 4)) { phWhyNoted |= 4; PhGpu_NoteSource(src ? src->data : NULL, src ? (int)src->format.pixelFormat : 0, src ? (int)src->format.linear : 0, src ? src->width : 0, src ? src->height : 0, src ? src->stride : 0); }
             return OWF_FALSE;
+        }
     }
     if (!WFC_Context_LockTargetForWriting(context))
         return OWF_FALSE;

@@ -304,4 +304,25 @@ void __wrap__ZdlPvj(void* aPtr, unsigned)
 	__wrap__ZdlPv(aPtr);
 	}
 
+// the LP64 names (size_t = unsigned long): without them a 64-bit phgl's C++ allocations went to the thread's own heap
+void* __wrap__Znwm(unsigned long aSize)
+	{
+	return Alloc(aSize);
+	}
+
+void* __wrap__Znam(unsigned long aSize)
+	{
+	return Alloc(aSize);
+	}
+
+void __wrap__ZdlPvm(void* aPtr, unsigned long)
+	{
+	__wrap__ZdlPv(aPtr);
+	}
+
+void __wrap__ZdaPvm(void* aPtr, unsigned long)
+	{
+	__wrap__ZdaPv(aPtr);
+	}
+
 }
