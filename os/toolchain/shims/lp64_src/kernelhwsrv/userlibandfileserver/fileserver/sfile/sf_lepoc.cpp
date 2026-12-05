@@ -3203,7 +3203,8 @@ TInt E32Image::ReadExportDirLoad()
 			return KErrNoMemory;
 		__IF_DEBUG(Printf("Reading %d exports", iExportDirCount));
 		E32Loader::ReadExportDir(iHandle, iCopyOfExportDir);
-		iExportDirLoad = (TLinAddr)(iCopyOfExportDir+1);
+		// SoP64: a 32-bit code segment's directory comes back in 4-byte entries (mcodeseg.cpp ReadExportDir)
+		iExportDirLoad = (iAttr & KSop64CodeSegAttr) ? (TLinAddr)((TUint32*)iCopyOfExportDir + 1) : (TLinAddr)(iCopyOfExportDir+1);
 		}
 	return KErrNone;
 	}
