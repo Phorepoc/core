@@ -11,6 +11,7 @@
 // These helpers implement those three; the hooks in sf_lepoc.cpp call them for an image whose header has KImageLP64.
 
 const TUint32 KP64ImageFlag = 0x00008000u;	// KImageLP64 (p64image.py FLAG_LP64)
+const TUint32 KSop64CodeSegAttr = 0x01000000u;	// SoP64: = kern_priv.h KCodeSegAttSop64 (a 32-bit ARM module)
 
 static inline TBool P64Image(const E32Image& a)
 	{

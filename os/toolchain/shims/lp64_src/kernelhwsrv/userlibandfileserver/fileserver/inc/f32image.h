@@ -703,7 +703,8 @@ TInt E32ImageHeaderV::ValidateHeader(TInt aFileSize, TUint32& aUncompressedSize)
 		{
 		if((iFlags&KImageEptMask)!=KImageEpt_Eka2)
 			RETURN_FAILURE(KErrNotSupported);
-		#if defined(__EABI__)
+		#if defined(__EABI__) || defined(__CPU_ARM64)	// PHOREPOC SoP64: the arm64 build is compiled -D__GCC32__, but every
+														// 32-bit ARM image it may run (Symbian^3 onwards) is EABI
 			if((iFlags&KImageABIMask)!=KImageABI_EABI)
 				RETURN_FAILURE(KErrNotSupported);
 		#elif defined(__GCC32__)

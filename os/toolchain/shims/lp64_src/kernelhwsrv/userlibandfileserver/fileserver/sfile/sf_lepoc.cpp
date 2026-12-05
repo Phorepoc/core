@@ -1446,6 +1446,10 @@ TInt E32Image::DoLoadCodeSeg(const RLdrReq& aReq, RImageFinder& aFinder)
 	if (gExeCodeSeg && !iIsDll && iMain!=this && iHandle!=gExeCodeSeg)
 		return KErrNotSupported;
 
+	// PHOREPOC SoP64: a 32-bit module never joins a 64-bit process and the other way round
+	if (iIsDll && iMain==this && ((iAttr ^ gExeAttr) & KSop64CodeSegAttr))
+		return KErrNotSupported;
+
 	// If DLL and main loadee, ABI must match the process
 	if (iIsDll && iMain==this && (iAttr & ECodeSegAttABIMask)!=(gExeAttr & ECodeSegAttABIMask) )
 		return KErrNotSupported;
@@ -1885,6 +1889,14 @@ TInt E32Image::Construct(RImageFinder& aFinder)
 	iExceptionDescriptor = iHeader->ExceptionDescriptor();
 	if(iHeader->iExportDirOffset)
 		iExportDirLoad = iExportDir;		// only set this if not already loaded
+
+	// PHOREPOC SoP64 (sop64.md S4): a 32-bit ARM E32Image ('EPOC', not P64) runs as a 32-bit process: its code segment
+	// carries KCodeSegAttSop64 (kern_priv.h), which the kernel turns into DProcess::ESop64 for an EXE. Its 32-bit
+	// relocations already land in the low-4 GB view: they are computed in TUint32, so run address 4 GB + x -> x.
+	if (!P64Image(*this) && iHeader->iSignature == 0x434f5045u)
+		iAttr |= KSop64CodeSegAttr;
+	else
+		iAttr &= ~KSop64CodeSegAttr;
 
 	// initialise the SMP safe flag from the image header
 	// this will get cleared during ProcessImports if any import is not SMP safe
