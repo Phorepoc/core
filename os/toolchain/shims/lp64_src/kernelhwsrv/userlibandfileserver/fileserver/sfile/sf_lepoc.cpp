@@ -473,7 +473,7 @@ struct SFixupImportAddressesInfo
 	*/
 	TUint64* iFixup64;
 	// For ElfDerived...
-	TUint32 iCodeLoadAddress;
+	TUintPtr iCodeLoadAddress;		// LP64 (PHOREPOC SoP64): a 64-bit loader address (was TUint32: a 32-bit ELF-import image's fixups wrote to a truncated address)
 	TUint32* iImportOffsetList;
 	};
 
@@ -785,7 +785,7 @@ struct SGetImportDataInfo
 	{
 	TInt iCount;					// number to extract
 	TUint32* iDest;					// destination address for data
-	TUint32 iCodeLoadAddress;		// address where code has been loaded
+	TUintPtr iCodeLoadAddress;		// address where code has been loaded (LP64: 64-bit)
 	TUint32* iImportOffsetList;		// pointer to list of import offsets in E32ImportBlock
 	};
 
@@ -798,7 +798,7 @@ TInt svElfDerivedGetImportInfo(TAny* aPtr)
 	SGetImportDataInfo& info = *(SGetImportDataInfo*)aPtr;
 	TInt count = info.iCount;
 	TUint32* dest = info.iDest;
-	TUint32 code = info.iCodeLoadAddress;
+	TUintPtr code = info.iCodeLoadAddress;
 	TUint32* iol = info.iImportOffsetList;
 
 	TUint32* iolEnd = iol+count;
@@ -3001,6 +3001,14 @@ TInt E32Image::LoadDlls(RImageArray& aArray)
 	if (iRomImageHeader)
 		pR=iRomImageHeader->iDllRefTable->iEntry;
 	iNextImportPos = 0;
+	// LP64 (PHOREPOC SoP64): the exporter per import block lives in iP64Exp for every RAM image -- a 32-bit (EPOC)
+	// image's import block has only the 32-bit iOffsetOfDllName to park an E32Image* in (truncated on LP64)
+	if (!pR && iDepCount && !iP64Exp)
+		{
+		iP64Exp = (E32Image**)User::AllocZ(iDepCount * sizeof(E32Image*));
+		if (!iP64Exp)
+			return KErrNoMemory;
+		}
 
 	// For each module referenced by this module
 	for (TInt i=0; i<iDepCount; ++i)
@@ -3164,8 +3172,8 @@ TInt E32Image::LoadDlls(RImageArray& aArray)
 		if ( (iAttr&ECodeSegAttGlobal) && !iRomImageHeader && e->iHandle)
 			return KErrNotSupported;
 
-		if (thisBlock)
-			{ if (P64Image(*this)) iP64Exp[i] = e; else thisBlock->iOffsetOfDllName=(TUint32)(TLinAddr)e; }	// LP64	// TODO: the RAM path of an E32 image import list on LP64   // For easy access when fixing up imports
+		if (thisBlock && iP64Exp)
+			iP64Exp[i] = e;	// LP64: the exporter of import block i (the 32-bit original parked it in iOffsetOfDllName)
 		if (e->iHandle)
 			{
 			//	Record the dependence of this on e
@@ -3251,7 +3259,7 @@ TInt E32Image::FixupDlls(RImageArray& aArray)
 			// E32Image::LoadDlls() will have set iOffsetOfDllName of the 
 			// import block to point to the E32Image object of the exporter
 			// it's importing
-			E32Image* exp = (E32Image*)(block->iOffsetOfDllName);   // LoadDlls() set this to exporter
+			E32Image* exp = imp->iP64Exp[imp->iDepCount - 1 - depCount];	// LP64: LoadDlls() set this to the exporter
 
 			//	Get the exporter's export directory
 			r = exp->ReadExportDirLoad();
