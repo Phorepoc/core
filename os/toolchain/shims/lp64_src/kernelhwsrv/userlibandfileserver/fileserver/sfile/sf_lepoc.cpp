@@ -26,8 +26,13 @@
 #include <e32ver.h>
 #include <e32hal.h>
 #include <u32exec.h>
+#include <e32debug.h>
+// PHOREPOC: every KErrCorrupt verdict of the image checks names its source line on the debug port (a 32-bit SoP64
+// image rejected as "Corrupt" said nothing else); rare by construction, so unbounded is fine -- defined below sf_ldr.h
 #define INCLUDE_E32IMAGEHEADER_IMPLEMENTATION
 #include "sf_ldr.h"
+#undef RETURN_FAILURE	// sf_ldr.h defines it unconditionally
+#define RETURN_FAILURE(_r) do { RDebug::Printf("[ldr] image check failed: %d at line %d", (TInt)(_r), __LINE__); return (_r); } while (0)
 #include <f32image.h>
 #include "sf_image.h"
 #include <e32uid.h>
@@ -802,8 +807,10 @@ TInt svElfDerivedGetImportInfo(TAny* aPtr)
 	TUint32* iol = info.iImportOffsetList;
 
 	TUint32* iolEnd = iol+count;
+	// PHOREPOC: the ordinal is the low halfword; the high one is the import's addend (symbol + n, e.g. a vtable import),
+	// which the fixup reads from the code word itself -- unmasked, the export checks saw ordinal 0x80767 (SoP64 pheshell)
 	while(iol<iolEnd)
-		*dest++ = *(TUint32*)(code + *iol++);
+		*dest++ = *(TUint32*)(code + *iol++) & 0xffffu;
 		
 	return 0;
 	}
@@ -1385,6 +1392,8 @@ TInt E32Image::LoadProcess(const RLdrReq& aReq)
 			r=LoadToRam();
 		if (r==KErrNone)
 			r=ProcessImports();	// this sets up gLoadeePath
+		if (r != KErrNone && (iAttr & KSop64CodeSegAttr))
+			RDebug::Printf("[ldr32] LoadProcess (load/imports) -> %d", r);
 		}
 	// transfers ownership of clamp handle to codeseg; nulls handle if successful
 	if (r==KErrNone)
@@ -2827,7 +2836,9 @@ TInt CheckRequiredImports(E32Image* aImporter, const RImageInfo& aExporter, TInt
 	__IF_DEBUG(Printf("E32Image::CheckRequiredImports (new) %d", aAction));
 	TInt last = aImporter->LastCurrentImport();
 	if (last > aExporter.iExportDirCount)
+		{
 		return KErrNotSupported;
+		}
 	if (aAction == EAction_CheckLastImport)
 		return KErrNone;
 	if (aExporter.iRomImageHeader)
@@ -2932,6 +2943,8 @@ TInt E32Image::ProcessImports()
 		r = FixupDlls(array);
 	if (r==KErrNone)
 		r = FinaliseDlls(array);
+	if (r != KErrNone && (iAttr & KSop64CodeSegAttr))		// SoP64: which step failed
+		RDebug::Printf("[ldr32] ProcessImports -> %d", r);
 	CleanupDlls(array);
 	array.Close();
 
@@ -3113,6 +3126,8 @@ TInt E32Image::LoadDlls(RImageArray& aArray)
 				// loading a DLL by name
 				r = e->DoLoadCodeSeg(req, finder); // also closes 'finder'
 				__IF_DEBUG(Printf("%S DoLoadCodeSeg returned %d",req.iFileName,r));
+				if (r != KErrNone && (gExeAttr & KSop64CodeSegAttr))	// SoP64: why a 32-bit closure did not load
+					RDebug::Printf("[ldr32] %S: DoLoadCodeSeg -> %d", req.iFileName, r);
 				}
 
 			//	Add the new entry to the array

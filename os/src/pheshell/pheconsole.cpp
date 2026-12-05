@@ -269,4 +269,7 @@ void PheTtyAdoptChild(RProcess& aChild)
 	if (r != KErrNone)
 		RDebug::Printf("PH: [pheshell] adopt %u on tty %d: %d", (TUint)aChild.Id(), id, r);
 	tty.Close();
+	// a shell started from this shell (another pheshell, e.g. a 32-bit one under SoP64) attaches to this tty, as a
+	// nested shell does on a terminal; other programs ignore the slot
+	aChild.SetParameter(KPheShellSlot, id);
 	}
