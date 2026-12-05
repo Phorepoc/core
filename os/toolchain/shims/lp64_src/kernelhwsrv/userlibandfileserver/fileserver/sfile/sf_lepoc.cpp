@@ -39,6 +39,7 @@
 _LIT(KLitFinderInconsistent, "LDR-FINDER-INC");
 _LIT(KLitSysBinError, "LDR-SYS\\BIN ERR");
 _LIT8(KSysBin,":\\sys\\bin\\");
+_LIT8(KSysBin32,":\\sys\\bin32\\");
 
 #ifdef _DEBUG
 
@@ -863,6 +864,9 @@ void RImageFinder::Close()
 
 _LIT8(KDefaultPathSysBin, "sys\\bin");
 _LIT8(KDefaultPathSysBin2, "?:\\sys\\bin");
+// PHOREPOC SoP64 S7: a 32-bit process (gExeAttr & KSop64CodeSegAttr) loads its DLLs from its own library set only
+_LIT8(KDefaultPathSysBin32, "sys\\bin32");
+_LIT8(KDefaultPathSysBin32b, "?:\\sys\\bin32");
 _LIT8(KDefaultExePath, "sys\\bin;system\\bin;system\\programs;system\\libs");
 _LIT8(KDefaultDllPath, "sys\\bin;system\\bin;system\\libs");
 _LIT8(KDefaultExePath2, "?:\\sys\\bin;?:\\system\\bin;?:\\system\\programs;?:\\system\\libs");
@@ -906,6 +910,8 @@ TInt RImageFinder::Search()
 			else
 				defpath = exe ? &KDefaultExePath2() : &KDefaultDllPath2();
 			}
+		if (!exe && (gExeAttr & KSop64CodeSegAttr))
+			defpath = (drv<0) ? &KDefaultPathSysBin32() : &KDefaultPathSysBin32b();
 		r = Search(defpath, drv);
 		}
 	if (r == KErrNoMemory)  // ignore other errors as they are a potential denial of service
@@ -1773,7 +1779,10 @@ TInt E32Image::Construct(RImageFinder& aFinder)
 	if(PlatSec::ConfigSetting(PlatSec::EPlatSecEnforceSysBin))
 		{
 		__ASSERT_ALWAYS(aFinder.iNewFileName.Length()>=11, User::Panic(KLitSysBinError, 0));
-		__ASSERT_ALWAYS(KSysBin().CompareF(TPtrC8(aFinder.iNewFileName.Ptr()+1,10))==0, User::Panic(KLitSysBinError, 1));
+		// PHOREPOC SoP64 S7: or the 32-bit library set ":\sysin32\"
+		__ASSERT_ALWAYS(KSysBin().CompareF(TPtrC8(aFinder.iNewFileName.Ptr()+1,10))==0
+			|| (aFinder.iNewFileName.Length()>=13 && KSysBin32().CompareF(TPtrC8(aFinder.iNewFileName.Ptr()+1,12))==0),
+			User::Panic(KLitSysBinError, 1));
 		}
 
 	TInt r = KErrNone;
