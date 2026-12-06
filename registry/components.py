@@ -535,7 +535,12 @@ COMPONENTS = {
     "aknlocalskinlib": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.uiresources/skins/AknSkins/group/aknlocalskinlib.mmp"),
     "aknsoomplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.uiresources/skins/AknSkins/group/aknsoomplugin.mmp"),
     "aknswallpaperplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.uiresources/skins/AknSkins/group/aknswallpaperplugin.mmp"),
-    "aknskinsrv": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.uiresources/skins/AknSkins/group/AknSkinSrv.mmp", defs=["AKNS_TRACING_ENABLED_ERROR"]),
+    "aknskinsrv": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.uiresources/skins/AknSkins/group/AknSkinSrv.mmp", defs=["AKNS_TRACING_ENABLED_ERROR"]
+                       + (["__SOP64_LP64_SHARED__"] if os.environ.get("SOP64_LP64_SHARED") == "1" else []),
+                       # SoP64: the arm64 server's chunk layout, forced first (srvinc headers include their sibling copy)
+                       **(dict(arm_flags=["-include", os.path.join(OS_ROOT, "toolchain/shims/aknskins_sop64/AknsSrvItemDef.h")],
+                               drop=["AknsSrvChunkLookup.cpp"], extra=["toolchain/shims/aknskins_sop64/AknsSrvChunkLookup.cpp"])
+                          if os.environ.get("SOP64_LP64_SHARED") == "1" else {})),
     "aknskinrenderlib": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.uiresources/skins/AknSkins/group/AknSkinRenderLib.mmp", defs=["AKNS_TRACING_ENABLED_ERROR"],
                              flags=["-U__MARM_ARMV5__"],
                              x32_flags=["-D__NAKED__="]),   # x32: the non-ARM branch is an empty stub; cpudefs.h defines __NAKED__ only for MSVC/__X86GCC__  # RCL_3 fx_asm_versions.h keys its RVCT __asm paths off __MARM_ARMV5__ (master: __ARMCC__) -> take the C paths,
