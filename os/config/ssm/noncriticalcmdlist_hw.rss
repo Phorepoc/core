@@ -207,7 +207,7 @@ RESOURCE SSM_START_PROCESS_INFO r_cmd_phemenuwarm
 
 // ---------------------------------------------------------------------------
 // r_cmd_phesop64inst -- PHOREPOC SoP64 (2026-12-06): src/phesop64inst. Copies what differs of z:\sop64 (the 32-bit ARM
-// payload: bin32 DLLs, 32-bit EXEs, their resources) to c:\sysin32, c:\sysin and c:esource. Non-critical: a
+// payload: bin32 DLLs, 32-bit EXEs, their resources) to c:\sys\bin32, c:\sys\bin and c:\resource. Non-critical: a
 // ROM without it skips it.
 // ---------------------------------------------------------------------------
 //

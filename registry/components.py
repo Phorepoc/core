@@ -1125,7 +1125,7 @@ COMPONENTS = {
     # OURS: file-server semantics probe (create/replace/rename/delete on C:)
     "fstest": dict(mmp=os.path.join(OS_ROOT, "src/fstest/fstest.mmp")),
     "dsatest": dict(mmp=os.path.join(OS_ROOT, "src/dsatest/dsatest.mmp"), test=True),
-    # opens BrowserNG on a URL at boot (SSM_TEST=phebrlaunch): the phone has no C:ootui.txt cycle
+    # opens BrowserNG on a URL at boot (SSM_TEST=phebrlaunch): the phone has no C:\bootui.txt cycle
     "phebrlaunch": dict(mmp=os.path.join(OS_ROOT, "src/phebrlaunch/phebrlaunch.mmp"), test=True),
     "phetelprobe": dict(mmp=os.path.join(OS_ROOT, "src/phetelprobe/phetelprobe.mmp")),
     # OURS (BLE plan, docs os/src/pheble/README.md): Bluetooth LE on Apache NimBLE 1.9.0 (os/third_party/nimble, Apache-2.0).

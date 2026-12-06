@@ -1805,7 +1805,7 @@ TInt E32Image::Construct(RImageFinder& aFinder)
 	if(PlatSec::ConfigSetting(PlatSec::EPlatSecEnforceSysBin))
 		{
 		__ASSERT_ALWAYS(aFinder.iNewFileName.Length()>=11, User::Panic(KLitSysBinError, 0));
-		// PHOREPOC SoP64 S7: or the 32-bit library set ":\sysin32\"
+		// PHOREPOC SoP64 S7: or the 32-bit library set ":\sys\bin32\"
 		__ASSERT_ALWAYS(KSysBin().CompareF(TPtrC8(aFinder.iNewFileName.Ptr()+1,10))==0
 			|| (aFinder.iNewFileName.Length()>=13 && KSysBin32().CompareF(TPtrC8(aFinder.iNewFileName.Ptr()+1,12))==0),
 			User::Panic(KLitSysBinError, 1));

@@ -89,7 +89,7 @@ stage_sis() {
   [ -f "$SRC/LGPL_EXCEPTION.txt" ] && extra="$extra --file $SRC/LGPL_EXCEPTION.txt=!:/resource/QtMobility/LGPL_EXCEPTION.txt"
   # Qt plug-ins are found by their stub: esource\qt\plugins\<type>\<name>.qtplugin (type = the .pro's PLUGIN_TYPE; QML imports:
   # esource\qt\imports\QtMobility\<n>\declarative_<n>.qtplugin + qmldir). The stub is a text file ("This file is a Qt plugin stub file.
-  # The real Qt plugin is located in /sys/bin.") exactly as qmake's deployment writes it; the loader maps it to \sysin\<name>.dll.
+  # The real Qt plugin is located in /sys/bin.") exactly as qmake's deployment writes it; the loader maps it to \sys\bin\<name>.dll.
   local stubs="$Q/qtm12-stubs"; mkdir -p "$stubs"
   stub() {   # stub <target dir under !:/resource/qt> <name>
     printf 'This file is a Qt plugin stub file. The real Qt plugin is located in /sys/bin.
