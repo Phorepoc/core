@@ -14,6 +14,7 @@
 //
 
 #include "sf_std.h"
+#include <u32std.h>	// PHOREPOC SoP64: KProcessFlagSop64
 
 TInt TFsMkDir::DoRequestL(CFsRequest* aRequest)
 //
@@ -520,6 +521,8 @@ TInt TFsIsFileInRom::DoRequestL(CFsRequest* aRequest)
 	{
 
 	__PRINT(_L("DoIsFileInRom"));
+	if (aRequest->Message().ClientProcessFlags() & KProcessFlagSop64)
+		return KErrNotSupported;	// PHOREPOC SoP64: no ROM address is reachable from a 32-bit process (as ESeekAddress)
 	TUint8* fileStart;
 	TInt r=aRequest->Drive()->IsFileInRom(aRequest->Src().FullName().Mid(2),fileStart);
 	if (r!=KErrNone)

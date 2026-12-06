@@ -1022,6 +1022,9 @@ TInt RImageFinder::SearchExisting(const RImageArray& aArray)
 			TInt r = CheckRequiredImports(iReq->iImporter, e, action);
 			if (r != KErrNone)
 				{
+				if (gExeAttr & KSop64CodeSegAttr)	// SoP64: a loaded exporter refused (see the RImageFinder::Try trace)
+					RDebug::Printf("[ldr32] loaded %S: imports refused %d (last import %d, exports %d)", &e->RootName(), r,
+						iReq->iImporter->LastCurrentImport(), e->iExportDirCount);
 				if (r != KErrNotSupported)
 					return r;
 				continue;
@@ -1083,6 +1086,9 @@ TInt RImageFinder::Try(RImageInfo& aInfo, const TDesC8& aRootName, const TDesC8&
 		if (DetailedCompareVersions(aInfo.iModuleVersion, iReq->iRequestedVersion) == EVersion_MajorSmaller)
 			++iMajorVersionFail;
 		__IF_DEBUG(Printf("<RImageFinder::Try VERFAIL"));
+		if (gExeAttr & KSop64CodeSegAttr)	// SoP64: why a 32-bit closure did not link (bounded: rare by construction)
+			RDebug::Printf("[ldr32] %S%S: version %08x, wanted %08x", &aDriveAndPath, &aRootName, aInfo.iModuleVersion,
+				iReq->iRequestedVersion);
 		return KErrNotFound;
 		}
 	if (action == EAction_CheckImports || action == EAction_CheckLastImport)
@@ -1093,6 +1099,10 @@ TInt RImageFinder::Try(RImageInfo& aInfo, const TDesC8& aRootName, const TDesC8&
 			{
 			__IF_DEBUG(Printf("<RImageFinder::Try IMPFAIL"));
 			++iImportFail;
+			if (gExeAttr & KSop64CodeSegAttr)	// SoP64: which exporter refused (ABI, an ordinal past its table, an absent export)
+				RDebug::Printf("[ldr32] %S%S: imports refused (abi mismatch %d, last import %d, exports %d, desc type %d)",
+					&aDriveAndPath, &aRootName, abi_mismatch, iReq->iImporter->LastCurrentImport(), aInfo.iExportDirCount,
+					aInfo.iExportDescType);
 			return KErrNotFound;
 			}
 		}

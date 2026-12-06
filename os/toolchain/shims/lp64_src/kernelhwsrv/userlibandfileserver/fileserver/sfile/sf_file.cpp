@@ -14,6 +14,7 @@
 //
  
 #include "sf_std.h"
+#include <u32std.h>	// PHOREPOC SoP64: KProcessFlagSop64
 #include "sf_file_cache.h"
 #include "cl_std.h"
 #ifdef OST_TRACE_COMPILER_IN_USE
@@ -1445,6 +1446,10 @@ TInt TFsFileSeek::DoRequestL(CFsRequest* aRequest)
 		
         break;
 	case ESeekAddress:
+		// PHOREPOC SoP64: a ROM address is a 64-bit kernel-view address a 32-bit process cannot reach (bafl's resource
+		// reader copied from a truncated one, boot 3875): it takes its own fallback (reading the file, the emulator path)
+		if (aRequest->Message().ClientProcessFlags() & KProcessFlagSop64)
+			return KErrNotSupported;
 		t = (TUint)pos;
 		r = share->File().Address(t);
 		pos = (TUint)t;
