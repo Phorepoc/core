@@ -30,6 +30,24 @@
 #include <aknlongtapanimation.h>
 #include <AknDef.h>
 #include "akncapserverdiscreetpopuphandler.h"
+#include <u32std.h>	// PHOREPOC SoP64: KProcessFlagSop64
+#include "AknLayoutConfigInternal.h"
+// PHOREPOC SoP64 (docs/phorepoc/sop64.md S8): a 32-bit avkon unpacks the layout config with the ILP32 SAknLayoutConfig
+// (two pointer fields = 4 bytes each: a 16-byte header; the screen-mode / hardware-state arrays have no pointers) and
+// panics AVKON 75 (EAknPanicLayoutConfigUnpackFail) on the LP64 one. The header is rebuilt with the packed offsets.
+const TInt KSop64LayoutConfigHeader = 16;
+static HBufC8* Sop64LayoutConfigL(const TDesC8& aBuf)
+    {
+    const SAknLayoutConfig& c = *reinterpret_cast<const SAknLayoutConfig*>(aBuf.Ptr());
+    const TInt modes = c.iNumScreenModes * (TInt)sizeof(SAknScreenModeInfo);
+    const TInt32 h[4] = { c.iNumScreenModes, KSop64LayoutConfigHeader, c.iNumHardwareStates, KSop64LayoutConfigHeader + modes };
+    HBufC8* b = HBufC8::NewL(aBuf.Size() - (TInt)sizeof(SAknLayoutConfig) + KSop64LayoutConfigHeader);
+    TPtr8 p(b->Des());
+    p.Append(reinterpret_cast<const TUint8*>(h), sizeof(h));
+    p.Append(aBuf.Mid(sizeof(SAknLayoutConfig)));
+    return b;
+    }
+
 
 NONSHARABLE_CLASS(CAknAlarmInterface): public CAknAppServiceBase, public MAknAlarmServiceStartup
     {
@@ -174,6 +192,8 @@ void  CAknCapServerSession::HandleMessageL(const RMessage2& aMessage)
         case EAknEikAppUiLayoutConfigSize:
             {
             TInt size = CAknSgcClient::LayoutConfigBuf().Size();
+            if (aMessage.ClientProcessFlags() & KProcessFlagSop64)	// PHOREPOC SoP64: the ILP32 header (Sop64LayoutConfigL)
+                size -= sizeof(SAknLayoutConfig) - KSop64LayoutConfigHeader;
             TPckg<TInt> pckg(size);
             aMessage.WriteL(0, pckg);
             aMessage.Complete(KErrNone);
@@ -182,6 +202,15 @@ void  CAknCapServerSession::HandleMessageL(const RMessage2& aMessage)
         case EAknEikAppUiGetLayoutConfig:
             {
             const TDesC8& buf = CAknSgcClient::LayoutConfigBuf();
+            if (aMessage.ClientProcessFlags() & KProcessFlagSop64)
+                {
+                HBufC8* b32 = Sop64LayoutConfigL(buf);
+                CleanupStack::PushL(b32);
+                aMessage.WriteL(0, *b32);
+                CleanupStack::PopAndDestroy(b32);
+                aMessage.Complete(KErrNone);
+                break;
+                }
             aMessage.WriteL(0, buf);
             aMessage.Complete(KErrNone);
             }

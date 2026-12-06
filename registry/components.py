@@ -98,6 +98,10 @@ _PTHR = ("mutex.cpp", "condvar.cpp", "pthread_mutex_unlock.cpp", "pthread_mutex_
 _ALF = "oss.FCL.sf.mw.uiaccelerator/uiacceltk/hitchcock/"
 # ALF_LOG=1 phe component build -arch arm alfrenderstage alfappservercore alfdecoderserverclient_real: the release's own RDebug::Print logging
 # (alflogger.h _ALF_LOGGING) -- "CAlfRenderStage: ready to rock", connect/bridge steps; per-frame lines too, so first boots only
+# OURS SoP64 (docs/phorepoc/sop64.md S8): SOP64_LP64_SHARED=1 builds the 32-bit font/bitmap client libraries with
+# the LP64 FBSERV's shared-heap layout (pointer members in 8-byte slots: toolchain/shims/fntstr_sop64) -- the bin32 set
+_SOP64SH = (dict(incs_first=["toolchain/shims/fntstr_sop64", "toolchain/shims/fntstr_sop64/uc"], arm_incs_first=True,
+                 defs=["__SOP64_LP64_SHARED__"]) if os.environ.get("SOP64_LP64_SHARED") == "1" else {})
 _ALFLOG = dict(defs=["_ALF_LOGGING"]) if os.environ.get("ALF_LOG") == "1" else {}
 _ALFRC = os.environ.get("ALF_RC", "c")
 # ALF_TRACE (default on; =0 off): toolchain/shims/alf_fix/ph_alflog.h force-included -- the __ALFLOGSTRING* lifecycle lines become
@@ -173,10 +177,10 @@ COMPONENTS = {
         mmp=f"{OSSRV}/lowlevellibsandfws/pluginfw/Framework/MMPFiles/EComPatchData.mmp"),
     "ecom": dict(mmp=f"{OSSRV}/lowlevellibsandfws/pluginfw/Framework/MMPFiles/ECom.mmp"),
     # --- tier 4: graphics -------------------------------------------------------
-    "gdi": dict(mmp=f"{G}/graphicsdeviceinterface/gdi/group/GDI.MMP"),
-    "fntstr": dict(mmp=f"{TXT}/fontservices/fontstore/group/FNTSTORE.MMP"),
+    "gdi": dict(mmp=f"{G}/graphicsdeviceinterface/gdi/group/GDI.MMP", **_SOP64SH),
+    "fntstr": dict(mmp=f"{TXT}/fontservices/fontstore/group/FNTSTORE.MMP", **_SOP64SH),
     # rtti: aknicon dynamic_casts CFbsBitmap* -> its vtable needs the typeinfo slot
-    "fbscli": dict(mmp=f"{G}/fbs/fontandbitmapserver/group/FBSCLI.MMP", rtti=True),
+    "fbscli": dict(mmp=f"{G}/fbs/fontandbitmapserver/group/FBSCLI.MMP", rtti=True, **_SOP64SH),
     # the FreeType font rasteriser (ECom plug-in FBSERV loads) + the release's reference TrueType fonts (DejaVu,
     # what the Symbian Foundation's public "Sirocco" ROM carried: referencefonts/group/reffonts_for_sirocco.iby) --
     "freetype": dict(mmp=f"{TXT}/fontservices/freetypefontrasteriser/group/FREETYPE.MMP", cdriver=True,
@@ -190,7 +194,7 @@ COMPONENTS = {
                  # OURS: Cdsb.cpp with the flipped-surface HAL queries (a rotated DSA surface: pitch 2560, not the portrait 1472)
                  drop=["Cdsb.cpp"], extra=["toolchain/shims/scdv_cdsb/Cdsb.cpp"],
                  flags=["-iquote", _resolve_src(f"baseline/symbian-2010/{G}/graphicsdeviceinterface/screendriver/sgeneric"), "-iquote", _resolve_src(f"baseline/symbian-2010/{G}/graphicsdeviceinterface/screendriver/inc"), "-iquote", _resolve_src(f"baseline/symbian-2010/{G}/graphicsdeviceinterface/screendriver/sbit")]),
-    "bitgdi": dict(mmp=f"{G}/graphicsdeviceinterface/bitgdi/group/BITGDI.MMP",
+    "bitgdi": dict(mmp=f"{G}/graphicsdeviceinterface/bitgdi/group/BITGDI.MMP", **_SOP64SH,
                    rom="bitgdi.dll"),
     # window server CFbsScreenDevice::GetSurface / (Set)DeviceOrientation panic BITGDI 5 in the non-GCE one. Same
     # ordinals (the shared BITGDI2.DEF); staged as bitgdi.dll in an NGA=1 ROM (NGA_TWINS "bitgdi").
@@ -308,7 +312,7 @@ COMPONENTS = {
                             "_Znwj", "_Znaj", "_ZdlPv", "_ZdaPv", "_ZdlPvj",
                             "_Znwm", "_Znam", "_ZdlPvm", "_ZdaPvm"],
                  **{"def": os.path.join(OS_ROOT, "src/phgl/gen/phgl.def")}),
-    "directgdi": dict(mmp=f"{G}/graphicsdeviceinterface/directgdi/group/directgdi.mmp", nga=True),
+    "directgdi": dict(mmp=f"{G}/graphicsdeviceinterface/directgdi/group/directgdi.mmp", nga=True, **_SOP64SH),
     "directgdiadapter": dict(
         mmp=f"{G}/graphicsdeviceinterface/directgdiadaptation/group/directgdiadapter_sw.mmp", nga=True,
         rom="directgdiadapter.dll", **{"def": f"{G}/graphicsdeviceinterface/directgdiinterface/eabi/directgdiadapteru.def"},

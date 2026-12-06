@@ -889,7 +889,14 @@ TInt RImageFinder::Search()
 		{
 		// path specified, so only look there
 		TPtrC8 drive_and_path(fi.DriveAndPath());
-		r = Search(&drive_and_path, 0);
+		// PHOREPOC SoP64: a 32-bit process naming a DLL in ?:\\sys\\bin\\ (ECom: the plug-in's registered drive) gets the 32-bit
+		// one from its own library set, on any drive (the bin32 set is staged on C:)
+		_LIT8(KSysBinDir, "\\sys\\bin\\");
+		TPtrC8 path_only(fi.Path());
+		if (!exe && (gExeAttr & KSop64CodeSegAttr) && path_only.CompareF(KSysBinDir) == 0)
+			r = Search(&KDefaultPathSysBin32(), -1);
+		else
+			r = Search(&drive_and_path, 0);
 		}
 	else
 		{
