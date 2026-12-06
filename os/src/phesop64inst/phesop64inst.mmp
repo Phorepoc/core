@@ -1,0 +1,14 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
+
+// phesop64inst.mmp -- OURS (SoP64): installs the image's 32-bit payload at boot (phesop64inst.cpp)
+TARGET			phesop64inst.exe
+TARGETTYPE		exe
+UID				0x1000007a 0xE70157C2
+CAPABILITY		all -tcb
+VENDORID		0
+
+OS_LAYER_SYSTEMINCLUDE
+SOURCEPATH		.
+SOURCE			phesop64inst.cpp
+LIBRARY			euser.lib efsrv.lib

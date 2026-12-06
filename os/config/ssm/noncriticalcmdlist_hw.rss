@@ -103,6 +103,8 @@ RESOURCE SSM_COMMAND_LIST r_cmds
 	,r_cmd_phebtboot
 	// prio 0x7E07 -- the Avkon startup extension "enable global notes" (KUikGlobalNotesAllowed = 1), through OUR bridge src/pheextcmd
 	,r_cmd_globalnotes
+	// prio 0x7E08 -- PHOREPOC SoP64 (src/phesop64inst): the image's 32-bit payload (z:\sop64) installed to C:
+	,r_cmd_phesop64inst
         };
     }
 
@@ -200,6 +202,19 @@ RESOURCE SSM_START_PROCESS_INFO r_cmd_phemenuwarm
     {
     priority = 0x7E03;
     name = "z:\\sys\\bin\\phemenuwarm.exe";
+    execution_behaviour = ESsmFireAndForget;
+    }
+
+// ---------------------------------------------------------------------------
+// r_cmd_phesop64inst -- PHOREPOC SoP64 (2026-12-06): src/phesop64inst. Copies what differs of z:\sop64 (the 32-bit ARM
+// payload: bin32 DLLs, 32-bit EXEs, their resources) to c:\sysin32, c:\sysin and c:esource. Non-critical: a
+// ROM without it skips it.
+// ---------------------------------------------------------------------------
+//
+RESOURCE SSM_START_PROCESS_INFO r_cmd_phesop64inst
+    {
+    priority = 0x7E08;
+    name = "z:\\sys\\bin\\phesop64inst.exe";
     execution_behaviour = ESsmFireAndForget;
     }
 
