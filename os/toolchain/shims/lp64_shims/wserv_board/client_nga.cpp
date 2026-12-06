@@ -376,8 +376,8 @@ void CWsClient::SessionPanic(TClientPanic aReason) const
 		if (iClientMessage.Client(t) == KErrNone) { who = t.FullName(); t.Close(); }
 		}
 	TBuf8<120> w8; w8.Copy(who.Left(120));
-	RDebug::Printf("PH: WSERV client panic %d opcode %d len %d %s", (TInt)aReason, (TInt)iCurrentCommand.iOpcode,
-		(TInt)iCurrentCommand.iCmdLength, w8.PtrZ());
+	RDebug::Printf("PH: WSERV client panic %d opcode %d len %d dest type %d %s", (TInt)aReason, (TInt)iCurrentCommand.iOpcode,
+		(TInt)iCurrentCommand.iCmdLength, iDestObj ? (TInt)iDestObj->Type() : -1, w8.PtrZ());
 	}
 	if (wsDebugLog)
 		wsDebugLog->Panic(iConnectionHandle, aReason);

@@ -270,7 +270,17 @@ TInt TFsFileOpen::DoRequestL(CFsRequest* aRequest)
 //
 	{
 	__PRINT(_L("TFsFileOpen::DoRequestL(CFsRequest* aRequest)"));
-	return FsFileOpenL(aRequest, EFileOpen);
+	TInt r = FsFileOpenL(aRequest, EFileOpen);
+	// PHOREPOC SoP64: which files a 32-bit process opens (resource lookups by derived names; bounded: 96 per boot)
+	static TInt sop64Opens;
+	if (sop64Opens < 96 && (aRequest->Message().ClientProcessFlags() & KProcessFlagSop64))
+		{
+		++sop64Opens;
+		TBuf8<160> n8;
+		n8.Copy(aRequest->Src().FullName().Left(160));
+		RDebug::Printf("[fs32] open %s -> %d", n8.PtrZ(), r);
+		}
+	return r;
 	}
 
 TInt TFsFileCreate::DoRequestL(CFsRequest* aRequest)

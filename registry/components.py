@@ -199,7 +199,7 @@ COMPONENTS = {
     # window server CFbsScreenDevice::GetSurface / (Set)DeviceOrientation panic BITGDI 5 in the non-GCE one. Same
     # ordinals (the shared BITGDI2.DEF); staged as bitgdi.dll in an NGA=1 ROM (NGA_TWINS "bitgdi").
     "bitgdi_nga": dict(mmp=f"{G}/graphicsdeviceinterface/bitgdi/group/bitgdi_gce.mmp", nga=True,
-                       rom="bitgdi_nga.dll", rom_as="bitgdi.dll"),
+                       rom="bitgdi_nga.dll", rom_as="bitgdi.dll", **_SOP64SH),
     # the REAL software sgresource (RSgImage in shared chunks of the sgdevice LDD, which every board's kernel carries:
     # x86 xk_sgresource.cpp, ARM ekern_nga_glue.cpp), as the NGA twin below -- the null provider it replaces made
     # RSgDriver::Open answer KErrNotSupported, so no RSgImage (EGL pixmap surfaces, EGLImage) existed in a non-NGA image
