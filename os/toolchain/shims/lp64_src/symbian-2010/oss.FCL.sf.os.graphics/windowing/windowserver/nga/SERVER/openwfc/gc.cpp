@@ -15,6 +15,7 @@
 // 
 //
 
+#include <u32std.h>	// PHOREPOC SoP64: KProcessFlagSop64
 #include <e32std.h>
 #include <s32mem.h> 
 #include "gc.h"
@@ -96,7 +97,11 @@ void CWsGc::Activate(CWsClientWindow *win)
 		CWsWindowGroup *winGp = iWin->WinGroup();
 		if(!winGp->Device())
 			OwnerPanic(EWservPanicGroupWinScreenDeviceDeleted);		
-		{ TUintPtr p = winGp->Device()->ClientDevicePointer(); CWsClient::ReplyBuf(&p, sizeof(p)); }	// LP64			
+		{ TUintPtr p = winGp->Device()->ClientDevicePointer();	// LP64: an 8-byte reply buffer for a 64-bit client
+		if (iWsOwner->ClientMessage().ClientProcessFlags() & KProcessFlagSop64)
+			SetReply((TInt)p);	// PHOREPOC SoP64: a 32-bit ws32 takes its own (32-bit) device pointer as the TInt reply
+		else
+			CWsClient::ReplyBuf(&p, sizeof(p)); }			
 		}	
 	}
 

@@ -420,8 +420,12 @@ void CWsClient::ReplyBuf(const TDesC16 &aDes)	// static
 	{
 	WS_ASSERT_DEBUG(!iCurrentClient->ClientMessage().IsNull(), EWsPanicInvalidMessageHandle);
 	
-	if(iCurrentClient->ClientMessage().Write(KReplyBufferMessageSlot,aDes,iReplyOffset) != KErrNone)
+	TInt wr = iCurrentClient->ClientMessage().Write(KReplyBufferMessageSlot,aDes,iReplyOffset);
+	if(wr != KErrNone)
+		{
+		RDebug::Printf("PH: WSERV ReplyBuf16 write %d (len %d off %d)", wr, aDes.Length(), iReplyOffset);	// PHOREPOC: which descriptor (SoP64)
 		PanicCurrentClient(EWservPanicDescriptor);
+		}
 	
 	iReplyOffset += aDes.Length();
 	if (wsDebugLog)
@@ -432,8 +436,12 @@ void CWsClient::ReplyBuf(const TDesC8 &aDes)	// static
 	{
 	WS_ASSERT_DEBUG(!iCurrentClient->ClientMessage().IsNull(), EWsPanicInvalidMessageHandle);
 	
-	if(iCurrentClient->ClientMessage().Write(KReplyBufferMessageSlot, aDes, iReplyOffset) != KErrNone)
+	TInt wr = iCurrentClient->ClientMessage().Write(KReplyBufferMessageSlot, aDes, iReplyOffset);
+	if(wr != KErrNone)
+		{
+		RDebug::Printf("PH: WSERV ReplyBuf8 write %d (len %d off %d)", wr, aDes.Length(), iReplyOffset);	// PHOREPOC: which descriptor (SoP64)
 		PanicCurrentClient(EWservPanicDescriptor);
+		}
 	
 	iReplyOffset += aDes.Length();
 	if (wsDebugLog)
@@ -1938,7 +1946,10 @@ void CWsClient::DoServiceL(const RMessage2& aMessage, TBool& aCompleteRequest)	/
 			DoServiceCommandBuf();	// (call #3.1)
 			}
 		else if (err!=KErrDied)
+			{
+			RDebug::Printf("PH: WSERV command buffer read %d (max %d)", err, iCmdBuf.MaxLength());	// PHOREPOC: which descriptor (SoP64)
 			PPanic(EWservPanicDescriptor);
+			}
 		
 		if(function == EWservMessCommandBuffer && CWsTop::FinishEveryFlush())
 			Screen()->DoRedrawNow();
@@ -1987,14 +1998,22 @@ void CWsClient::DoServiceL(const RMessage2& aMessage, TBool& aCompleteRequest)	/
 	}
 void CWsClient::RemoteRead(TDes16& aDes, TInt aOffset)
 	{
-	if (iClientMessage.Read(KRemoteBufferMessageSlot,aDes,aOffset)!=KErrNone)
+	TInt rr = iClientMessage.Read(KRemoteBufferMessageSlot,aDes,aOffset);
+	if (rr!=KErrNone)
+		{
+		RDebug::Printf("PH: WSERV RemoteRead %d (max %d off %d)", rr, aDes.MaxLength(), aOffset);	// PHOREPOC: which descriptor (SoP64)
 		SessionPanic(EWservPanicDescriptor);
+		}
 	}
 
 void CWsClient::RemoteRead(TDes8& aDes, TInt aOffset)
 	{
-	if (iClientMessage.Read(KRemoteBufferMessageSlot,aDes,aOffset)!=KErrNone)
+	TInt rr = iClientMessage.Read(KRemoteBufferMessageSlot,aDes,aOffset);
+	if (rr!=KErrNone)
+		{
+		RDebug::Printf("PH: WSERV RemoteRead %d (max %d off %d)", rr, aDes.MaxLength(), aOffset);	// PHOREPOC: which descriptor (SoP64)
 		SessionPanic(EWservPanicDescriptor);
+		}
 	}
 
 void CWsClient::RemoteReadL(TDes16& aDes, TInt aOffset)

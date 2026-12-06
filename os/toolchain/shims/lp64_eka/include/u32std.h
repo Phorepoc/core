@@ -134,6 +134,7 @@ const TUint KThreadFlagRealtimeTest			= 0x00000080;	// non-realtime functions on
 const TUint KThreadFlagLocalThreadDataValid	= 0x00000100;	// thread has valid local thread data
 const TUint KProcessFlagPriorityControl		= 0x40000000;
 const TUint KProcessFlagJustInTime			= 0x80000000;
+const TUint KProcessFlagSop64				= 0x20000000;	// PHOREPOC SoP64: read-only, reported by ProcessFlags/ClientProcessFlags: a 32-bit ARM process
 const TUint KProcessFlagSystemCritical		= KThreadFlagSystemCritical;	// process panic reboots entire system
 const TUint KProcessFlagSystemPermanent		= KThreadFlagSystemPermanent;	// process exit of any kind reboots entire system
 //
