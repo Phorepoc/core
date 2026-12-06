@@ -41,7 +41,7 @@ static void SendGuardTimeout()
     delete repo;
     }
 
-// the developer menu's "32-bit apps" (CenRep 0xE7015A01 key 10, src/phedevmenu/phedevmenu.h) -> the kernel's live SoP64 mode
+// the developer menu's "32-bit apps" (CenRep 0xE7015A01 key 17, src/phedevmenu/phedevmenu.h) -> the kernel's live SoP64 mode
 // (P&S, KUidSystemCategory 0xE7015A65), which the loader reads for every 32-bit process. A kernel without SoP64 has no
 // such property: the Set fails (KErrNotFound) and nothing else happens.
 static void SendSop64Mode()
@@ -51,11 +51,11 @@ static void SendSop64Mode()
     if ( err != KErrNone )
         return;
     TInt mode = 0;
-    if ( repo->Get( 10, mode ) == KErrNone )
+    if ( repo->Get( 17, mode ) == KErrNone )
         {
         const TInt r = RProperty::Set( KUidSystemCategory, 0xE7015A65, mode );
         if ( r != KErrNotFound )
-            RDebug::Printf( "PH: SoP64 32-bit apps mode %d (developer menu key 10) -> %d", mode, r );
+            RDebug::Printf( "PH: SoP64 32-bit apps mode %d (developer menu key 17) -> %d", mode, r );
         }
     delete repo;
     }
