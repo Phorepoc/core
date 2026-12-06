@@ -25,6 +25,9 @@ const TInt KSop64ModeKey = 0xE7015A65;
 const TInt KSop64CapNative = 1, KSop64CapTranslate = 2;
 const TInt KSop64ModeAuto = 0, KSop64ModeNative = 1, KSop64ModeTranslate = 2;
 
+// SoP64: the smallest main-thread stack a 32-bit process gets (sf_lepoc.cpp E32Image::Construct)
+const TInt KSop64MinStackSize = 0x10000;
+
 static TInt Sop64CheckMode()
 	{
 	TInt caps = 0, mode = KSop64ModeAuto;

@@ -1934,6 +1934,11 @@ TInt E32Image::Construct(RImageFinder& aFinder)
 		const TInt rm = Sop64CheckMode();	// the developer menu's "32-bit apps" against what the SoC offers
 		if (rm != KErrNone)
 			return rm;
+		// the main thread's stack: the header's size was chosen for the RVCT-built 32-bit libraries; the libraries a
+		// 32-bit process runs here are GCC builds with larger frames (eikcoctl's status-pane layout alone takes 4.8 KB):
+		// SkyForce's 8 KB overflowed. At least KSop64MinStackSize (p64ldr.inl).
+		if (!iIsDll && iStackSize < KSop64MinStackSize)
+			iStackSize = KSop64MinStackSize;
 		}
 	else
 		iAttr &= ~KSop64CodeSegAttr;
