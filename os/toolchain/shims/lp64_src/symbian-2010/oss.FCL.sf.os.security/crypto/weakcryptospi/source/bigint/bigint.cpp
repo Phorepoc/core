@@ -979,7 +979,7 @@ void TInteger::Construct(TUint aInteger)
 
 void TInteger::ConstructStack(TUint aWords, TUint aInteger)
 	{
-	SetPtr((TUint*)(this)+2);
+	SetPtr((TUint*)(this + 1));	// LP64: the digits follow the object (TStackInteger::iBuf), not 2 words in
 	//SetStackBased(); //Not strictly needed as stackbased is a 0 at bit 1
 	SetSize(aWords);
 	assert(Size() >= 2);
@@ -989,7 +989,7 @@ void TInteger::ConstructStack(TUint aWords, TUint aInteger)
 
 void TInteger::ConstructStack(TUint aWords, const TInteger& aInteger)
 	{
-	SetPtr((TUint*)(this)+2);
+	SetPtr((TUint*)(this + 1));	// LP64: the digits follow the object (TStackInteger::iBuf), not 2 words in
 	//SetStackBased(); //Not strictly needed as stackbased is a 0 at bit 1
 	SetSize(aWords);
 	assert( Size() >= RoundupSize(aInteger.WordCount()) );

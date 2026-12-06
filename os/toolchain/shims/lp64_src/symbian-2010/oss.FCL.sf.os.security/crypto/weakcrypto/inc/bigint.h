@@ -30,8 +30,8 @@
 #include <random.h>
 #include <e32base.h>
 
-const TUint KSignMask = 0x1L;
-const TUint KHeapBasedMask = 0x2L;
+const TUintPtr KSignMask = 0x1L;		// LP64: TUintPtr, else ~KSignMask clears the pointer's upper half
+const TUintPtr KHeapBasedMask = 0x2L;
 const TUintPtr KPtrMask = ~(TUintPtr)3;
 
 
