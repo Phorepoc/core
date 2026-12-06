@@ -102,6 +102,10 @@ _ALF = "oss.FCL.sf.mw.uiaccelerator/uiacceltk/hitchcock/"
 # the LP64 FBSERV's shared-heap layout (pointer members in 8-byte slots: toolchain/shims/fntstr_sop64) -- the bin32 set
 _SOP64SH = (dict(incs_first=["toolchain/shims/fntstr_sop64", "toolchain/shims/fntstr_sop64/uc"], arm_incs_first=True,
                  defs=["__SOP64_LP64_SHARED__"]) if os.environ.get("SOP64_LP64_SHARED") == "1" else {})
+# ... and the same layout as "<name>_sop64" twins, built in every 32-bit ARM build (so the published 32-bit layer carries
+# them): the 64-bit image's 32-bit library set stages each under its plain name
+_SOP64TWIN = dict(arm_only=True, arm32_only=True, incs_first=["toolchain/shims/fntstr_sop64", "toolchain/shims/fntstr_sop64/uc"],
+                  arm_incs_first=True, defs=["__SOP64_LP64_SHARED__"])
 _ALFLOG = dict(defs=["_ALF_LOGGING"]) if os.environ.get("ALF_LOG") == "1" else {}
 _ALFRC = os.environ.get("ALF_RC", "c")
 # ALF_TRACE (default on; =0 off): toolchain/shims/alf_fix/ph_alflog.h force-included -- the __ALFLOGSTRING* lifecycle lines become
@@ -541,6 +545,17 @@ COMPONENTS = {
                        **(dict(arm_flags=["-include", os.path.join(OS_ROOT, "toolchain/shims/aknskins_sop64/AknsSrvItemDef.h")],
                                drop=["AknsSrvChunkLookup.cpp"], extra=["toolchain/shims/aknskins_sop64/AknsSrvChunkLookup.cpp"])
                           if os.environ.get("SOP64_LP64_SHARED") == "1" else {})),
+    # SoP64 twins (see _SOP64TWIN): the 32-bit graphics clients reading the LP64 FBSERV's shared heap, the 32-bit skin
+    # server client walking the LP64 skin chunk. NGA variants where the 64-bit image's 32-bit set needs NGA (bitgdi).
+    "gdi_sop64": dict(mmp=f"{G}/graphicsdeviceinterface/gdi/group/GDI.MMP", **_SOP64TWIN),
+    "fntstr_sop64": dict(mmp=f"{TXT}/fontservices/fontstore/group/FNTSTORE.MMP", **_SOP64TWIN),
+    "fbscli_sop64": dict(mmp=f"{G}/fbs/fontandbitmapserver/group/FBSCLI.MMP", rtti=True, **_SOP64TWIN),
+    "bitgdi_sop64": dict(mmp=f"{G}/graphicsdeviceinterface/bitgdi/group/bitgdi_gce.mmp", nga=True, **_SOP64TWIN),
+    "directgdi_sop64": dict(mmp=f"{G}/graphicsdeviceinterface/directgdi/group/directgdi.mmp", nga=True, **_SOP64TWIN),
+    "aknskinsrv_sop64": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.uiresources/skins/AknSkins/group/AknSkinSrv.mmp",
+                             arm_only=True, arm32_only=True, defs=["AKNS_TRACING_ENABLED_ERROR", "__SOP64_LP64_SHARED__"],
+                             arm_flags=["-include", os.path.join(OS_ROOT, "toolchain/shims/aknskins_sop64/AknsSrvItemDef.h")],
+                             drop=["AknsSrvChunkLookup.cpp"], extra=["toolchain/shims/aknskins_sop64/AknsSrvChunkLookup.cpp"]),
     "aknskinrenderlib": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.uiresources/skins/AknSkins/group/AknSkinRenderLib.mmp", defs=["AKNS_TRACING_ENABLED_ERROR"],
                              flags=["-U__MARM_ARMV5__"],
                              x32_flags=["-D__NAKED__="]),   # x32: the non-ARM branch is an empty stub; cpudefs.h defines __NAKED__ only for MSVC/__X86GCC__  # RCL_3 fx_asm_versions.h keys its RVCT __asm paths off __MARM_ARMV5__ (master: __ARMCC__) -> take the C paths,
