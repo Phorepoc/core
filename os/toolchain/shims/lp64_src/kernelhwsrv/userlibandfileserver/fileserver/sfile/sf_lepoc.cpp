@@ -1929,7 +1929,12 @@ TInt E32Image::Construct(RImageFinder& aFinder)
 	// carries KCodeSegAttSop64 (kern_priv.h), which the kernel turns into DProcess::ESop64 for an EXE. Its 32-bit
 	// relocations already land in the low-4 GB view: they are computed in TUint32, so run address 4 GB + x -> x.
 	if (!P64Image(*this) && iHeader->iSignature == 0x434f5045u)
+		{
 		iAttr |= KSop64CodeSegAttr;
+		const TInt rm = Sop64CheckMode();	// the developer menu's "32-bit apps" against what the SoC offers
+		if (rm != KErrNone)
+			return rm;
+		}
 	else
 		iAttr &= ~KSop64CodeSegAttr;
 

@@ -16,6 +16,7 @@
 #include <eikenv.h>
 #include <avkon.hrh>
 #include <centralrepository.h>
+#include <e32property.h>
 #include <aknsutils.h>
 #include <aknsconstants.h>
 #include <aknsdrawutils.h>
@@ -49,6 +50,18 @@ public:
 			return;
 		for (TInt i = 0; i < SettingItemArray()->Count(); i++)
 			if ((*SettingItemArray())[i]->Identifier() == EPheItemShell)
+				(*SettingItemArray())[i]->SetHidden(ETrue);
+		HandleChangeInItemArrayOrVisibilityL();
+		}
+	// "32-bit apps" only where both paths exist: a 64-bit image (the kernel publishes the SoP64 caps) on an SoC that runs
+	// AArch32 natively. Elsewhere there is nothing to choose: the item is hidden.
+	void Hide32BitIfFixedL()
+		{
+		TInt caps = 0;
+		if (RProperty::Get(KUidSystemCategory, KPheSop64CapsKey, caps) == KErrNone && (caps & KPheSop64CapNative))
+			return;
+		for (TInt i = 0; i < SettingItemArray()->Count(); i++)
+			if ((*SettingItemArray())[i]->Identifier() == EPheItem32BitApps)
 				(*SettingItemArray())[i]->SetHidden(ETrue);
 		HandleChangeInItemArrayOrVisibilityL();
 		}
@@ -101,6 +114,7 @@ public:
 		iAa = Get(KPheDevKeyAntialias, KPheAntialiasBest);
 		iGpu = Get(KPheDevKeyGpu, KPheGpuOff);
 		iCompose = Get(KPheDevKeyCompose, KPheComposeOn);
+		i32 = Get(KPheDevKey32BitApps, KPhe32BitAuto);
 		RDebug::Printf("[phedevmenu] loaded: shell=%d cpshortcut=%d guard=%d renderer=%d antialias=%d gpu=%d compose=%d", iShell, iCp, iGuard, iRender, iAa, iGpu, iCompose);
 		}
 	CAknSettingItem* CreateSettingItemL(TInt aId)
@@ -113,6 +127,7 @@ public:
 		case EPheItemAntialias:		return new (ELeave) CAknEnumeratedTextPopupSettingItem(aId, iAa);
 		case EPheItemGpu:		return new (ELeave) CAknEnumeratedTextPopupSettingItem(aId, iGpu);
 		case EPheItemCompose:		return new (ELeave) CAknEnumeratedTextPopupSettingItem(aId, iCompose);
+		case EPheItem32BitApps:		return new (ELeave) CAknEnumeratedTextPopupSettingItem(aId, i32);
 		case EPheItemGuardTimeout:	return new (ELeave) CAknIntegerEdwinSettingItem(aId, iGuard);
 			}
 		return NULL;
@@ -152,12 +167,15 @@ private:
 		TInt e5 = iRepo.Set(KPheDevKeyAntialias, iAa);
 		TInt e6 = iRepo.Set(KPheDevKeyGpu, iGpu);
 		TInt e7 = iRepo.Set(KPheDevKeyCompose, iCompose);
+		TInt e8 = iRepo.Set(KPheDevKey32BitApps, i32);
+		TInt e9 = RProperty::Set(KUidSystemCategory, KPheSop64ModeKey, i32);	// live: the next 32-bit process
+		RDebug::Printf("[phedevmenu] saved 32-bit apps=%d (%d, live %d)", i32, e8, e9);
 		RDebug::Printf("[phedevmenu] saved renderer=%d (%d) antialias=%d (%d) gpu=%d (%d) compose=%d (%d)", iRender, e4, iAa, e5, iGpu, e6, iCompose, e7);
 		RDebug::Printf("[phedevmenu] saved: shell=%d cpshortcut=%d guard=%d (%d %d %d)", iShell, iCp, iGuard, e1, e2, e3);
 		}
 	CRepository& iRepo;
 	RPheShells iShells;
-	TInt iShell, iCp, iGuard, iRender, iAa, iGpu, iCompose;
+	TInt iShell, iCp, iGuard, iRender, iAa, iGpu, iCompose, i32;
 	};
 
 // the window-owning container; the list is a component control
@@ -182,6 +200,7 @@ public:
 		iList->LoadSettingsL();
 		iList->HideRendererIfFixedL();
 		iList->HideShellIfFixedL();
+		iList->Hide32BitIfFixedL();
 		SetRect(aRect);
 		ActivateL();
 		}

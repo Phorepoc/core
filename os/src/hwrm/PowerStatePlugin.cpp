@@ -41,6 +41,25 @@ static void SendGuardTimeout()
     delete repo;
     }
 
+// the developer menu's "32-bit apps" (CenRep 0xE7015A01 key 10, src/phedevmenu/phedevmenu.h) -> the kernel's live SoP64 mode
+// (P&S, KUidSystemCategory 0xE7015A65), which the loader reads for every 32-bit process. A kernel without SoP64 has no
+// such property: the Set fails (KErrNotFound) and nothing else happens.
+static void SendSop64Mode()
+    {
+    CRepository* repo = NULL;
+    TRAPD( err, repo = CRepository::NewL( TUid::Uid( 0xE7015A01 ) ) );
+    if ( err != KErrNone )
+        return;
+    TInt mode = 0;
+    if ( repo->Get( 10, mode ) == KErrNone )
+        {
+        const TInt r = RProperty::Set( KUidSystemCategory, 0xE7015A65, mode );
+        if ( r != KErrNotFound )
+            RDebug::Printf( "PH: SoP64 32-bit apps mode %d (developer menu key 10) -> %d", mode, r );
+        }
+    delete repo;
+    }
+
 // matched on the EXE file name (a process can rename itself: homescreen.exe's process name does not start with
 // "homescreen", which kept the guard ping from ever being sent -- every slot-B boot fell back at ~195 s)
 static TBool ProcessExists( const TDesC& aExe )
@@ -129,7 +148,10 @@ TInt CPowerStatePlugin::Callback( TAny* aPtr )
     // the old 10 s cadence, iKey counts the callbacks.
     const TBool guardTick = ( self->iKey % KGuardEvery ) == 0;
     if ( guardTick && self->iKey < 30 * KGuardEvery )
+        {
         SendGuardTimeout();
+        SendSop64Mode();
+        }
     if ( guardTick )
         {
         const TBool ws = ProcessExists( _L( "\\ewsrv.exe" ) ), hs = ShellHomeExists();

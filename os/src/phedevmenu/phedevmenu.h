@@ -50,6 +50,16 @@ const TInt KPheGpuOff = 0;
 // 0 = the CPU composes. Read when the compositor starts, so after a reboot; without a usable GPU the CPU composes anyway
 const TUint32 KPheDevKeyCompose = 9;
 const TInt KPheComposeOn = 1;
+// key 10 "32-bit apps" (SoP64): 0 Auto (native AArch32 when the SoC has it, else translation), 1 Native, 2 Translate.
+// Shown only on a 64-bit image whose SoC runs AArch32 natively (both paths there: benchmarking, an SoC that misbehaves).
+// The kernel publishes what the SoC offers and holds the live mode (P&S, system category; the 64-bit
+// kernel's SoP64 support), which the loader reads per process; the CenRep key is the saved choice, copied to the
+// property at boot (src/hwrm PowerStatePlugin).
+const TUint32 KPheDevKey32BitApps = 10;
+const TInt KPhe32BitAuto = 0;
+const TInt KPheSop64CapsKey = 0xE7015A64;	// P&S, KUidSystemCategory: bit 0 native AArch32, bit 1 translation
+const TInt KPheSop64ModeKey = 0xE7015A65;	// P&S, KUidSystemCategory: the live mode
+const TInt KPheSop64CapNative = 1;
 // the guard's own default (src/phorepoc-arm a64_glue.cpp A64_BOOT_GUARD_S: seconds after the first watchdog feeding)
 const TInt KPheGuardDefault = 180;
 

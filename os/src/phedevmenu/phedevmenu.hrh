@@ -12,7 +12,8 @@ enum TPheDevMenuItems
 	EPheItemRenderer,
 	EPheItemAntialias,
 	EPheItemGpu,
-	EPheItemCompose
+	EPheItemCompose,
+	EPheItem32BitApps
 	};
 enum TPheDevMenuCommands
 	{

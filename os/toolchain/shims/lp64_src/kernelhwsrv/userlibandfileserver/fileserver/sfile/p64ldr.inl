@@ -10,8 +10,34 @@
 //   * 8-byte export-directory entries (relocated by the code relocations, ELF import format)
 // These helpers implement those three; the hooks in sf_lepoc.cpp call them for an image whose header has KImageLP64.
 
+#include <e32property.h>
+
 const TUint32 KP64ImageFlag = 0x00008000u;	// KImageLP64 (p64image.py FLAG_LP64)
 const TUint32 KSop64CodeSegAttr = 0x01000000u;	// SoP64: = kern_priv.h KCodeSegAttSop64 (a 32-bit ARM module)
+
+// SoP64: how a 32-bit process runs (the developer menu's "32-bit apps"). The kernel publishes what the SoC offers and
+// holds the chosen mode (the 64-bit kernel's SoP64 support; src/phedevmenu/phedevmenu.h has the same keys):
+// caps bit 0 = native AArch32 at EL0, bit 1 = translation; mode 0 Auto (native when there is, else translation),
+// 1 Native, 2 Translate. A mode the SoC cannot serve refuses the image (KErrNotSupported) with a line on the debug port,
+// rather than letting a 32-bit process start on a CPU that cannot run it.
+const TInt KSop64CapsKey = 0xE7015A64;
+const TInt KSop64ModeKey = 0xE7015A65;
+const TInt KSop64CapNative = 1, KSop64CapTranslate = 2;
+const TInt KSop64ModeAuto = 0, KSop64ModeNative = 1, KSop64ModeTranslate = 2;
+
+static TInt Sop64CheckMode()
+	{
+	TInt caps = 0, mode = KSop64ModeAuto;
+	if (RProperty::Get(KUidSystemCategory, KSop64CapsKey, caps) != KErrNone)
+		caps = KSop64CapNative;		// a kernel without the property: the native path, as before it existed
+	RProperty::Get(KUidSystemCategory, KSop64ModeKey, mode);
+	const TInt need = mode == KSop64ModeNative ? KSop64CapNative : mode == KSop64ModeTranslate ? KSop64CapTranslate
+		: KSop64CapNative | KSop64CapTranslate;
+	if (caps & need)
+		return KErrNone;
+	RDebug::Printf("[sop64] 32-bit image refused: mode %d, this SoC offers %d (1 native AArch32, 2 translation)", mode, caps);
+	return KErrNotSupported;
+	}
 
 static inline TBool P64Image(const E32Image& a)
 	{
