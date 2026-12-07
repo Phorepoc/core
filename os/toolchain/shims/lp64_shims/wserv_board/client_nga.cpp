@@ -665,7 +665,10 @@ void CWsClient::ExecuteCommandL(TInt aOpcode, const TAny* aCmdData)	// (step #6)
 		case EWsClOpCreateScreenDevice:
 			{
 			const TInt screenNumber = pData.CreateScreenDevice->screenNumber;
-			const TUintPtr clientScreenDevicePointer = pData.CreateScreenDevice->clientScreenDevicePointer;
+			// SoP64: a 32-bit client's TWsClCmdCreateScreenDevice is {TInt, TUint32} -- its pointer at +4, not the
+			// LP64 TUintPtr's +8 (read there, CWindowGc::Activate handed the client back a null device)
+			const TUintPtr clientScreenDevicePointer = (iClientMessage.Handle() && (iClientMessage.ClientProcessFlags() & 0x20000000))
+				? (TUintPtr)((const TUint32*)pData.any)[1] : pData.CreateScreenDevice->clientScreenDevicePointer;
 			if (screenNumber<0 || screenNumber>=CWsTop::NumberOfScreens())
 				{
 				PPanic(EWservPanicScreenNumber);

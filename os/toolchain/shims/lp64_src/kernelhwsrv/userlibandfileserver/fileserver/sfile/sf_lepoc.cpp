@@ -927,6 +927,10 @@ TInt RImageFinder::Search()
 		if (!exe && (gExeAttr & KSop64CodeSegAttr))
 			defpath = (drv<0) ? &KDefaultPathSysBin32() : &KDefaultPathSysBin32b();
 		r = Search(defpath, drv);
+		// PHOREPOC SoP64: a 32-bit app's own DLLs (its SIS installs them to !:\sys\bin\, beside its EXE) -- a name the
+		// 32-bit library set lacks is then looked for there
+		if (r != KErrNoMemory && !exe && (gExeAttr & KSop64CodeSegAttr) && !iExisting && !iNewValid)
+			r = Search((drv<0) ? &KDefaultPathSysBin() : &KDefaultPathSysBin2(), drv);
 		}
 	if (r == KErrNoMemory)  // ignore other errors as they are a potential denial of service
 		{
