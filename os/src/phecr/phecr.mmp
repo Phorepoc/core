@@ -1,0 +1,15 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
+
+// phecr.mmp -- OURS: get or set one Central Repository setting from the shell (phecr.cpp).
+TARGET			phecr.exe
+TARGETTYPE		exe
+UID				0x1000007a 0xE7015A10
+SECUREID		0xE7015A10
+CAPABILITY		ReadDeviceData WriteDeviceData
+VENDORID		0
+
+OS_LAYER_SYSTEMINCLUDE
+SOURCEPATH		.
+SOURCE			phecr.cpp
+LIBRARY			euser.lib centralrepository.lib

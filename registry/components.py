@@ -1167,6 +1167,8 @@ COMPONENTS = {
     # OURS: ADM.exe, installs the application a Smart Installer wrapper leaves in \private\2002CCCE\import\ (the
     # wrapper's bootstrap starts it once package 0x2002CCCE is registered: make_phorepoc_rom.sh adm_stub.sis)
     "pheadm": dict(mmp=os.path.join(OS_ROOT, "src/pheadm/pheadm.mmp"), rom_as="ADM.exe"),
+    # get/set one Central Repository setting from the shell (test loops)
+    "phecr": dict(mmp=os.path.join(OS_ROOT, "src/phecr/phecr.mmp")),
     # (The download app -- pheget.exe, phestore.exe "Catalogue", phegettest -- moved to its own layer repository, catalogue,
     # 2026-11-06: boards name it in REPOS; its keys are catalogue, catalogue_get and catalogue_gettest.)
     # start an app through apparc like the launcher does (tests): phestart <uid-hex | exe name>
