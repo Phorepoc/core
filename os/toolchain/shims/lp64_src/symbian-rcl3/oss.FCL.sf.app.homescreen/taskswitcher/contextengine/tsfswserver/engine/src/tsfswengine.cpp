@@ -561,10 +561,17 @@ void CTsFswEngine::RotateL( CFbsBitmap& aBitmap, TInt aWgId, TBool aClockwise )
     User::LeaveIfError( rotaBitmap->Duplicate( aBitmap.Handle() ) );
     CTsRotationTask* rotaTask = new (ELeave) CTsRotationTask( *this );
     CleanupStack::PushL( rotaTask );
-    User::LeaveIfError( iRotaTasks.Append( rotaTask ) );
+    // PHOREPOC: the task joins iRotaTasks only once started -- appended first, a StartLD leave (CBitmapRotator::NewL
+    // without a rotation plug-in: KErrNotSupported) left the array holding the task the cleanup stack deleted
     rotaTask->StartLD( aWgId, rotaBitmap, aClockwise ); // ownership transferred
     CleanupStack::Pop( rotaTask );
     CleanupStack::Pop( rotaBitmap );
+    const TInt err = iRotaTasks.Append( rotaTask );
+    if ( err != KErrNone )
+        {
+        delete rotaTask;    // cancels the rotation, deletes the bitmap it owns
+        User::Leave( err );
+        }
     }
 
 
@@ -819,9 +826,11 @@ void CTsRotationTask::StartLD( TInt aWgId,
     TSLOG_CONTEXT( StartLD, TSLOG_LOCAL );
     TSLOG_IN();
     
+    // PHOREPOC: the rotator first, then the bitmap's ownership -- taken first, a NewL leave let the cleanup stack
+    // delete the bitmap twice (this task's destructor, then the caller's own item for it)
+    iRotator = CBitmapRotator::NewL();
     iWgId = aWgId;
     iBitmap = aBitmap;
-    iRotator = CBitmapRotator::NewL();
     if ( aClockwise )
         {
         iRotator->Rotate(&iStatus, *iBitmap, CBitmapRotator::ERotation90DegreesClockwise);
