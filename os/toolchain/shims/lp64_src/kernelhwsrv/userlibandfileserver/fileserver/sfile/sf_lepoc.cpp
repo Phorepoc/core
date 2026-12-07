@@ -1090,10 +1090,12 @@ TInt RImageFinder::Try(RImageInfo& aInfo, const TDesC8& aRootName, const TDesC8&
 	TInt action = DetailedCompareVersions(aInfo.iModuleVersion, iReq->iRequestedVersion, iCurrentVersion, !iReq->iImporter);
 	if (action == EAction_Skip)
 		{
-		if (DetailedCompareVersions(aInfo.iModuleVersion, iReq->iRequestedVersion) == EVersion_MajorSmaller)
+		const TBool older = DetailedCompareVersions(aInfo.iModuleVersion, iReq->iRequestedVersion) == EVersion_MajorSmaller;
+		if (older)
 			++iMajorVersionFail;
 		__IF_DEBUG(Printf("<RImageFinder::Try VERFAIL"));
-		if (gExeAttr & KSop64CodeSegAttr)	// SoP64: why a 32-bit closure did not link (bounded: rare by construction)
+		// SoP64: a candidate too old for a 32-bit closure (a skip in favour of a loaded copy is the normal case: not printed)
+		if (older && (gExeAttr & KSop64CodeSegAttr))
 			RDebug::Printf("[ldr32] %S%S: version %08x, wanted %08x", &aDriveAndPath, &aRootName, aInfo.iModuleVersion,
 				iReq->iRequestedVersion);
 		return KErrNotFound;
@@ -2964,14 +2966,15 @@ TInt E32Image::ProcessImports()
 #endif
 	RImageArray array;
 	TInt r = array.Add(this);
+	TInt step = 0;
 	if (r==KErrNone)
-		r = LoadDlls(array);
+		r = LoadDlls(array), step = 1;
 	if (r==KErrNone)
-		r = FixupDlls(array);
+		r = FixupDlls(array), step = 2;
 	if (r==KErrNone)
-		r = FinaliseDlls(array);
-	if (r != KErrNone && (iAttr & KSop64CodeSegAttr))		// SoP64: which step failed
-		RDebug::Printf("[ldr32] ProcessImports -> %d", r);
+		r = FinaliseDlls(array), step = 3;
+	if (r != KErrNone && (iAttr & KSop64CodeSegAttr))		// SoP64: which step failed (1 load, 2 fixup, 3 finalise)
+		RDebug::Printf("[ldr32] ProcessImports -> %d (step %d)", r, step);
 	CleanupDlls(array);
 	array.Close();
 
@@ -3117,6 +3120,10 @@ TInt E32Image::LoadDlls(RImageArray& aArray)
 				}
 			if (r!=KErrNone)
 				{
+				if (gExeAttr & KSop64CodeSegAttr)	// SoP64: which import of a 32-bit closure was not found, and why
+					RDebug::Printf("[ldr32] import %S{%08x}[%08x] -> %d (names %d, uid fail %d, cap fail %d, major ver fail %d)",
+						&rootname, req.iRequestedVersion, ((TUint32*)&req.iRequestedUids)[2], r, finder.iNameMatches,
+						finder.iUidFail, finder.iCapFail, finder.iMajorVersionFail);
 				finder.Close();
 				return r;
 				}
