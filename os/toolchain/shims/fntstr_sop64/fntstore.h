@@ -186,7 +186,28 @@ public:
     IMPORT_C void ReleaseGlyphOutlines(TInt aCount, const TUint* aCodes,  
             TBool aHinted, TInt aSessionHandle);
     IMPORT_C void ReleaseFontTable(TUint32 aTag, TInt aSessionHandle);
-    
+#if defined(__SOP64_LP64_SHARED__)
+	// SoP64: a CBitmapFont lives in the LP64 FBSERV's shared heap; its vptr is the server's 64-bit vtable, which a
+	// 32-bit client cannot call (a truncated 64-bit fntstr address). These hide CFont's wrappers (which call the Do*
+	// virtuals through that vptr) with direct calls of this library's own implementations, which read the LP64 layout.
+	inline TUid TypeUid() const { return CBitmapFont::DoTypeUid(); }
+	inline TInt HeightInPixels() const { return CBitmapFont::DoHeightInPixels(); }
+	inline TInt AscentInPixels() const { return CBitmapFont::DoAscentInPixels(); }
+	inline TInt DescentInPixels() const { return CBitmapFont::DoHeightInPixels() - CBitmapFont::DoAscentInPixels(); }
+	inline TInt CharWidthInPixels(TChar aChar) const { return CBitmapFont::DoCharWidthInPixels(aChar); }
+	inline TInt TextWidthInPixels(const TDesC& aText) const { return CBitmapFont::DoTextWidthInPixels(aText); }
+	inline TInt BaselineOffsetInPixels() const { return CBitmapFont::DoBaselineOffsetInPixels(); }
+	inline TInt TextCount(const TDesC& aText, TInt aWidthInPixels) const
+		{ return CBitmapFont::DoTextCount(aText, aWidthInPixels); }
+	inline TInt TextCount(const TDesC& aText, TInt aWidthInPixels, TInt& aExcessWidthInPixels) const
+		{ return CBitmapFont::DoTextCount(aText, aWidthInPixels, aExcessWidthInPixels); }
+	inline TInt MaxCharWidthInPixels() const { return CBitmapFont::DoMaxCharWidthInPixels(); }
+	inline TInt MaxNormalCharWidthInPixels() const { return CBitmapFont::DoMaxNormalCharWidthInPixels(); }
+	inline TFontSpec FontSpecInTwips() const { return CBitmapFont::DoFontSpecInTwips(); }
+	inline TInt ExtendedFunction(TUid aFunctionId, TAny* aParam = NULL) const
+		{ return CBitmapFont::DoExtendedFunction(aFunctionId, aParam); }
+#endif
+
 private:
 	// From CFont
 	IMPORT_C virtual TUid DoTypeUid() const;
