@@ -13,6 +13,7 @@
 // Description:
 //
 
+#include <u32std.h>	// PHOREPOC SoP64: KProcessFlagSop64
 #include <fntstore.h>
 #include <bitmap.h>
 #include <openfont.h>
@@ -499,7 +500,25 @@ TInt CFbClient::HandleMesgGetNearestFont(const RMessage2& aMessage, TBool& aPani
 
 	const TFbsMessage fbsMessage = static_cast<TFbsMessage>(aMessage.Function());
 
-	TInt ret = aMessage.Read(0, pckgFontSpec);
+	TInt ret;
+	if (aMessage.ClientProcessFlags() & KProcessFlagSop64)
+		{
+		// PHOREPOC SoP64: a 32-bit client sends its TFontSpec, 72 bytes: TFontStyle's two reserved words are 4 bytes
+		// there, so its style flags (bitmap type, posture, weight, effects) sit at offset 60, not at this build's 64
+		// (read as one, they came out as a reserved word: 0, every 32-bit font monochrome and upright)
+		struct TSpec32 { TTypeface iTypeface; TInt iHeight; TUint32 iStyleFlags; TInt32 iReserved1; TInt32 iReserved2; };
+		__ASSERT_COMPILE(sizeof(TSpec32) == 72);
+		TPckgBuf<TSpec32> spec32;
+		ret = aMessage.Read(0, spec32);
+		if (ret == KErrNone)
+			{
+			pckgFontSpec().iTypeface = spec32().iTypeface;
+			pckgFontSpec().iHeight = spec32().iHeight;
+			*reinterpret_cast<TUint32*>(&pckgFontSpec().iFontStyle) = spec32().iStyleFlags;	// TFontStyle::iFlags comes first
+			}
+		}
+	else
+		ret = aMessage.Read(0, pckgFontSpec);
 	TFontSpec& fontSpec = pckgFontSpec();
 	if (ret == KErrNone )
 		{
