@@ -915,6 +915,16 @@ COMPONENTS = {
     # key-sound anim plug-in deps: tactile click plug-in + HWRM light client (client side only)
     "tactilearearegistry": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.hapticsservices/tactilefeedback/tactilearearegistry/group/tactilearearegistry.mmp"),
     "tactileclickplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.hapticsservices/tactilefeedback/tactileclickplugin/group/tactileclickplugin.mmp"),
+    # the haptics service (CHWRMHaptics: Symbian^3 Qt Mobility's feedback plug-in links it; it was a link stub, its first
+    # call panicked EUSRNIMP): client, server and its plug-in framework, from the release's os.devicesrv
+    "hwrmhapticsclient": dict(mmp="oss.FCL.sf.os.devicesrv/hwrmhaptics/hapticsclient/group/hwrmhapticsclient.mmp", arm_flags=["-include", "exception"],
+                             x32_flags=["-include", os.path.join(OS_ROOT, "toolchain/shims/lp64_uncaught/uncaught.h")]),   # TAutoClose: std::uncaught_exception
+    "hwrmhapticsserver": dict(mmp="oss.FCL.sf.os.devicesrv/hwrmhaptics/hapticsserver/group/hwrmhapticsserver.mmp"),
+    "hwrmhapticspluginmanager": dict(mmp="oss.FCL.sf.os.devicesrv/hwrmhaptics/hapticspluginmanager/group/hwrmhapticspluginmanager.mmp", arm_flags=["-include", "exception"],
+                             x32_flags=["-include", os.path.join(OS_ROOT, "toolchain/shims/lp64_uncaught/uncaught.h")]),
+    "hwrmhapticspluginservice": dict(mmp="oss.FCL.sf.os.devicesrv/hwrmhaptics/hapticspluginservice/group/hwrmhapticspluginservice.mmp"),
+    "hwrmhapticspacketizer": dict(mmp="oss.FCL.sf.os.devicesrv/hwrmhaptics/hapticspacketizer/group/hwrmhapticspacketizer.mmp"),
+    "hwrmhapticseffectdatagetterfw": dict(mmp="oss.FCL.sf.os.devicesrv/hwrmhaptics/hapticseffectdatagetterfw/group/hwrmhapticseffectdatagetterfw.mmp"),
     "hwrmclient": dict(mmp="oss.FCL.sf.os.devicesrv/resourcemgmt/hwresourcesmgr/client/group/HWRMClient.mmp"),
     "hwrmcommon": dict(mmp="oss.FCL.sf.os.devicesrv/resourcemgmt/hwresourcesmgr/common/group/HWRMCommon.mmp"),
     "hwrmextendedlightclient": dict(mmp="oss.FCL.sf.os.devicesrv/resourcemgmt/hwresourcesmgr/extendedlight/group/HWRMExtendedLightClient.mmp"),
