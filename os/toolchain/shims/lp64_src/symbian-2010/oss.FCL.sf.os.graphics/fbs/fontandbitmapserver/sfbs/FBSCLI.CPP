@@ -485,6 +485,10 @@ TInt CFbClient::HandleMesgFontDuplicate(const RMessage2& aMessage, TBool& aPanic
 	}
 
 
+// PHOREPOC SoP64: TFontSpec as a 32-bit client lays it out (HandleMesgGetNearestFont)
+struct TSop64Spec32 { TTypeface iTypeface; TInt iHeight; TUint32 iStyleFlags; TInt32 iReserved1; TInt32 iReserved2; };
+__ASSERT_COMPILE(sizeof(TSop64Spec32) == 72);
+
 /** Handler for EFbsMessGetNearestFontToDesignHeightInTwips, EFbsMessGetNearestFontToDesignHeightInPixels, 
  EFbsMessGetNearestFontToMaxHeightInTwips or EFbsMessGetNearestFontToMaxHeightInPixels messages
  @param aMessage input and output parameters
@@ -506,9 +510,7 @@ TInt CFbClient::HandleMesgGetNearestFont(const RMessage2& aMessage, TBool& aPani
 		// PHOREPOC SoP64: a 32-bit client sends its TFontSpec, 72 bytes: TFontStyle's two reserved words are 4 bytes
 		// there, so its style flags (bitmap type, posture, weight, effects) sit at offset 60, not at this build's 64
 		// (read as one, they came out as a reserved word: 0, every 32-bit font monochrome and upright)
-		struct TSpec32 { TTypeface iTypeface; TInt iHeight; TUint32 iStyleFlags; TInt32 iReserved1; TInt32 iReserved2; };
-		__ASSERT_COMPILE(sizeof(TSpec32) == 72);
-		TPckgBuf<TSpec32> spec32;
+		TPckgBuf<TSop64Spec32> spec32;
 		ret = aMessage.Read(0, spec32);
 		if (ret == KErrNone)
 			{
