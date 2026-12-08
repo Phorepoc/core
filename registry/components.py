@@ -2946,7 +2946,7 @@ COMPONENTS = {
 
 # OURS SoP64: avkon for the 64-bit image's 32-bit library set (CAknLayoutFont reads the LP64 FBSERV's CBitmapFont:
 # its vptr is a 64-bit vtable, so the fntstr_sop64 headers turn CFont calls on it into direct CBitmapFont::Do* calls)
-COMPONENTS["avkon_sop64"] = dict(COMPONENTS["avkon"], **_SOP64TWIN)
+COMPONENTS["avkon_sop64"] = dict(COMPONENTS["avkon"], libs=COMPONENTS["avkon"].get("libs", []) + ["fntstr.lib"], **_SOP64TWIN)
 
 if os.environ.get("PH_DBG_MSG"):
     for _k, _fs in (("mce", ["mceui.cpp"]), ("smum", ["SMSU.CPP"]), ("muiu", ["MuiuMsgEditorService.cpp"]),
