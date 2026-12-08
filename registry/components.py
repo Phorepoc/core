@@ -978,9 +978,10 @@ COMPONENTS = {
     # the exported headers; eaptools/eaptrace not built) -- one task with the WPA work; cmpluginvpn (abstract class vs our
     # cmmanager), locsettingsui* (missing internal header), hsbrowser (Qt)
     # the Home Screen widget publisher API (Qt/Symbian apps publish a homescreen widget through it; Birthdays links it):
-    # Open C++ code that throws HsException -- __SOFTFP as libstdcpp, its STLport config, C++ exceptions (cxx_eh)
+    # Open C++ code that throws HsException to the (RVCT-built) plug-in that calls it: `device` = the stock EH runtime
+    # (drtaeabi), so the plug-in's catch sees it (cxx_eh's GCC runtime ended in an unhandled exception). __SOFTFP as libstdcpp
     "hswidgetpublisher": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.homescreensrv/homescreensrv_plat/hs_widget_publisher_api/group/hswidgetpublisher.mmp",
-                              defs=["__SOFTFP="], incs_first=STLPORT_X32, arm_incs_first=True, rtti=True, cxx_eh=True,
+                              defs=["__SOFTFP="], incs_first=STLPORT_X32, arm_incs_first=True, rtti=True, device=True,
                               arm_flags=["-include", os.path.join(OS_ROOT, "toolchain/shims/stdcpp_board/gcce_nothrow.h")] + STLPORT_X32_FLAGS,
                               x32_flags=STLPORT_X32_FLAGS),
     "accfwuinotifier": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.appsupport/coreapplicationuis/accfwuinotifier/group/accfwuinotifier.mmp"),
