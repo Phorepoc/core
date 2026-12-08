@@ -46,15 +46,20 @@ configure_tree() {
     sed -i 's/\r$//' src/symbian/sdeclarativesharedstatusbar.cpp src/symbian/sdeclarativescreen_p.cpp
     for p in "$HERE"/qt-patches/qtcomp/*.patch; do patch -p1 -s < "$p"; done
   fi
-  # what upstream's ./configure -symbian writes: symbian3 + mobility, NOT symbian_internal (the Avkon/CDL internals are not public)
+  # symbian3 + mobility + symbian_internal, as the ROM build of a real phone: the status bar shows the platform's own battery,
+  # signal and indicators (Avkon's shared status pane data). Without it Components uses dummies (battery always 1 bar).
   cp -f "$HERE/qt-patches/qtcomp/qt-components-config.prf" features/qt-components-config.prf
   { echo "QT_BUILD_TREE = $SYM"; echo "QT_CONFIG += declarative"; } > .qmake.cache
   export QMAKEFEATURES="$QTM/features"
   for p in src/symbian/symbian.pro src/symbian/extras/extras.pro src/components/components.pro; do
     # run in the .pro's own directory: qmake writes the mmps/bld.inf/Makefile into the cwd, where the registry looks for them
-    ( cd "$SRC/$(dirname "$p")" && "$SYM/bin/qmake" -cache "$SRC/.qmake.cache" -spec "$SYM/mkspecs/symbian-sbsv2" "CONFIG+=mobility" "$SRC/$p" \
+    ( cd "$SRC/$(dirname "$p")" && "$SYM/bin/qmake" -cache "$SRC/.qmake.cache" -spec "$SYM/mkspecs/symbian-sbsv2" "CONFIG+=mobility" "CONFIG+=symbian_internal" "$SRC/$p" \
         > "$SRC/qmake-$(basename "$p").log" 2>&1 ) || { tail -30 "$SRC/qmake-$(basename "$p").log"; exit 1; }
   done
+  # the shared status bar (Avkon draws the bar for the app) needs the later releases' avkon2 layout: keep the generic one (patch 0001)
+  if [ "$patches" = 1 ]; then
+    sed -i 's/^SOURCE\([[:space:]]*\)sdeclarativesharedstatusbar_p_symbian\.cpp/SOURCE\1sdeclarativesharedstatusbar_p.cpp/' src/symbian/symbianplugin_1_1_3_dll.mmp
+  fi
   grep -rl --include=*.cpp --include=*.h -E '#include <c(math|stdlib|stdio|string|time|assert)>' src 2>/dev/null | while read -r f; do
     sed -i -E 's/#include <c(math|stdlib|stdio|string|time|assert)>/#include <\1.h>/' "$f"
   done

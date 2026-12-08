@@ -1,0 +1,12 @@
+/* Copyright The Phorepoc Authors
+ * SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later */
+// ncp_feature_settings.hrh -- OURS: the product feature header Qt Quick Components' symbian_internal build includes (a Nokia
+// product-configuration header, not in the release). It only asks which S60 release the platform is: the 2010 release is S60 5.2
+// (Symbian^3), so the WLAN signal indicators of later releases stay out, as on a real Symbian^3 ROM.
+#ifndef NCP_FEATURE_SETTINGS_HRH
+#define NCP_FEATURE_SETTINGS_HRH
+#define S60_VERSION_50 50
+#define S60_VERSION_52 52
+#define S60_VERSION_53 53
+#define NCP_COMMON_S60_VERSION_SUPPORT S60_VERSION_52
+#endif

@@ -176,7 +176,7 @@ for _k, _m in {"qtmultimediakit_ecamengine": "plugins/multimedia/symbian/ecam/qt
 
 
 # ---- Qt Quick Components for Symbian 1.1.3 (package 0x200346DE; tools/phorepoc-qt48/build_qtcomponents_sis.sh) -------------------------
-# BSD sources (Nokia's qt-components, src/symbian). The mmps are the ones qmake generated (symbian3 + mobility, no symbian_internal).
+# BSD sources (Nokia's qt-components, src/symbian). The mmps are the ones qmake generated (symbian3 + mobility + symbian_internal).
 # QML import plug-ins: nothing links against them, so no .def.
 QTC = os.path.join(QB, "qtcomp-src")
 _QTCINC = ["-I" + os.path.join(QTC, "src", "symbian"), "-I" + os.path.join(QTC, "src", "symbian", "indicators"),
@@ -187,6 +187,11 @@ for _k, (_m, _r) in {
         "qtcomponentsplugin": ("src/components/qtcomponentsplugin_dll.mmp", "qtcomponentsplugin.dll")}.items():
     COMPONENTS[_k] = dict(mmp=os.path.join(QTC, _m), flags=_MKSPECS + _QTQINC + _QTMINC + _QTCINC + ["-I" + os.path.join(QTC, os.path.dirname(_m))],
                           defs=_QTDEFS, vfp=True, allow_wsd=True, cdriver=True, rtti=True, x32_flags=_X32CXX, rom=_r, sis=True)
+# symbian_internal (the ROM build of a real phone): the status bar's battery/signal/indicators from Avkon's shared status pane data;
+# toolchain/shims/qtcomp_internal stands in for the product header and the few Avkon states of later releases
+_QTCSHIM = os.path.join(OS_ROOT, "toolchain/shims/qtcomp_internal")
+COMPONENTS["symbianplugin_1_1_3"]["flags"] = COMPONENTS["symbianplugin_1_1_3"]["flags"] + [
+    "-I" + _QTCSHIM, "-include", os.path.join(_QTCSHIM, "qtcomp_compat.h")]
 
 # The Components 1.0 plug-ins (`import com.nokia.symbian 1.0`, the version Anna-era apps import): the real 1.1 package ships them beside
 # the 1.1 ones (qtcomponents_1_1.pkg "DEPLOYMENT 1.0 ..."). Same sources one release back (qt-components, parent of ff4b5c76

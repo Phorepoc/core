@@ -38,6 +38,12 @@ stage_configure() {
   mkdir -p /epocroot; ln -sfn "$B/epoc32" /epocroot/epoc32; export EPOCROOT=/epocroot/
   rm -rf "$SRC"; cp -r "$Q/qtm12-git" "$SRC"; cd "$SRC"
   cp -f features/config.pri.symbian3 config.pri            # the Symbian^3 MCL build's own configure output
+  # ... from a public SDK, which had no ETel MM headers: configure's own test (config.tests/symbiancntsim = <etelmm.h> +
+  # <mmtsy_names.h>) passes on this platform, as on a phone. Without it QtSystemInfo asks CTelephony::GetCurrentNetworkInfo for the
+  # network mode, which needs Location: an app without it gets "unknown mode" and signal strength -1 (empty signal bars).
+  if [ -f "$B/epoc32/include/etelmm.h" ] && [ -f "$B/epoc32/include/platform/mmtsy_names.h" ]; then
+    sed -i 's/^symbiancntsim_enabled = no/symbiancntsim_enabled = yes/' config.pri   # (CRLF file: no $ anchor)
+  fi
   { echo "QT_BUILD_TREE = $SYM"; echo "QT_CONFIG += declarative"; } > .qmake.cache   # the QML plug-ins (plugins/declarative)
   "$SYM/bin/qmake" -cache "$SRC/.qmake.cache" -spec "$SYM/mkspecs/symbian-sbsv2" -r "$SRC/qtmobility.pro" > qmake.log 2>&1 \
     || { tail -40 qmake.log; exit 1; }
