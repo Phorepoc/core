@@ -1689,6 +1689,25 @@ COMPONENTS = {
     "mmcommonutils": dict(mmp="oss.FCL.sf.os.mmaudio/mmlibs/mmutilitylib/mmpfiles/MMCommonUtils.mmp"),   # <- mmfcontrollerframework
     # CFbsBitmaps; ECOM 0x1020707F, ROM-only resolver) + the S60 test app that shows its viewfinder. x86 first; nothing below ECam exists in the release.
     "ecam": dict(mmp="oss.FCL.sf.os.mm/imagingandcamerafws/camerafw/mmpfiles/ECam.mmp"),
+    # ECam's extension client libraries (Qt Mobility's camera engine links them; never built, its calls were link stubs)
+    "ecamadvsettings": dict(mmp="oss.FCL.sf.os.mm/imagingandcamerafws/camerafw/mmpfiles/ECamAdvSettings.mmp"),
+    "ecamsnapshot": dict(mmp="oss.FCL.sf.os.mm/imagingandcamerafws/camerafw/mmpfiles/ECamSnapshot.mmp"),
+    "ecamhistogram": dict(mmp="oss.FCL.sf.os.mm/imagingandcamerafws/camerafw/mmpfiles/ECamHistogram.mmp"),
+    # the landmarks search libraries (Qt Mobility's landmarks plug-in links them) + the local search provider they load
+    "eposlmsearchlib": dict(mmp="oss.FCL.sf.mw.locationsrv/landmarks/locationlandmarks/searchclientlib/group/EPos_LandmarksSearchClientLibrary.mmp"),
+    "eposlmmultidbsearch": dict(mmp="oss.FCL.sf.mw.locationsrv/landmarks/locationlandmarks/multidbsearch/group/EPos_LandmarksMultiDbSearch.mmp"),
+    "eposlmlocalsearchprovider": dict(mmp="oss.FCL.sf.mw.locationsrv/landmarks/locationlandmarks/localsearchprov/group/EPos_LmLocalSearchProvider.mmp"),
+    # the rest of the landmarks service (server, local database access, its ECom providers): never built before
+    "eposlmintservices": dict(mmp="oss.FCL.sf.mw.locationsrv/landmarks/locationlandmarks/internalservices/group/EPos_LmInternalServices.mmp"),
+    "eposlmlocalaccess": dict(mmp="oss.FCL.sf.mw.locationsrv/landmarks/locationlandmarks/localaccess/group/EPos_LandmarksLocalAccess.mmp"),
+    "eposlmlocalaccessprovider": dict(mmp="oss.FCL.sf.mw.locationsrv/landmarks/locationlandmarks/localaccessprov/group/EPos_LmLocalAccessProvider.mmp"),
+    "eposlmdbmanprov": dict(mmp="oss.FCL.sf.mw.locationsrv/landmarks/locationlandmarks/dbmanprov/group/EPos_LmDbManProvider.mmp"),
+    "eposlmlocaldbmanprovider": dict(mmp="oss.FCL.sf.mw.locationsrv/landmarks/locationlandmarks/localdbmanprov/group/EPos_LmLocalDbManProv.mmp"),
+    "eposlmdbreg": dict(mmp="oss.FCL.sf.mw.locationsrv/landmarks/locationlandmarks/dbreg/group/EPos_LmDbReg.mmp"),
+    "eposlmservlib": dict(mmp="oss.FCL.sf.mw.locationsrv/landmarks/locationlandmarks/serverclientlib/group/EPos_LmServerClientLibrary.mmp"),
+    "eposlmserver": dict(mmp="oss.FCL.sf.mw.locationsrv/landmarks/locationlandmarks/server/group/EPos_LandmarksServer.mmp"),
+    "eposlmconverter": dict(mmp="oss.FCL.sf.mw.locationsrv/landmarks/locationlandmarks/converter/group/EPos_LmContentFormatConverter.mmp"),
+    "eposlmrecognizer": dict(mmp="oss.FCL.sf.mw.locationsrv/landmarks/locationlandmarks/recognizer/group/EPos_LmRecognizer.mmp"),
     # camera plug-ins from ROM or from an installed package (a trusted SIS on C:), the highest version wins
     # (src/phorepoc/ecam: PheEcamSelectL instead of KRomOnlyResolverUid)
     "ecampluginsupport": dict(mmp="oss.FCL.sf.os.mm/imagingandcamerafws/camerafw/mmpfiles/ECamPluginSupport.mmp",

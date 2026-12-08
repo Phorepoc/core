@@ -5775,6 +5775,9 @@ public:
 	inline TInt Reserve(TInt aCount);
 	inline void ReserveL(TInt aCount);
 	inline void Sort();
+	// OURS (LP64): TUint32 == TUint here, so RArray<TUint32> (TPosLmItemId ...) lands in this specialization; the generic
+	// RArray<T> API the 32-bit build sees (TUint32 = unsigned long there) stays available
+	inline void SortUnsigned() { Sort(); }
 	inline TArray<TUint> Array() const;
 #endif
 #if defined(__SYMBIAN_LP64__)	// LP64
