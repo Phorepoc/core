@@ -571,15 +571,6 @@ void CWsClient::DispatchCommandsInBufL()	// (step #4)
 		if (wsDebugLog)
 			wsDebugLog->Command(iDestObj->Type(), opcode, cmdParams, iDestObj->LogHandle());
 		
-		// PHOREPOC SoP64: what a 32-bit client asks for (bounded: its first 300 buffered commands per boot)
-		{
-		static TInt sop64Cmds;
-		if (sop64Cmds < 300 && iClientMessage.Handle() && (iClientMessage.ClientProcessFlags() & 0x20000000))	// KProcessFlagSop64
-			{
-			++sop64Cmds;
-			RDebug::Printf("[ws32] cmd type %d op %d len %d", (TInt)iDestObj->Type(), (TInt)opcode, (TInt)pCmd->iBase.iCmdLength);
-			}
-		}
 		// Dispatch the command to the WServ object that will process it
 		iDestObj->CommandL(opcode, cmdParams);	// (call #5)
 		} 

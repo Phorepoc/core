@@ -271,9 +271,9 @@ TInt TFsFileOpen::DoRequestL(CFsRequest* aRequest)
 	{
 	__PRINT(_L("TFsFileOpen::DoRequestL(CFsRequest* aRequest)"));
 	TInt r = FsFileOpenL(aRequest, EFileOpen);
-	// PHOREPOC SoP64: which files a 32-bit process opens (resource lookups by derived names; bounded: 96 per boot)
+	// PHOREPOC SoP64: a file a 32-bit process fails to open (resource lookups by derived names; bounded: 96 per boot)
 	static TInt sop64Opens;
-	if (sop64Opens < 96 && (aRequest->Message().ClientProcessFlags() & KProcessFlagSop64))
+	if (r != KErrNone && sop64Opens < 96 && (aRequest->Message().ClientProcessFlags() & KProcessFlagSop64))
 		{
 		++sop64Opens;
 		TBuf8<160> n8;
