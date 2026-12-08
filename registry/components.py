@@ -547,7 +547,8 @@ COMPONENTS = {
                           if os.environ.get("SOP64_LP64_SHARED") == "1" else {})),
     # SoP64 twins (see _SOP64TWIN): the 32-bit graphics clients reading the LP64 FBSERV's shared heap, the 32-bit skin
     # server client walking the LP64 skin chunk. NGA variants where the 64-bit image's 32-bit set needs NGA (bitgdi).
-    "gdi_sop64": dict(mmp=f"{G}/graphicsdeviceinterface/gdi/group/GDI.MMP", **_SOP64TWIN),
+    "gdi_sop64": dict(mmp=f"{G}/graphicsdeviceinterface/gdi/group/GDI.MMP", drop=["FONT.CPP"],
+                      extra=["toolchain/shims/fntstr_sop64/gdi/FONT.CPP"], **_SOP64TWIN),   # CFont calls on an LP64 server font
     "fntstr_sop64": dict(mmp=f"{TXT}/fontservices/fontstore/group/FNTSTORE.MMP", **_SOP64TWIN),
     "fbscli_sop64": dict(mmp=f"{G}/fbs/fontandbitmapserver/group/FBSCLI.MMP", rtti=True, **_SOP64TWIN),
     "bitgdi_sop64": dict(mmp=f"{G}/graphicsdeviceinterface/bitgdi/group/bitgdi_gce.mmp", nga=True, **_SOP64TWIN),
