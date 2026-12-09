@@ -39,6 +39,15 @@ struct TPheNet
 	TInt iRssiDbm;							// 0 = unknown
 	};
 
+// network time (NITZ) as the modem reports it: AT+QLTS=1 (the last NITZ the network sent, in UTC) and the +CTZE URC of
+// AT+CTZR=2 (each time-zone report of the network: zone, DST, UTC time) -- Quectel EG25 AT manual, 3GPP TS 27.007 8.41
+struct TPheNitz
+	{
+	TInt iYear, iMonth, iDay, iHour, iMinute, iSecond;	// UTC; iMonth 1..12
+	TInt iZoneQuarters;						// local zone in +/- 15 minute steps from UTC (DST included, as 27.007 reports it)
+	TInt iDst;								// DST adjustment in hours (0..2)
+	};
+
 _LIT8(KPheHidden, "AT+CPIN=..");		// never log a PIN
 
 enum TPheSim { EPheSimUnknown, EPheSimAbsent, EPheSimPin, EPheSimPuk, EPheSimReady, EPheSimBlocked };
@@ -57,6 +66,7 @@ public:
 	// M4 SMS (PDU mode): AT+CMGS finished (TP-MR), a stored MT SMS read back (+CMTI -> AT+CMGR; TPDU without the SMSC)
 	virtual void PheSmsSent(TInt aErr, TInt aRef) = 0;
 	virtual void PheSmsReceived(const TDesC8& aTpdu, const TDesC& aSmsc) = 0;
+	virtual void PheNitz() = 0;				// Nitz() is new: the network's time (first read, or a +CTZE report)
 	};
 
 class CPheAt : public CActive
@@ -82,6 +92,7 @@ public:
 			iPower.Close();					// the kernel finishes: STATUS high -> VBAT off (forced after 30 s)
 		}
 	const TPheNet& Net() const { return iNet; }
+	const TPheNitz& Nitz() const { return iNitz; }
 	TPheSim Sim() const { return iSim; }
 	const TDesC8& Imsi() const { return iImsi; }
 	const TDesC8& Imei() const { return iImei; }
@@ -202,7 +213,7 @@ private:
 	enum { KInitSms = 0 };
 #endif
 	enum { KDiag = 6 };	// (AT+QMBNCFG List/AutoSel are not sent: the phone reset right at that command on two boots in a row)
-	enum { KInit = 14 + KInitSms, KInitSimFirst = 10, KPoll = 13, KQ = 6, KPheUnitPower = 3, KPheUnitAt = 10 };
+	enum { KInit = 15 + KInitSms, KInitSimFirst = 10, KPoll = 14, KPollQlts = 9, KQ = 6, KPheUnitPower = 3, KPheUnitAt = 10 };
 	TInt Queue(TCmdKind aKind, const TDesC8& aCmd)
 		{
 		if (!iOpen || iQn >= KQ)
@@ -375,6 +386,7 @@ private:
 			// or deletes anything (see Line(): SMS lines are dropped unread); a board that wants SMS defines PHE_LTSY_SMS.
 			static const char* const KInitCmds[KInit] = { "ATE0", "AT+CMEE=1", "AT+CFUN?", "AT+CFUN=1", "AT+QCFG=\"nwscanmode\"", "AT+CGATT?",
 														  "AT+CREG=2", "AT+CGREG=2", "AT+CEREG=2", "AT+CGSN", "AT+CLIP=1", "AT+CRC=1", "AT+CMGF=0",
+														  "AT+CTZR=2",	// network time-zone reports: +CTZE (27.007 8.41; EG25 extended form with the UTC time)
 #ifdef PHE_LTSY_SMS
 														  // 27.005 3.2.2 / 3.4.1 (EG25 AT manual): read / write / receive store = "ME" (one store for the
 														  // +CMTI index and the AT+CMGR / AT+CMGD that follows), then CNMI <mode>2 <mt>1 stored + "+CMTI:
@@ -428,10 +440,12 @@ private:
 			return;
 			}
 		static const char* const KPollCmds[KPoll] = { "AT+CPIN?", "AT+CREG?", "AT+CGREG?", "AT+CEREG?", "AT+COPS=3,2", "AT+COPS?", "AT+COPS=3,0",
-													  "AT+COPS?", "AT+CSQ", "AT+QSPN", "AT+CIMI", "AT+QCCID", "AT+QDAI?" };
+													  "AT+COPS?", "AT+CSQ", "AT+QLTS=1", "AT+QSPN", "AT+CIMI", "AT+QCCID", "AT+QDAI?" };
 		// no usable SIM: skip AT+QSPN (it answers a bare ERROR), AT+CIMI and AT+QCCID; IMSI / ICCID known: skip theirs
 		// the audio subsystem: AT+QDAI? errors until ~15-18 s after RDY (boot 983); polled until it answers, then never again
-		if ((iStep == KPoll - 4 && iSim != EPheSimReady) || (iStep == KPoll - 3 && (iImsi.Length() || iSim != EPheSimReady)) ||
+		// AT+QLTS=1 (the network time last sent, UTC): until one is read, and only while registered
+		const TBool regd = iNet.iReg == RMobilePhone::ERegisteredOnHomeNetwork || iNet.iReg == RMobilePhone::ERegisteredRoaming;
+		if ((iStep == KPollQlts && (iNitzSeen || !regd)) || (iStep == KPoll - 4 && iSim != EPheSimReady) || (iStep == KPoll - 3 && (iImsi.Length() || iSim != EPheSimReady)) ||
 			(iStep == KPoll - 2 && (iIccid.Length() || iSim != EPheSimReady)) ||
 			(iStep == KPoll - 1 && iAudioReady))
 			{
@@ -810,6 +824,10 @@ private:
 			{ ParseCsq(aLine.Mid(6)); return; }
 		if (aLine.Find(_L8("+QSPN: ")) == 0)
 			{ ParseQspn(aLine.Mid(7)); return; }
+		if (aLine.Find(_L8("+QLTS: ")) == 0)
+			{ ParseQlts(aLine.Mid(7)); return; }
+		if (aLine.Find(_L8("+CTZE: ")) == 0)
+			{ ParseCtze(aLine.Mid(7)); return; }
 		if (aLine.Find(_L8("+QCCID: ")) == 0)
 			{
 			// the SIM card serial (ICCID, up to 20 digits): a subscriber identifier, logged as its last four only
@@ -823,6 +841,74 @@ private:
 			if (iCmd == _L8("AT+CGSN")) iImei.Copy(aLine);
 			else if (iCmd == _L8("AT+CIMI")) { iImsi.Copy(aLine); const TPtrC8 tail(iImsi.Right(4)); RDebug::Printf("[pheltsy] IMSI read: ...%S (%d digits)", &tail, iImsi.Length()); }
 			}
+		}
+	// "yyyy/mm/dd,hh:mm:ss" (the quotes already stripped) -> UTC fields; EFalse if it is not that shape (an empty answer
+	// before the network sent a time, a year the modem invents before it has one)
+	static TBool ParseNitzTime(const TDesC8& a, TPheNitz& n)
+		{
+		if (a.Length() < 19 || a[4] != '/' || a[7] != '/' || a[10] != ',' || a[13] != ':' || a[16] != ':')
+			return EFalse;
+		TInt v[6]; const TInt at[6] = { 0, 5, 8, 11, 14, 17 }, len[6] = { 4, 2, 2, 2, 2, 2 };
+		for (TInt i = 0; i < 6; ++i)
+			{
+			const TPtrC8 f(a.Mid(at[i], len[i]));
+			if (!IsDigits(f)) return EFalse;
+			TLex8 lx(f); lx.Val(v[i]);
+			}
+		if (v[0] < 2020 || v[1] < 1 || v[1] > 12 || v[2] < 1 || v[2] > 31 || v[3] > 23 || v[4] > 59 || v[5] > 60)
+			return EFalse;
+		n.iYear = v[0]; n.iMonth = v[1]; n.iDay = v[2]; n.iHour = v[3]; n.iMinute = v[4]; n.iSecond = v[5];
+		return ETrue;
+		}
+	// "+zz" / "-zz": quarter hours
+	static TInt ParseZone(const TDesC8& a)
+		{
+		if (a.Length() < 2) return 0;
+		TInt q = 0; TLex8 lx(a.Mid(1)); lx.Val(q);
+		return a[0] == '-' ? -q : q;
+		}
+	static TPtrC8 Unquote(const TDesC8& a)
+		{
+		TPtrC8 r(a);
+		if (r.Length() && r[0] == '"') r.Set(r.Mid(1));
+		const TInt q = r.Locate('"');
+		return q >= 0 ? r.Left(q) : r;
+		}
+	void NitzRead(const TPheNitz& aN, const char* aFrom)
+		{
+		iNitz = aN;
+		iNitzSeen = ETrue;
+		RDebug::Printf("[pheltsy] network time (%s): %04d-%02d-%02d %02d:%02d:%02d UTC, zone %d quarter hours, DST %d", aFrom,
+			aN.iYear, aN.iMonth, aN.iDay, aN.iHour, aN.iMinute, aN.iSecond, aN.iZoneQuarters, aN.iDst);
+		iObs.PheNitz();
+		}
+	// +QLTS: "yyyy/mm/dd,hh:mm:ss+zz,d" (mode 1 = UTC + zone + DST)
+	void ParseQlts(const TDesC8& aArgs)
+		{
+		const TPtrC8 t(Unquote(aArgs));
+		TPheNitz n;
+		if (!ParseNitzTime(t, n) || t.Length() < 22)
+			return;
+		const TInt comma = t.Mid(19).Locate(',');
+		n.iZoneQuarters = ParseZone(comma >= 0 ? t.Mid(19, comma) : t.Mid(19));
+		n.iDst = 0;
+		if (comma >= 0) { TLex8 lx(t.Mid(19 + comma + 1)); lx.Val(n.iDst); }
+		NitzRead(n, "AT+QLTS");
+		}
+	// +CTZE: "+zz",d,"yyyy/mm/dd,hh:mm:ss" (the network's report; the time is UTC)
+	void ParseCtze(const TDesC8& aArgs)
+		{
+		const TInt c1 = aArgs.Locate(',');
+		if (c1 < 0) return;
+		const TPtrC8 rest(aArgs.Mid(c1 + 1));
+		const TInt c2 = rest.Locate(',');
+		if (c2 < 0) return;
+		TPheNitz n;
+		if (!ParseNitzTime(Unquote(rest.Mid(c2 + 1)), n))
+			return;
+		n.iZoneQuarters = ParseZone(Unquote(aArgs.Left(c1)));
+		n.iDst = 0; { TLex8 lx(rest.Left(c2)); lx.Val(n.iDst); }
+		NitzRead(n, "+CTZE");
 		}
 	static TBool IsDigits(const TDesC8& a)
 		{
@@ -1073,6 +1159,8 @@ private:
 	TInt iDomReg[3];							// the last <stat> of +CREG / +CGREG / +CEREG
 	TPheSim iSim;
 	TPheNet iNet;
+	TPheNitz iNitz;
+	TBool iNitzSeen;						// a network time was read (AT+QLTS is then no longer polled; +CTZE keeps it current)
 	};
 
 #endif

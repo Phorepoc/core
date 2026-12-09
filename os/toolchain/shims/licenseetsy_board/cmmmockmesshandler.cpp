@@ -91,6 +91,7 @@ enum TFmEvent
     EFmSmspList,        // the SIM's SMS parameter sets (one: the service centre) -- Messaging's ncnlist reads them on first boot
 #ifdef PHE_LTSY
     EFmSim,             // pheltsy: the SIM state from AT+CPIN -> EMobilePhoneNotifySecurityEvent
+    EFmNitz,            // pheltsy: the network time (AT+QLTS / +CTZE) -> EMobilePhoneNotifyNITZInfoChange
 #endif
     EFmComplete         // a data-less completion of request iArg with result iArg2 (CTSY stores a request handle only AFTER ExtFuncL returns)
     };
@@ -116,6 +117,22 @@ public:
     void PheRegChanged() { if ( iBooted ) Post( EFmReg, 1 ); }
     void PheNetChanged() { if ( iBooted ) Post( EFmNetwork, 1 ); }
     void PheSimChanged() { Post( EFmSim, iBooted ? 1 : 30 ); }
+    void PheNitz() { Post( EFmNitz, iBooted ? 1 : 30 ); }
+    // the network time to CTSY (CMmNetTsy::CompleteNotifyNITZInfoChange: cached for GetNITZInfo, completed to a
+    // NotifyNITZInfoChange) -- the S60 clock's NITZ plugin (CClockNitzListener) sets the time from it
+    void DoNitz()
+        {
+        if ( !iAt )
+            return;
+        const TPheNitz& n = iAt->Nitz();
+        RMobilePhone::TMobilePhoneNITZ nitz( n.iYear, (TMonth)( n.iMonth - 1 ), n.iDay - 1, n.iHour, n.iMinute, n.iSecond, 0 );
+        nitz.iNitzFieldsUsed = RMobilePhone::KCapsTimeAvailable | RMobilePhone::KCapsTimezoneAvailable | RMobilePhone::KCapsDSTAvailable;
+        nitz.iTimeZone = n.iZoneQuarters;
+        nitz.iDST = n.iDst;
+        CMmDataPackage m;
+        m.PackData( &nitz );
+        Complete( EMobilePhoneNotifyNITZInfoChange, &m );
+        }
     void PheCodeResult( TInt aErr ) { PostComplete( EMobilePhoneVerifySecurityCode, aErr ); }
     // the SIM state as the security events CTSY's CMmSecurityTsy expects (it caches them until a client listens):
     // no card -> ENoICCFound, PIN -> EPin1Required (the S60 PIN query), PUK -> EPuk1Required, READY after a code -> EPin1Verified
@@ -945,6 +962,7 @@ private:
                 case EFmActivePin: DoActivePin(); break;
 #ifdef PHE_LTSY
                 case EFmSim: DoSim(); break;
+                case EFmNitz: DoNitz(); break;
 #endif
                 case EFmComplete: Complete( arg, arg2 ); break;
                 default: break;
