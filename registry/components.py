@@ -981,7 +981,7 @@ COMPONENTS = {
     # Open C++ code that throws HsException to the (RVCT-built) plug-in that calls it: `device` = the stock EH runtime
     # (drtaeabi), so the plug-in's catch sees it (cxx_eh's GCC runtime ended in an unhandled exception). __SOFTFP as libstdcpp
     "hswidgetpublisher": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.homescreensrv/homescreensrv_plat/hs_widget_publisher_api/group/hswidgetpublisher.mmp",
-                              defs=["__SOFTFP="], incs_first=STLPORT_X32, arm_incs_first=True, rtti=True, device=True, arm_only=True,
+                              defs=["__SOFTFP="], incs_first=STLPORT_X32, arm_incs_first=True, rtti=True, device=True, arm_only=True, arm32_only=True,
                               arm_flags=["-include", os.path.join(OS_ROOT, "toolchain/shims/stdcpp_board/gcce_nothrow.h")] + STLPORT_X32_FLAGS,
                               x32_flags=STLPORT_X32_FLAGS),
     "accfwuinotifier": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.appsupport/coreapplicationuis/accfwuinotifier/group/accfwuinotifier.mmp"),
