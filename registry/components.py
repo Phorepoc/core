@@ -1991,6 +1991,7 @@ COMPONENTS = {
     "pbk2spbcontentprovider": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.contacts/phonebookui/Phonebook2/group/pbk2spbcontentprovider.mmp"),   # <- pbk2exnameslistplugin
     "presencecacheclient2": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.contacts/presencecache/presencecacheclient2/group/presencecacheclient2.mmp"),   # <- pbk2spbcontentprovider; ALSO: oss.FCL.sf.app.contacts/presencecache/presencecachesymbian/presencecacheclient2/group/presencecacheclient2.mmp
     "presencecacheutils": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.contacts/presencecache/presencecacheutils/group/presencecacheutils.mmp"),   # <- presencecacheclient2; ALSO: oss.FCL.sf.app.contacts/presencecache/presencecachesymbian/presencecacheutils/group/presencecacheutils.mmp
+    "presencecacheserver2": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.contacts/presencecache/presencecacheserver2/group/presencecacheserver2.mmp"),   # <- presencecacheclient2 (its server: without it the contact card leaves KErrNotFound)
     "contactpresence": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.contacts/ccservices/cmsservices/contactpresence/group/contactpresence.mmp"),   # <- pbk2exnameslistplugin
     "presencetrafficlights": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.contacts/ccservices/cmsservices/presencetrafficlights/group/presencetrafficlights.mmp"),   # <- contactpresence
     "bpas": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.contacts/ccservices/cmsservices/bpas/group/bpas.mmp"),   # <- presencetrafficlights
