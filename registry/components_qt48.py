@@ -205,6 +205,9 @@ for _k, (_m, _r) in {
         "qtcomponentsplugin_1_0": ("src/components/qtcomponentsplugin_1_0_dll.mmp", "qtcomponentsplugin_1_0.dll")}.items():
     COMPONENTS[_k] = dict(mmp=os.path.join(QTC10, _m), flags=_MKSPECS + _QTQINC + _QTMINC + _QTCINC10 + ["-I" + os.path.join(QTC10, os.path.dirname(_m))],
                           defs=_QTDEFS, vfp=True, allow_wsd=True, cdriver=True, rtti=True, x32_flags=_X32CXX, rom=_r, sis=True)
+# configured with symbian_internal as 1.1 (build_qtcomponents_sis.sh): the same stand-in header for the later Avkon states
+COMPONENTS["symbianplugin_1_0"]["flags"] = COMPONENTS["symbianplugin_1_0"]["flags"] + [
+    "-I" + _QTCSHIM, "-include", os.path.join(_QTCSHIM, "qtcomp_compat.h")]
 
 
 # ---- QtWebKit (src/3rdparty/webkit; package 0x200267C2 "QtWebKit"; tools/phorepoc-qt48/build_qtwebkit_sis.sh) -------------------------
