@@ -1,0 +1,8 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
+
+// phe_schemesms.hrh -- the implementation UID of the Scheme Dispatcher's sms: handler (Phorepoc range)
+#ifndef PHE_SCHEMESMS_HRH
+#define PHE_SCHEMESMS_HRH
+#define SCHEME_SMS_IMP 0xE7017D20
+#endif

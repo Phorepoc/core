@@ -2099,7 +2099,13 @@ COMPONENTS = {
     # scheme. HttpHandler.cpp is ours (toolchain/shims/schemedisp): http(s) go to the default browser, the one Control Panel ->
     # Application settings -> Default applications -> "Browse web" stores in apparc (the 2010 DefaultAppServer), not the hard-coded S60 browser
     "schemedispatcher": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.web/browserutilities/schemehandler/SchemeDispatcher/group/SchemeDispatcher.mmp",
-                             drop=["HttpHandler.cpp"], extra=["toolchain/shims/schemedisp/HttpHandler.cpp"]),
+                             drop=["HttpHandler.cpp", "SchemeProxy.cpp"],
+                             extra=["toolchain/shims/schemedisp/HttpHandler.cpp", "toolchain/shims/schemedisp/SchemeProxy.cpp",
+                                    "toolchain/shims/schemedisp/SmsHandler.cpp"],
+                             # + sms: (OURS: SmsHandler.cpp -> the SMS editor via SendUi; the release had no sms: handler,
+                             # so a Qt app's Qt.openUrlExternally("sms:...") failed with KErrNotFound)
+                             rss_delta={"101f8531.rss": "toolchain/shims/schemedisp/101f8531.rss"},
+                             libs=["sendui.lib", "charconv.lib", "etext.lib", "eikcore.lib"]),
     "browsertelservice": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.web/browserutilities/browsertelservice/group/BrowserTelService.mmp"),   # <- schemedispatcher (tel:, wtai:)
     # resolved by the S60 MCPR + MPM; plain Symbian ESOCK picked IAP 0 -> TierManagerUtils 4
     "mpmclient": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.ipconnmgmt/bearermanagement/mpm/group/mpmclient.mmp"),   # the Mobility Policy Manager client
