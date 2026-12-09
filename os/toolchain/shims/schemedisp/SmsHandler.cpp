@@ -59,7 +59,8 @@ void CSmsHandler::HandleUrlEmbeddedL()
 void CSmsHandler::SendL( const TDesC& aRest )
 	{
 	const TInt query = aRest.Locate( '?' );
-	TPtrC numbers( query == KErrNotFound ? aRest : aRest.Left( query ) );
+	// (both arms TPtrC: "? aRest : aRest.Left()" makes the conditional a sliced TDesC copy -- a header without its pointer)
+	TPtrC numbers( query == KErrNotFound ? TPtrC( aRest ) : aRest.Left( query ) );
 	TPtrC body( KNullDesC );
 	if ( query != KErrNotFound )
 		{
@@ -77,7 +78,7 @@ void CSmsHandler::SendL( const TDesC& aRest )
 		}
 
 	CMessageData* data = CMessageData::NewLC();
-	HBufC* decoded = DecodeLC( numbers );
+	HBufC* decoded = DecodeLC( numbers, EFalse );	// a '+' in a number is the international prefix
 	TPtrC list( *decoded );
 	while ( list.Length() )
 		{
@@ -93,7 +94,7 @@ void CSmsHandler::SendL( const TDesC& aRest )
 
 	if ( body.Length() )
 		{
-		HBufC* text = DecodeLC( body );
+		HBufC* text = DecodeLC( body, ETrue );
 		CRichText* rich = CRichText::NewL( CEikonEnv::Static()->SystemParaFormatLayerL(),
 		                                   CEikonEnv::Static()->SystemCharFormatLayerL() );
 		CleanupStack::PushL( rich );
@@ -107,13 +108,13 @@ void CSmsHandler::SendL( const TDesC& aRest )
 	CleanupStack::PopAndDestroy( 2, data );	// sendUi, data
 	}
 
-HBufC* CSmsHandler::DecodeLC( const TDesC& aText )
+HBufC* CSmsHandler::DecodeLC( const TDesC& aText, TBool aPlusIsSpace )
 	{
 	HBufC8* utf8 = HBufC8::NewLC( aText.Length() );
 	TPtr8 p( utf8->Des() );
 	for ( TInt i = 0; i < aText.Length(); ++i )
 		{
-		p.Append( aText[i] == '+' ? TChar( ' ' ) : TChar( aText[i] & 0xff ) );
+		p.Append( aPlusIsSpace && aText[i] == '+' ? TChar( ' ' ) : TChar( aText[i] & 0xff ) );
 		}
 	HBufC8* raw = EscapeUtils::EscapeDecodeL( *utf8 );
 	CleanupStack::PopAndDestroy( utf8 );

@@ -26,7 +26,7 @@ private:
 	CSmsHandler();
 	void ConstructL( const TDesC& aUrl );
 	void SendL( const TDesC& aRest );
-	static HBufC* DecodeLC( const TDesC& aText );	// %xx escapes (UTF-8) and '+' -> the text
+	static HBufC* DecodeLC( const TDesC& aText, TBool aPlusIsSpace );	// %xx escapes (UTF-8) [and '+' = space: the body] -> the text
 	void NotifyClient();
 	};
 
