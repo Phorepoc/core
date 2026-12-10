@@ -18,6 +18,7 @@
 // 
 //
 
+#include <e32property.h>
 #include <e32debug.h>
 #include "wnredraw.h"
 #include "windowgroup.h"
@@ -216,6 +217,13 @@ void CWsWindowRedraw::DoFade(const TRegion& aRegion)
 			{
 		  	TFadingParams parameters;
 	  		iWsWin->GetFadingParams(parameters.blackMap,parameters.whiteMap);
+			// Phorepoc: Avkon publishes the skin's fade maps (AknCapServer, AknEikSgcs.cpp: QsnOtherColors rows 16-17)
+			// for the pre-NGA AknExtendedFader, whose FadeArea(CFbsBitGc*) the NGA server never calls; without them
+			// every window fades with the screen default 128/255 = a white wash under each popup. Use them when set.
+			{ TInt phB = -1, phW = -1;
+			if (RProperty::Get(TUid::Uid(0x10207218), 0x10000006, phB) == KErrNone && RProperty::Get(TUid::Uid(0x10207218), 0x10000007, phW) == KErrNone
+				&& phB >= 0 && phB <= 255 && phW > phB && phW <= 255)
+				{ parameters.blackMap = (TUint8)phB; parameters.whiteMap = (TUint8)phW; } }
 	      	TPckgBuf<TFadingParams> buf(parameters);
 	      	fader->SetFadingParameters(buf);
 		  	// Only fade the region that hasn't been faded before
