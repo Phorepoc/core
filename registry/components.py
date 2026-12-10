@@ -943,6 +943,7 @@ COMPONENTS = {
     "orientationssy": dict(mmp="../symbian-rcl3/oss.FCL.sf.os.devicesrv/sensorservices/orientationssy/group/OrientationSsy.mmp", drop=["SsyChannel.cpp"], extra=["toolchain/shims/orientationssy_board/SsyChannel.cpp"]),
     "pheorientssy": dict(mmp=os.path.join(OS_ROOT, "src/pheorientssy/pheorientssy.mmp")),
     "sensrvserver": dict(mmp="../symbian-rcl3/oss.FCL.sf.os.devicesrv/sensorservices/sensorserver/group/sensrvserver.mmp",
+                         drop=["sensrvchannelbuffer.cpp"], extra=["toolchain/shims/sensrvserver/sensrvchannelbuffer.cpp"],
                          rom="sensorserver.exe"),   # KSensrvExeName
     # Symbian Foundation's no-audio stem (incubator.stemkit/breakdeps) + our one-hunk tone-player fix stood in
     # (toolchain/shims/stems/mmfclienttoneplayer.cpp, retired with it)
