@@ -21,9 +21,10 @@ def text_svg(t):
         d=p.getCommands()
         if d: parts.append('<path transform="translate(%g,0)" d="%s"/>'%(x*K,d))
         x+=gs[g].width
-    H=upm*K; pad=upm*K/10
+    cap = getattr(f['OS/2'], 'sCapHeight', 0) or round(0.7 * upm)
+    pad = upm * K / 25; H = cap * K + 2 * pad   # cropped to the cap height: the text fills the indicator box
     # font units are y-up: flip into a viewBox that holds cap height + descender
-    body='<g transform="translate(%g,%g) scale(1,-1)">%s</g>'%(pad, round(asc*0.92*K), ''.join(parts))
+    body='<g transform="translate(%g,%g) scale(1,-1)">%s</g>'%(pad, round(cap*K + pad), ''.join(parts))
     W=x*K+2*pad
     return HDR+'<svg baseProfile="tiny" version="1.1" width="%dpx" height="%dpx" viewBox="0 0 %d %d" xmlns="http://www.w3.org/2000/svg">\n<rect fill="none" width="%d" height="%d"/>\n%s\n</svg>\n'%(round(W*32/H),32,W,H,W,H,body)
 M={'abc':['case_small','case_small_full','case_small_select'],'Abc':['case_text','case_text_full','case_text_select'],
