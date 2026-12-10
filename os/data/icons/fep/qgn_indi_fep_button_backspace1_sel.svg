@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright The Phorepoc Authors. SPDX-License-Identifier: EPL-1.0 -->
+<svg baseProfile="tiny" version="1.1" width="32px" height="32px" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
+<rect fill="none" width="32" height="32"/>
+<path fill-rule="evenodd" d="M11,7 L28,7 L28,25 L11,25 L3,16 Z M14.6,11.2 L13.2,12.6 L16.6,16 L13.2,19.4 L14.6,20.8 L18,17.4 L21.4,20.8 L22.8,19.4 L19.4,16 L22.8,12.6 L21.4,11.2 L18,14.6 Z"/>
+</svg>
