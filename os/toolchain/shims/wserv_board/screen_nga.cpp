@@ -812,7 +812,15 @@ void CScreen::GetScanLine(const TWsSdCmdGetScanLine *aGetScanLine)
 		{
 		if ((aGetScanLine->len-read)<len)
 			len=aGetScanLine->len-read;
-		iScreenDevice->GetScanLine(des,pos,len,aGetScanLine->dispMode);
+		// Phorepoc: the render target reads unchecked -- clip the run to the screen; the rest reads as 0
+		des.FillZ(CFbsBitmap::ScanLineLength(len,aGetScanLine->dispMode));
+		const TSize phSize(iScreenDevice->SizeInPixels());
+		if (pos.iY >= 0 && pos.iY < phSize.iHeight && pos.iX >= 0 && pos.iX < phSize.iWidth)
+			{
+			const TInt phLen = Min(len, phSize.iWidth - pos.iX);
+			TPtr8 phDes((TUint8*)des.Ptr(), 0, des.MaxLength());
+			iScreenDevice->GetScanLine(phDes,pos,phLen,aGetScanLine->dispMode);
+			}
 		CWsClient::ReplyBuf(des);
 		read+=len;
 		if (read==aGetScanLine->len)

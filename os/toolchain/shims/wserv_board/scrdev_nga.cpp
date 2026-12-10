@@ -359,7 +359,10 @@ void DWsScreenDevice::CommandL(TInt aOpcode, const TAny *aCmdData)
 			{
 			iScreen->DoRedrawNow();
 			TRgb rgb;
-			iScreen->ScreenDevice().GetPixel(rgb,*pData.Point);
+			// Phorepoc: the render target reads the point unchecked (rendertarget.cpp GetPixel) -- a point off the
+			// screen read past the image and faulted WSERV. An off-screen pixel keeps TRgb's default (white).
+			if (TRect(iScreen->ScreenDevice().SizeInPixels()).Contains(*pData.Point))
+				iScreen->ScreenDevice().GetPixel(rgb,*pData.Point);
 			SetReply(rgb.Internal());
 			}
 			break;
