@@ -131,6 +131,7 @@ typedef enum
 
 static void*
 WFC_Context_ComposerThread(void* data);
+void owfSymWakeTaken(void);     /* OURS: owfnotifications.cpp, the coalesced composer wake */
 
 
 /*---------------------------------------------------------------------------
@@ -2127,6 +2128,7 @@ WFC_Context_ComposerThread(void* data)
                                    &msg,
                                    AUTO_COMPOSE_DELAY);
 
+            owfSymWakeTaken();      /* OURS: a later update queues the next wake (owfnotifications.cpp) */
             WFC_Context_AutoComposer(context);
         }
         else

@@ -67,10 +67,22 @@ static TUint32 PhTicksPerUs()
 // OURS: wake the composer thread (WFC_Context_ComposerThread, wfccontext.c) out of its AUTO_COMPOSE_DELAY wait so
 // that WFC_Context_AutoComposer composes this update NOW. The id is none of the WFC_MESSAGE_* values: the thread's
 // switch has no case for it and does nothing but return from the wait.
+// At most ONE wake is ever queued (2026-12-11): the queue (owfmessagequeue.cpp) holds 16 messages and Send BLOCKS when
+// it is full. A wake per content update from several streams (3 EGL window surfaces at ~74 swaps/s) outran the composer
+// (one message per loop): the queue filled and the surface update server thread blocked in Send for good -- every
+// SubmitUpdate client, and with them the screen, froze. The composer clears the flag (owfSymWakeTaken) before it
+// composes, so an update arriving during the composition queues the next wake.
 static const OWFuint KOwfSymWakeComposer = 0x5A57;
+static volatile TInt owfSymWakePending = 0;
+extern "C" void owfSymWakeTaken(void)
+{
+    owfSymWakePending = 0;
+    __sync_synchronize();
+}
 static void owfSymWakeComposer(WFC_CONTEXT* context)
 {
-    if (context && context->activationState == WFC_CONTEXT_STATE_ACTIVE)
+    if (context && context->activationState == WFC_CONTEXT_STATE_ACTIVE &&
+        __sync_bool_compare_and_swap(&owfSymWakePending, 0, 1))
     {
         OWF_Message_Send(&context->composerQueue, KOwfSymWakeComposer, NULL);
     }
