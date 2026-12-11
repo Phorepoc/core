@@ -16,7 +16,9 @@
 #include <GLES2/gl2.h>
 #include <math.h>
 
-const TInt KLayers = 4;
+const TInt KMaxLayers = 8;
+static TInt KLayers = 4;		// the command line: "<layers 1-8> [o]" -- o = every layer opaque (no translucent one)
+static TBool Translucent = ETrue;
 
 static const char KVs[] =
 	"attribute vec2 aPos;\n"
@@ -66,6 +68,17 @@ static EGLConfig ChooseConfig(EGLDisplay aDpy, TInt aAlpha)
 
 static void MainL()
 	{
+	TBuf<32> cmd;
+	if (User::CommandLineLength() <= cmd.MaxLength())
+		User::CommandLine(cmd);
+	TLex lex(cmd);
+	TInt n = 0;
+	if (lex.Val(n) == KErrNone && n >= 1 && n <= KMaxLayers)
+		KLayers = n;
+	lex.SkipSpace();
+	if (lex.Get() == 'o')
+		Translucent = EFalse;
+	RDebug::Printf("[phegpulayers] %d layers, %s", KLayers, Translucent ? "the last translucent" : "all opaque");
 	RWsSession ws;
 	User::LeaveIfError(ws.Connect());
 	CleanupClosePushL(ws);
@@ -78,8 +91,8 @@ static void MainL()
 	const TSize scr = screen->SizeInPixels();
 
 	// the layers: a 2x2 grid of windows 60% of the screen each, overlapping in the middle; the last one translucent
-	RWindow win[KLayers];
-	TSize size[KLayers];
+	RWindow win[KMaxLayers];
+	TSize size[KMaxLayers];
 	for (TInt i = 0; i < KLayers; ++i)
 		{
 		win[i] = RWindow(ws);
@@ -87,7 +100,7 @@ static void MainL()
 		size[i] = TSize(scr.iWidth * 6 / 10, scr.iHeight * 6 / 10);
 		const TPoint pos((i & 1) ? scr.iWidth - size[i].iWidth : 0, (i & 2) ? scr.iHeight - size[i].iHeight : 0);
 		win[i].SetExtent(pos, size[i]);
-		if (i == KLayers - 1)
+		if (Translucent && i == KLayers - 1)
 			{
 			const TInt r = win[i].SetTransparencyAlphaChannel();
 			RDebug::Printf("[phegpulayers] layer %d translucent: SetTransparencyAlphaChannel %d", i, r);
@@ -106,10 +119,10 @@ static void MainL()
 		}
 	const EGLConfig opaque = ChooseConfig(dpy, 0);
 	const EGLConfig translucent = ChooseConfig(dpy, 8);
-	EGLSurface surf[KLayers];
+	EGLSurface surf[KMaxLayers];
 	for (TInt i = 0; i < KLayers; ++i)
 		{
-		surf[i] = eglCreateWindowSurface(dpy, i == KLayers - 1 ? translucent : opaque, (EGLNativeWindowType)&win[i], NULL);
+		surf[i] = eglCreateWindowSurface(dpy, (Translucent && i == KLayers - 1) ? translucent : opaque, (EGLNativeWindowType)&win[i], NULL);
 		if (surf[i] == EGL_NO_SURFACE)
 			{
 			RDebug::Printf("[phegpulayers] eglCreateWindowSurface(layer %d) failed 0x%x", i, eglGetError());
@@ -130,6 +143,8 @@ static void MainL()
 	GLint uAngle[2], uAlpha[2];
 	for (TInt c = 0; c < 2; ++c)
 		{
+		if ((c == 1 && !Translucent) || (c == 0 && Translucent && KLayers == 1))
+			continue;						// no surface of this context's config
 		if (!eglMakeCurrent(dpy, surf[c ? KLayers - 1 : 0], surf[c ? KLayers - 1 : 0], ctx[c]))
 			{
 			RDebug::Printf("[phegpulayers] eglMakeCurrent failed 0x%x", eglGetError());
@@ -163,7 +178,7 @@ static void MainL()
 		{
 		for (TInt i = 0; i < KLayers; ++i)
 			{
-			const TInt c = (i == KLayers - 1) ? 1 : 0;
+			const TInt c = (Translucent && i == KLayers - 1) ? 1 : 0;
 			eglMakeCurrent(dpy, surf[i], surf[i], ctx[c]);
 			glViewport(0, 0, size[i].iWidth, size[i].iHeight);
 			const float t = f * 0.03f + i * 1.57f;
