@@ -1886,12 +1886,8 @@ control over this.
 #endif    
 EXPORT_C void RWindowBase::SetSurfaceTransparency(TBool aSurfaceTransparency)
     {
-#ifdef SYMBIAN_GRAPHICS_WSERV_QT_EFFECTS
-    return WriteInt(aSurfaceTransparency, EWsWinOpSetSurfaceTransparency);
-#else 
-    (void) aSurfaceTransparency;
-    __ASSERT_DEBUG(EFalse, Panic(EW32PanicFunctionNotSupported));
-#endif
+    // OURS: always sent (the server implements it: wserv_board/cliwin_nga.cpp); 2010 sent it only with Qt effects
+    WriteInt(aSurfaceTransparency, EWsWinOpSetSurfaceTransparency);
     }
 
 /** This function returns the key color for the window, if used.

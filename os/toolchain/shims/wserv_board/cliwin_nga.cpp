@@ -698,9 +698,41 @@ void CWsClientWindow::DeleteBaseArea()
  	iBaseArea=NULL;
 	}
 
+// OURS (2026-12-11): RWindowBase::SetSurfaceTransparency, which the 2010 server left out ('Bug 3343' in WINBASE.CPP).
+// A window that asked for it has its background-surface element blended by the surface's own (pre-multiplied) alpha
+// (MWsElement::EElementTransparencySource) -- a translucent EGL window over the windows behind it. The setting persists
+// across Set/RemoveBackgroundSurface (the API's contract): it is kept per window here and put back on the element after
+// every window command and every opacity change (CWindowElement::SetElementOpacity replaces the renderer flags).
+static RPointerArray<CWsClientWindow>* PhSurfaceTransparentWins = NULL;
+static TBool PhIsSurfaceTransparent(const CWsClientWindow& aWin)
+	{
+	return PhSurfaceTransparentWins && PhSurfaceTransparentWins->Find(&aWin) >= 0;
+	}
+static void PhApplySurfaceTransparency(CWsClientWindow& aWin)
+	{
+	if (!PhIsSurfaceTransparent(aWin) || !aWin.Screen())
+		return;
+	MWsElement* element = aWin.Screen()->WindowElements().GetElementFromWindow(aWin);
+	if (!element)
+		return;
+	TUint32 flags = 0;
+	element->GetTargetRendererFlags(flags);
+	if (!(flags & MWsElement::EElementTransparencySource))
+		{
+		element->SetTargetRendererFlags(flags | MWsElement::EElementTransparencySource);
+		RDebug::Printf("PH: wserv surface transparency on window %x element %x (flags %x)", (TUint)(TUint64)&aWin, (TUint)(TUint64)element, flags);
+		}
+	}
+
 CWsClientWindow::~CWsClientWindow()
 	{
 	PhForgetNativeOrientationWin(*this);
+	if (PhSurfaceTransparentWins)
+		{
+		const TInt i = PhSurfaceTransparentWins->Find(this);
+		if (i >= 0)
+			PhSurfaceTransparentWins->Remove(i);
+		}
 	while(iVisibleRegionTrackingCounter>0)
 		{
 		SetupVisibleRegionTracking(EFalse);
@@ -854,10 +886,35 @@ void CWsClientWindow::CommandL(TInt aOpcode, const TAny *aCmdData)
 #endif
 	TWsWinCmdUnion pData;
 	pData.any=aCmdData;
-	if (CWsWindowBase::CommandL(aOpcode,pData)==EFalse)
+	const TBool phBaseHandled = CWsWindowBase::CommandL(aOpcode,pData);
+	if (phBaseHandled)
+		PhApplySurfaceTransparency(*this);	// (SetBackgroundSurface makes a new element: give it the setting)
+	if (phBaseHandled==EFalse)
 		{
 		switch(aOpcode)
 			{
+			case EWsWinOpSetSurfaceTransparency:
+				{
+				if (!PhSurfaceTransparentWins)
+					PhSurfaceTransparentWins = new(ELeave) RPointerArray<CWsClientWindow>;
+				const TInt i = PhSurfaceTransparentWins->Find(this);
+				if (*pData.Bool && i < 0)
+					PhSurfaceTransparentWins->AppendL(this);
+				else if (!*pData.Bool && i >= 0)
+					{
+					PhSurfaceTransparentWins->Remove(i);
+					MWsElement* element = Screen()->WindowElements().GetElementFromWindow(*this);
+					TUint32 flags = 0;
+					if (element)
+						{
+						element->GetTargetRendererFlags(flags);
+						element->SetTargetRendererFlags(flags & ~MWsElement::EElementTransparencySource);
+						}
+					}
+				PhApplySurfaceTransparency(*this);
+				Screen()->ElementAdded();
+				}
+				break;
 			case EWsWinOpFixNativeOrientation:
 				// OURS: see PhNativeOrientationWins above. The device panics with 0x55 (the 2010 value is
 				// EWservPanicUnableToEnableAdvPointer: also "only before Activate()").
@@ -1515,6 +1572,7 @@ void CWsClientWindow::SetElementOpacity(TInt aOpacity)
 	if (Redraw()->HasElement())
 		{
 		Screen()->WindowElements().SetElementOpacity(*this,aOpacity);
+		PhApplySurfaceTransparency(*this);
 
 		} 
 	}

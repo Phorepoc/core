@@ -103,7 +103,8 @@ static void MainL()
 		if (Translucent && i == KLayers - 1)
 			{
 			const TInt r = win[i].SetTransparencyAlphaChannel();
-			RDebug::Printf("[phegpulayers] layer %d translucent: SetTransparencyAlphaChannel %d", i, r);
+			win[i].SetSurfaceTransparency(ETrue);	// the GL surface is blended by its own alpha (cliwin_nga.cpp)
+			RDebug::Printf("[phegpulayers] layer %d translucent: SetTransparencyAlphaChannel %d + SetSurfaceTransparency", i, r);
 			}
 		win[i].Activate();
 		}

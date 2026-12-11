@@ -522,12 +522,8 @@ TBool CWsWindowBase::CommandL(TInt aOpcode, TWsWinCmdUnion &aCmd)
 			// for, so that window server took the call; the window gets advanced pointer events from then on.
 			iBaseWinFlags |= EBaseWinAdvancedPointersEnabled;
 			break;
-		// Remove as a workaround for Bug 3802
-		// PHOREPOC board copy (2026-10-18): back as the accepting no-op it was. Qt 4.8 (qwidget_s60.cpp s60UpdateIsOpaque, Hb's
-		// translucent main window) calls RWindow::SetSurfaceTransparency; without the case the client was panicked
-		// EWservPanicOpcode (S^4 hsapplication). The surface just stays opaque.
-		case EWsWinOpSetSurfaceTransparency:
-			break;
+		// EWsWinOpSetSurfaceTransparency (2010: commented out, 'Bug 3343'): implemented for client windows in cliwin_nga.cpp
+		// (2026-12-11; before, an accepting no-op here for Qt 4.8 / Hb's translucent main window).
 		default:
 			return(EFalse);
 		}
