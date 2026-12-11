@@ -2866,7 +2866,10 @@ COMPONENTS = {
     "phoneuiview": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.phone/phoneapp/phoneuiview/group/phoneuiview.mmp", flags=API_REF_LAST),   # musmanager.h -> sipstrconsts.h   # <- phoneui.mmp
     # the Phone app's protocol state machine: phoneuicontrol RLibrary::Loads it by name (KGSMProtocol), so no
     # import closure reaches it -- without it CPhoneStateHandle panics "Common phone" 41 (FactoryLibraryNotFound)
-    "phoneuistates": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.phone/phoneapp/phoneuistates/group/phoneuistates.mmp"),
+    # *#0000# shows the version note when the image has no Device Manager app (toolchain/shims/phone_version)
+    "phoneuistates": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.phone/phoneapp/phoneuistates/group/phoneuistates.mmp",
+                          drop=["cphonegeneralgsmmessageshandler.cpp"],
+                          extra=["toolchain/shims/phone_version/cphonegeneralgsmmessageshandler.cpp"]),
     # loads PhoneUIVoIPExtension.dll (KVoIPExtension, UID2 KUidAppVoIPExtensionStates) instead
     "phoneuivoipextension": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.phone/phoneapp/phoneuivoipextension/group/phoneuivoipextension.mmp"),
     # the Phone app's wserv anim DLL (CPhoneClearBlacklist: RAnimDll::Load by name) -- clears the ETel autoredial blacklist
