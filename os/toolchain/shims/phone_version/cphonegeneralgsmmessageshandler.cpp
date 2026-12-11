@@ -300,13 +300,9 @@ void CPhoneGeneralGsmMessagesHandler::HandleShowVersionL()
         {
         User::LeaveIfError(apaLsSession.Connect());
         CleanupClosePushL( apaLsSession );
-        TApaAppInfo dmInfo;
-        if ( apaLsSession.GetAppInfo( dmInfo, KDeviceManagerUid ) == KErrNone )
-            {
-            TThreadId thread;
-            User::LeaveIfError( apaLsSession.StartDocument(KNullDesC, KDeviceManagerUid, thread) );
-            dmShown = ETrue;
-            }
+        // not installed = StartDocument fails (KErrNotFound): the note below instead of a leave
+        TThreadId thread;
+        dmShown = apaLsSession.StartDocument( KNullDesC, KDeviceManagerUid, thread ) == KErrNone;
         CleanupStack::PopAndDestroy( &apaLsSession );  
         }
 
