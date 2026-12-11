@@ -49,6 +49,7 @@
 #include "owfnotifications.h"
 #include <graphics/symbianstream.h>
 #include <e32debug.h>
+#include <e32atomics.h>
 #include <hal.h>
 // PH: tracing for the DSA hang hunt: temporary, rate-limited, "PH:" lines go to PhoneLab
 static TInt PhCbCount;
@@ -73,16 +74,18 @@ static TUint32 PhTicksPerUs()
 // SubmitUpdate client, and with them the screen, froze. The composer clears the flag (owfSymWakeTaken) before it
 // composes, so an update arriving during the composition queues the next wake.
 static const OWFuint KOwfSymWakeComposer = 0x5A57;
-static volatile TInt owfSymWakePending = 0;
+// EKA2's atomics (e32atomics.h, exported by euser on every architecture), not GCC's __sync builtins: on 32-bit ARM those
+// are library calls the image has no provider for -- the link stub panicked the surface update server EUSRNIMP
+static volatile TUint32 owfSymWakePending = 0;
 extern "C" void owfSymWakeTaken(void)
 {
-    owfSymWakePending = 0;
-    __sync_synchronize();
+    __e32_atomic_store_ord32(&owfSymWakePending, 0);
 }
 static void owfSymWakeComposer(WFC_CONTEXT* context)
 {
+    TUint32 idle = 0;
     if (context && context->activationState == WFC_CONTEXT_STATE_ACTIVE &&
-        __sync_bool_compare_and_swap(&owfSymWakePending, 0, 1))
+        __e32_atomic_cas_ord32(&owfSymWakePending, &idle, 1))
     {
         OWF_Message_Send(&context->composerQueue, KOwfSymWakeComposer, NULL);
     }
