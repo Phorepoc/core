@@ -43,6 +43,7 @@ namespace
 		RChunk iChunk;
 		TSurfaceId iSurfaceId;
 		TSize iSurfaceSize;
+		TBool iAlpha, iSurfaceAlpha;	// the EGL config has alpha (symgl_window_alpha) / the open surface is ARGB
 		TInt iStride;
 		TInt iOffset[KNbuf];
 		TUint iSubmitNo;				// the next submit's number; its buffer = iSubmitNo % KNbuf
@@ -217,7 +218,8 @@ namespace
 		aSt.iSurfaceOk = EFalse;
 		}
 
-	// a KNbuf-buffer XRGB8888 surface of aSize as the window's background (guestegl.cpp's attributes)
+	// a KNbuf-buffer XRGB8888 surface of aSize as the window's background (guestegl.cpp's attributes); ARGB8888 when the
+	// EGL config has alpha, so the composer blends the window's per-pixel alpha (a window with SetTransparencyAlphaChannel)
 	TInt OpenSurface(TWinState& aSt, const TSize& aSize)
 		{
 		TInt r = aSt.iSm.Open();
@@ -228,7 +230,8 @@ namespace
 		RSurfaceManager::TSurfaceCreationAttributes& a = buf();
 		a.iSize = aSize;
 		a.iBuffers = KNbuf;
-		a.iPixelFormat = EUidPixelFormatXRGB_8888;
+		a.iPixelFormat = aSt.iAlpha ? EUidPixelFormatARGB_8888 : EUidPixelFormatXRGB_8888;
+		aSt.iSurfaceAlpha = aSt.iAlpha;
 		// rows cover a 16-pixel-aligned width: tiled GPUs render 16x16 tiles, and their drivers refuse an imported
 		// linear buffer whose stride is below that (360 -> 368 pixels = 1472 bytes)
 		a.iStride = 4 * ((aSize.iWidth + 15) & ~15);
@@ -460,13 +463,21 @@ extern "C" int symgl_window_display_rotation(void* aNative)
 	return degrees;
 	}
 
+// OURS (2026-12-11): the window's EGL config has an alpha channel -> its surface is ARGB8888 (blended by the composer)
+extern "C" void symgl_window_alpha(void* aNative, int aAlpha)
+	{
+	TWinState* st = Find(aNative, ETrue);
+	if (st)
+		st->iAlpha = aAlpha != 0;
+	}
+
 extern "C" int symgl_window_surface(void* aNative, unsigned aWidth, unsigned aHeight, symgl_surface* aOut)
 	{
 	TWinState* st = Find(aNative, ETrue);
 	if (!st)
 		return 0;
 	const TSize size(aWidth, aHeight);
-	if (st->iSurfaceOk && st->iSurfaceSize != size)
+	if (st->iSurfaceOk && (st->iSurfaceSize != size || st->iSurfaceAlpha != st->iAlpha))
 		{
 		CloseSurface(*st);				// the window was resized: a new surface of the new size
 		st->iSurfaceTried = EFalse;

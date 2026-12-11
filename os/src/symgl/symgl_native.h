@@ -43,6 +43,10 @@ int symgl_window_display_rotation(void *native_window);
  * on this ROM: use symgl_window_present_pixels instead */
 int symgl_window_surface(void *native_window, unsigned width, unsigned height, symgl_surface *out);
 
+/* the window's EGL config has alpha (non-zero): its surface is ARGB8888, blended by the composer; call before
+ * symgl_window_surface */
+void symgl_window_alpha(void *native_window, int alpha);
+
 /* the buffer to render the next frame into; blocks until the compositor no longer reads it */
 int symgl_window_acquire(void *native_window);
 

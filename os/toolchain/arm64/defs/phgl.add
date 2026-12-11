@@ -52,3 +52,4 @@ symgpu_open
 symgpu_submit
 symgpu_unimport
 symgpu_wait
+symgl_window_alpha
