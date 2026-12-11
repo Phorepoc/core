@@ -1,0 +1,24 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
+
+// phegpulayers.mmp -- OURS: the multi-layer GPU composition test (phegpulayers.cpp), linked like glestri against
+// libEGL.dll / libGLESv2.dll (the frozen 2010 ABIs; behind them phgl.dll, the GL backend).
+TARGET			phegpulayers.exe
+TARGETTYPE		exe
+UID				0x1000007a 0xE7015773
+
+CAPABILITY		None
+VENDORID		0
+
+EPOCHEAPSIZE	0x100000 0x4000000
+EPOCSTACKSIZE	0x20000
+
+OS_LAYER_SYSTEMINCLUDE_SYMBIAN
+
+SOURCEPATH		.
+SOURCE			phegpulayers.cpp
+
+LIBRARY			euser.lib ws32.lib libm.lib
+LIBRARY			libEGL.lib libGLESv2.lib
+
+SMPSAFE

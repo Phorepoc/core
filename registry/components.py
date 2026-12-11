@@ -693,6 +693,8 @@ COMPONENTS = {
     "wsblit": dict(mmp=os.path.join(OS_ROOT, "src/wsblit/wsblit.mmp")),
     # the first OpenGL ES 2.0 program (GPU plan G2/G4): an ordinary GL client of libEGL.dll + libGLESv2.dll (until
     "glestri": dict(mmp=os.path.join(OS_ROOT, "src/glestri/glestri.mmp"), vfp=True, test=True, defs=["__declspec(x)="]),
+    # GPU plan (d): N overlapping EGL window surfaces (one translucent) = N+1 composition layers each frame
+    "phegpulayers": dict(mmp=os.path.join(OS_ROOT, "src/phegpulayers/phegpulayers.mmp"), vfp=True, test=True, defs=["__declspec(x)="]),
     # the OpenGL ES 1.1 (fixed-function) twin: libGLESv1_CM.dll
     "gles1tri": dict(mmp=os.path.join(OS_ROOT, "src/gles1tri/gles1tri.mmp"), vfp=True, test=True, defs=["__declspec(x)="]),
     # an RSgImage as an EGL pixmap surface: GL draws into it, the CPU sees it, the CPU writes it, GL sees that (EGL 1.4 3.9)
