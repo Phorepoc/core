@@ -928,3 +928,12 @@ extern short ospeed;
 # include "valgrind/valgrind.h"
 # include "valgrind/memcheck.h"
 #endif
+
+#ifdef __SYMBIAN32__
+/* Open C declares none of these under the port's config: called undeclared, each returned pointer was cut to 32 bits
+   on the 64-bit builds (LP64_IMPLICIT_CENSUS, 2026-12-12) */
+extern char *ttyname(int);
+extern char *tgoto(const char *, int, int);
+extern char *cuserid(char *);
+extern char *mktemp(char *);
+#endif
