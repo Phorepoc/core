@@ -183,7 +183,6 @@ CWsDirectScreenAccess* CWsDirectScreenAccess::NewL(CWsClient* aOwner,TBool aRegi
 
 CWsDirectScreenAccess::~CWsDirectScreenAccess()
 	{
-	iVisible.Close();
 	if (iStatus!=EDirectStatusTimeNotCreated)
 		{
 		if (iStatus==EDirectStatusRunning)
@@ -191,6 +190,10 @@ CWsDirectScreenAccess::~CWsDirectScreenAccess()
 		if (iStatus>=EDirectStatusAborted)
 			CorrectScreen();
 		}
+	// Phorepoc: closed AFTER CorrectScreen -- the 2010 order closed it first, so a client that died while its DSA ran
+	// (AbortNow times out -> EDirectStatusAbortedWindow) invalidated an EMPTY region: its old DSA area stayed on screen
+	// until something else redrew it (e.g. the "Program closed" note going away)
+	iVisible.Close();
 	WS_ASSERT_DEBUG(!OnQueue(), EWsPanicDirectScreenAccess);
 	if(!iRegionTrackingOnly)
 		{
