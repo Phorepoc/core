@@ -15,7 +15,17 @@
 class RGOomMonitorSession : public RSessionBase
     {
 public:
+    enum TGOomPriority { EGOomPriorityNormal = 0, EGOomPriorityHigh, EGOomPriorityBusy };	// goommonitorsession.h
     IMPORT_C TInt Connect();
+    // the rest of the 2010 client API (goommonitoru.DEF 3, 6, 7, 8, 22, 24, 25): a game's start-up sequence is Connect,
+    // SetGOomPriority(EGOomPriorityBusy), RequestFreeMemory(32 MB) (Angry Birds 1.6.3: EUSRNIMP on ordinal 3, 2026-12-13)
+    IMPORT_C void SetGOomPriority(TGOomPriority aPriority);
+    IMPORT_C void RequestOptionalRam(TInt aBytesRequested, TInt aMinimumBytesNeeded, TInt aPluginId, TRequestStatus& aStatus);
+    IMPORT_C TInt RequestOptionalRam(TInt aBytesRequested, TInt aMinimumBytesNeeded, TInt aPluginId, TInt& aBytesAvailable);
+    IMPORT_C void ThisAppIsNotExiting(TInt aWgId);
+    IMPORT_C void ApplicationAboutToStart(const TUid& aAppUid);
+    IMPORT_C void UsesAbsoluteMemTargets(TBool aUseAbsoluteAmount);
+    IMPORT_C void AppAboutToStart(TRequestStatus& aStatus, const TUid& aAppUid);
     IMPORT_C void RequestFreeMemory(TInt aBytesRequired, TRequestStatus& aStatus);	// ordinal 5
     IMPORT_C void CancelRequestFreeMemory();									// ordinal 9
 #ifndef PH_ALF_GOOM
@@ -47,6 +57,42 @@ EXPORT_C void RGOomMonitorSession::RequestFreeMemory(TInt, TRequestStatus& aStat
 
 EXPORT_C void RGOomMonitorSession::CancelRequestFreeMemory()
 	{
+	}
+
+// nothing to free or to rank on this board: priorities and start-up hints are accepted and ignored; a request for
+// optional RAM is granted in full at once (a monitor that freed what was asked)
+EXPORT_C void RGOomMonitorSession::SetGOomPriority(TGOomPriority)
+	{
+	}
+
+EXPORT_C void RGOomMonitorSession::RequestOptionalRam(TInt, TInt, TInt, TRequestStatus& aStatus)
+	{
+	TRequestStatus* s = &aStatus;
+	User::RequestComplete(s, KErrNone);
+	}
+
+EXPORT_C TInt RGOomMonitorSession::RequestOptionalRam(TInt aBytesRequested, TInt, TInt, TInt& aBytesAvailable)
+	{
+	aBytesAvailable = aBytesRequested;
+	return KErrNone;
+	}
+
+EXPORT_C void RGOomMonitorSession::ThisAppIsNotExiting(TInt)
+	{
+	}
+
+EXPORT_C void RGOomMonitorSession::ApplicationAboutToStart(const TUid&)
+	{
+	}
+
+EXPORT_C void RGOomMonitorSession::UsesAbsoluteMemTargets(TBool)
+	{
+	}
+
+EXPORT_C void RGOomMonitorSession::AppAboutToStart(TRequestStatus& aStatus, const TUid&)
+	{
+	TRequestStatus* s = &aStatus;
+	User::RequestComplete(s, KErrNone);
 	}
 
 #ifndef PH_ALF_GOOM
