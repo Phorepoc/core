@@ -359,7 +359,9 @@ COMPONENTS = {
                             # macro, which no 2010 mmp defines: without it a landscape game's SetBackgroundSurface(screen surface, viewport 640x360) is
                             # rejected (SetSourceRectangle KErrArgument -> client panic WSERV 76)
                             defs=["SYMBIAN_ROTATION_MODE_CHANGES"],
-                            drop=["openwfcwrapper.cpp"], extra=["toolchain/shims/wsstdplugin_board/openwfcwrapper.cpp"]),
+                            drop=["openwfcwrapper.cpp", "rendertarget.cpp"],   # rendertarget: GetPixel clips to the target
+                            extra=["toolchain/shims/wsstdplugin_board/openwfcwrapper.cpp",
+                                   "toolchain/shims/wsstdplugin_board/rendertarget.cpp"]),
     # OURS: phecomp, the window compositor as a render stage (os/src/phecomp; BSD-2). wsini: PHECOMP=1 at ROM time puts it first in the chain
     "phecomp": dict(mmp=os.path.join(OS_ROOT, "src/phecomp/phecomp.mmp"), nga=True),
     # OURS: R1 test client (etesian-port.md section 29): switches the window server's screen mode and back; SSM_TEST=phemodetest

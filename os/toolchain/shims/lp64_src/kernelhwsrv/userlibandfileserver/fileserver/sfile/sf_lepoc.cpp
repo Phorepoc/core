@@ -927,6 +927,12 @@ TInt RImageFinder::Search()
 		if (!exe && (gExeAttr & KSop64CodeSegAttr))
 			defpath = (drv<0) ? &KDefaultPathSysBin32() : &KDefaultPathSysBin32b();
 		r = Search(defpath, drv);
+		// PHOREPOC SoP64: a 32-bit process naming a drive but no path ("z:euser.dll": MauMau's launcher loads euser by
+		// name) gets its 32-bit library set from any drive, as for a named \sys\bin\ path above -- the set is staged on
+		// C: (phesop64inst), so z:\sys\bin32 has none and the fallback below found the 64-bit z:\sys\bin\euser.dll
+		// (refused: KErrNotSupported, then KERN-EXEC 0 on the unopened handle)
+		if (r != KErrNoMemory && drv >= 0 && !exe && (gExeAttr & KSop64CodeSegAttr) && !iExisting && !iNewValid)
+			r = Search(&KDefaultPathSysBin32(), -1);
 		// PHOREPOC SoP64: a 32-bit app's own DLLs (its SIS installs them to !:\sys\bin\, beside its EXE) -- a name the
 		// 32-bit library set lacks is then looked for there
 		if (r != KErrNoMemory && !exe && (gExeAttr & KSop64CodeSegAttr) && !iExisting && !iNewValid)
