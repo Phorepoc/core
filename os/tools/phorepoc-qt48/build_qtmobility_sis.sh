@@ -114,7 +114,10 @@ stage_sis() {
       qtmultimediakit_*)                   stub plugins/mediaservice "$k" ;;
       qtlandmarks_*)                       stub plugins/landmarks "$k" ;;
       declarative_*)  n="${k#declarative_}"; stub "imports/QtMobility/$n" "$k"
-                      extra="$extra --file $SRC/plugins/declarative/$n/qmldir=!:/resource/qt/imports/QtMobility/$n/qmldir" ;;
+                      extra="$extra --file $SRC/plugins/declarative/$n/qmldir=!:/resource/qt/imports/QtMobility/$n/qmldir"
+                      # Qt Mobility 1.1+ apps import multimedia as "QtMultimediaKit" (the module the real SDK installs too)
+                      if [ "$n" = multimedia ]; then stub imports/QtMultimediaKit "$k"
+                        extra="$extra --file $SRC/plugins/declarative/$n/qmldir=!:/resource/qt/imports/QtMultimediaKit/qmldir"; fi ;;
     esac
   done
   # package identity = what Qt Mobility apps declare: (0x2002AC89), 1, 2, 0, {"QtMobility"}; 1.2.1 satisfies a >= 1.2.0 dependency
