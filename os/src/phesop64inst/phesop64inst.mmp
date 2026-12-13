@@ -5,7 +5,7 @@
 TARGET			phesop64inst.exe
 TARGETTYPE		exe
 UID				0x1000007a 0xE70157C2
-CAPABILITY		all -tcb
+CAPABILITY		all		// TCB: it writes \sys\bin32 and \sys\bin; the file server lets only TCB write under \sys (as SWI)
 VENDORID		0
 
 OS_LAYER_SYSTEMINCLUDE
