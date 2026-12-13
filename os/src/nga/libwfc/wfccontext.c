@@ -107,6 +107,7 @@ WFC_Context_PhScratchGpuFrame(WFC_CONTEXT* context)
 
 /*! 15ms */
 #define AUTO_COMPOSE_DELAY      15000
+#define AUTO_COMPOSE_IDLE_MAX   100000  /* OURS: the idle back-off ceiling (see WFC_Context_ComposerThread) */
 #define FIRST_CONTEXT_HANDLE    2000
 
 #ifdef __cplusplus
@@ -2072,7 +2073,7 @@ WFC_Context_SetAttribfv(WFC_CONTEXT* context,
 }
 
 
-static void
+static OWFboolean
 WFC_Context_AutoComposer(WFC_CONTEXT* context)
 {
     OWF_Mutex_Lock(&context->updateFlagMutex);
@@ -2086,10 +2087,12 @@ WFC_Context_AutoComposer(WFC_CONTEXT* context)
 
         OWF_Mutex_Unlock(&context->updateFlagMutex);
         WFC_Context_DoCompose(context);
+        return OWF_TRUE;
     }
     else
     {
         OWF_Mutex_Unlock(&context->updateFlagMutex);
+        return OWF_FALSE;
     }
 }
 
@@ -2117,6 +2120,12 @@ WFC_Context_ComposerThread(void* data)
     OWF_ComposerThread_Rendezvous(context->displayContext);
 
     OWF_ComposerThread_RendezvousDestroy(context->displayContext);
+
+    /* OURS: the AUTO_COMPOSE_DELAY poll backs off while nothing changes (15 -> 30 -> 60 -> 100 ms) and drops back to
+       15 ms after a composition. A content update wakes the thread at once (owfSymWakeComposer, owfnotifications.cpp),
+       so the poll only covers the update paths that count without a wake; at 15 ms forever it woke an idle system
+       67 times a second (2026-12-12: the busiest timer of an idle system) */
+    OWFuint32 composeDelay = AUTO_COMPOSE_DELAY;
     
     while (context->device && msg.id != WFC_MESSAGE_QUIT && screenCreated)
     {
@@ -2126,10 +2135,13 @@ WFC_Context_ComposerThread(void* data)
         {
             err = OWF_Message_Wait(&context->composerQueue,
                                    &msg,
-                                   AUTO_COMPOSE_DELAY);
+                                   composeDelay);
 
             owfSymWakeTaken();      /* OURS: a later update queues the next wake (owfnotifications.cpp) */
-            WFC_Context_AutoComposer(context);
+            if (WFC_Context_AutoComposer(context) || 0 == err)
+                composeDelay = AUTO_COMPOSE_DELAY;
+            else if (composeDelay < AUTO_COMPOSE_IDLE_MAX)
+                composeDelay = composeDelay * 2 < AUTO_COMPOSE_IDLE_MAX ? composeDelay * 2 : AUTO_COMPOSE_IDLE_MAX;
         }
         else
         {

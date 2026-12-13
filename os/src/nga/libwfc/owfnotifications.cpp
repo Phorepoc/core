@@ -245,6 +245,7 @@ owfSymContextSourceStreamUpdated(SymbianStreamType stream,
                 OWF_Mutex_Lock(&context->updateFlagMutex);
                 ++context->sourceUpdateCount;
                 OWF_Mutex_Unlock(&context->updateFlagMutex);
+                owfSymWakeComposer(context);   // OURS: the composer's idle poll backs off now (wfccontext.c)
                 }
         }
         return;
