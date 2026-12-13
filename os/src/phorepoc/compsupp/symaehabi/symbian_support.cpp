@@ -173,6 +173,13 @@ IMPORT_C void abort();
 
 TRomExceptionSearchTable * GetROMExceptionSearchTable(void)
 	{
+	// PHOREPOC SoP64: a 32-bit process on the 64-bit OS has no 32-bit ROM (its code is all RAM-loaded from \sys\bin32),
+	// and the header at RomHeaderAddress() is the 64-bit ROM's: the word at the 32-bit iRomExceptionSearchTable offset
+	// is unrelated. Walked as a search table it could claim RAM code addresses and return a bogus descriptor -- a
+	// suspect for Angry Birds 1.6.3's load-layout-dependent "found no handler". The kernel marks such a process with a
+	// root directory equal to the header (kernel-lp64 putils.cpp ExecHandler::RomRootDirectoryAddress).
+	if (UserSvr::RomRootDirectoryAddress() == UserSvr::RomHeaderAddress())
+		return NULL;
 	return (TRomExceptionSearchTable *)((TRomHeader *)UserSvr::RomHeaderAddress())->iRomExceptionSearchTable;
 	}
 
