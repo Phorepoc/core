@@ -275,3 +275,72 @@ void PhglTraceMatrix(int aLocation, const float* aM, TUint32 aCaller)
 	               aCaller, aLocation, v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10], v[11], v[12], v[13], v[14], v[15]);
 #endif
 	}
+
+// GLSL ES 1.00 has no default float precision in a fragment shader, and Mesa rejects one that declares none. The GPU
+// drivers of the phone era accepted it (Pottery's COGLES2Renderer2D.fsh: "No precision specified in this scope for type
+// float"). A fragment shader with no precision statement gets "precision mediump float;" after its leading preprocessor
+// lines (#version / #extension must stay first). Returns the new source (User::Free it) or NULL = use the original.
+char* PhglFragmentPrecision(unsigned aShader, int aCount, const char** aStrings, const int* aLengths)
+	{
+	if (aCount <= 0 || !aStrings)
+		return NULL;
+	typedef void (*TGetIv)(unsigned, unsigned, int*);
+	TGetIv getIv = (TGetIv)PhglResolve(0, "glGetShaderiv");
+	int type = 0;
+	if (!getIv)
+		return NULL;
+	getIv(aShader, 0x8B4F, &type);	// GL_SHADER_TYPE
+	if (type != 0x8B30)	// GL_FRAGMENT_SHADER
+		return NULL;
+	TInt total = 0;
+	for (TInt i = 0; i < aCount; ++i)
+		{
+		if (!aStrings[i])
+			return NULL;
+		total += (aLengths && aLengths[i] >= 0) ? aLengths[i] : User::StringLength((const TUint8*)aStrings[i]);
+		}
+	static const char KPrec[] = "precision mediump float;\n";
+	const TInt add = sizeof(KPrec) - 1;
+	char* out = (char*)User::Alloc(total + add + 2);
+	if (!out)
+		return NULL;
+	TInt n = 0;
+	for (TInt i = 0; i < aCount; ++i)
+		{
+		const TInt l = (aLengths && aLengths[i] >= 0) ? aLengths[i] : User::StringLength((const TUint8*)aStrings[i]);
+		Mem::Copy(out + n, aStrings[i], l);
+		n += l;
+		}
+	out[n] = 0;
+	for (TInt i = 0; i + 9 <= n; ++i)
+		if (Mem::Compare((const TUint8*)out + i, 9, (const TUint8*)"precision", 9) == 0)
+			{
+			User::Free(out);
+			return NULL;
+			}
+	// the insertion point: past leading blank, comment and preprocessor lines
+	TInt at = 0;
+	for (;;)
+		{
+		TInt p = at;
+		while (p < n && (out[p] == ' ' || out[p] == '\t' || out[p] == '\r'))
+			++p;
+		const TBool skip = p >= n || out[p] == '\n' || out[p] == '#' || (out[p] == '/' && p + 1 < n && out[p + 1] == '/');
+		if (!skip || p >= n)
+			break;
+		while (p < n && out[p] != '\n')
+			++p;
+		if (p >= n)
+			{
+			// the last line is preprocessor too: insert at the end, on a line of its own
+			out[n++] = '\n';
+			at = n;
+			break;
+			}
+		at = p + 1;
+		}
+	Mem::Copy(out + at + add, out + at, n - at);
+	Mem::Copy(out + at, KPrec, add);
+	out[n + add] = 0;
+	return out;
+	}

@@ -1017,6 +1017,13 @@ void glShaderSource(GLuint shader, GLsizei count, const char** string, const GLi
 	F f = (F)Fn(98, 200, "glShaderSource");
 	if (!f)
 		return;
+	if (char* fixed = PhglFragmentPrecision(shader, count, string, length))	// hand edit: see PhglFragmentPrecision
+		{
+		const char* one = fixed;
+		f(shader, 1, &one, NULL);
+		User::Free(fixed);
+		return;
+		}
 	f(shader, count, string, length);
 	}
 

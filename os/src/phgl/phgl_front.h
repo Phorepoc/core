@@ -21,6 +21,7 @@ void PhglTraceCall(const char* aName);
 void PhglTraceMatrix(int aLocation, const float* aM, TUint32 aCaller);
 void PhglTraceProbe(const char* aName, int aArg);
 void PhglTraceSource(unsigned aShader, int aCount, const char** aStrings, const int* aLengths);
+char* PhglFragmentPrecision(unsigned aShader, int aCount, const char** aStrings, const int* aLengths);
 void PhglTraceArgs(const char* aName, unsigned aA, unsigned aB, int aC, int aD);
 
 #endif
