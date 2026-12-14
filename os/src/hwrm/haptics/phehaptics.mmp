@@ -1,0 +1,23 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
+
+// phehaptics.mmp -- OURS: the haptics packetizer + adaptation ECom plug-ins (phehaptics.cpp), under the implementation uids
+// the platform's CenRep 0x200184B9 names.
+// Capabilities = the haptics server's (CAP_SERVER CommDD), which loads the adaptation and a packetizer; clients load
+// the packetizer too, and a DLL may carry more capabilities than the process that loads it.
+#include <platform_paths.hrh>
+
+TARGET			phehaptics.dll
+TARGETTYPE		PLUGIN
+UID				0x10009d8d 0xE7016D40
+VENDORID		0x70000001
+CAPABILITY		All -TCB
+
+SOURCEPATH		.
+SOURCE			phehaptics.cpp
+RESOURCE		phehaptics.rss
+
+OS_LAYER_SYSTEMINCLUDE
+
+LIBRARY			euser.lib ecom.lib estor.lib bafl.lib hwrmhapticspluginservice.lib hwrmhapticspacketizer.lib hwrmhapticseffectdatagetterfw.lib
+SMPSAFE

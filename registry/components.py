@@ -931,6 +931,10 @@ COMPONENTS = {
                              x32_flags=["-include", os.path.join(OS_ROOT, "toolchain/shims/lp64_uncaught/uncaught.h")]),
     "hwrmhapticspluginservice": dict(mmp="oss.FCL.sf.os.devicesrv/hwrmhaptics/hapticspluginservice/group/hwrmhapticspluginservice.mmp"),
     "hwrmhapticspacketizer": dict(mmp="oss.FCL.sf.os.devicesrv/hwrmhaptics/hapticspacketizer/group/hwrmhapticspacketizer.mmp"),
+    # OURS: the board's haptics packetizer + adaptation ECom plug-ins (src/hwrm/haptics: the release has none; the motor
+    # through power HAL 0x5056), under the uids the platform's CenRep 0x200184B9 names. Without them CHWRMHaptics::OpenActuatorL
+    # left -5 (no packetizer) and Qt Mobility's feedback plug-in took Soundwave down at start.
+    "phehaptics": dict(mmp=os.path.join(OS_ROOT, "src/hwrm/haptics/phehaptics.mmp")),
     "hwrmhapticseffectdatagetterfw": dict(mmp="oss.FCL.sf.os.devicesrv/hwrmhaptics/hapticseffectdatagetterfw/group/hwrmhapticseffectdatagetterfw.mmp"),
     "hwrmclient": dict(mmp="oss.FCL.sf.os.devicesrv/resourcemgmt/hwresourcesmgr/client/group/HWRMClient.mmp"),
     "hwrmcommon": dict(mmp="oss.FCL.sf.os.devicesrv/resourcemgmt/hwresourcesmgr/common/group/HWRMCommon.mmp"),

@@ -1,0 +1,62 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
+
+// phehaptics.rss -- OURS: ECom registration of the haptics packetizer (0x20021207) and adaptation (0x2001CB6E), the
+// implementation uids the platform's CenRep 0x200184B9 names.
+// The packetizer is created by implementation uid only (CHWRMHapticsPacketizer::NewL), so its interface uid is ours;
+// the adaptation registers under KCHWRMHapticsPluginServiceInterfaceUid.
+
+#include <ecom/registryinfo.rh>
+
+RESOURCE REGISTRY_INFO theInfo
+	{
+	dll_uid = 0xE7016D40;
+	interfaces =
+		{
+		INTERFACE_INFO
+			{
+			interface_uid = 0xE7016D43;
+			implementations =
+				{
+				IMPLEMENTATION_INFO
+					{
+					implementation_uid = 0x20021207;
+					version_no = 1;
+					display_name = "Phorepoc haptics packetizer";
+					default_data = "";
+					opaque_data = "";
+					}
+				};
+			},
+		INTERFACE_INFO
+			{
+			interface_uid = 0x2001CBE4;
+			implementations =
+				{
+				IMPLEMENTATION_INFO
+					{
+					implementation_uid = 0x2001CB6E;
+					version_no = 1;
+					display_name = "Phorepoc haptics adaptation";
+					default_data = "";
+					opaque_data = "";
+					}
+				};
+			},
+		INTERFACE_INFO
+			{
+			interface_uid = 0x20021202;
+			implementations =
+				{
+				IMPLEMENTATION_INFO
+					{
+					implementation_uid = 0xE7016D44;
+					version_no = 1;
+					display_name = "Phorepoc haptics effect data";
+					default_data = "";
+					opaque_data = "";
+					}
+				};
+			}
+		};
+	}
