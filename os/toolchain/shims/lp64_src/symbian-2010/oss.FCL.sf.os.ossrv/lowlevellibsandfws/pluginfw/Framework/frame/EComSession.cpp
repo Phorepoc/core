@@ -2132,8 +2132,6 @@ TAny* REComSession::ResolveAndCreateImplL(TInt aServiceId,
 	// neatly, and save space in the message parameter passing structure.
 	TUidType uidStore(aInterfaceUid, aInstanceKey, aResolverUid);
 	TPckg<TUidType> uids(uidStore);
-	RDebug::Printf("[ecom] create svc %d if %08x key %08x resolver %08x", aServiceId, (TUint)aInterfaceUid.iUid,
-		(TUint)aInstanceKey.iUid, (TUint)aResolverUid.iUid);	// LP64
     // Store the arguments, note the data type might ba an invalid descriptor
     // beacuse the client caller may have used a default constructed 
     // TEComResolverParams. Do not access the descriptor data here. The server
