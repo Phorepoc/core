@@ -169,6 +169,10 @@ void CWsWindowRedraw::ClientExposing()
 void CWsWindowRedraw::ClearRedrawStore(TBool)
 	{}
 
+// Phorepoc: the gc DoFade draws the surface-hole dim with (its callers hold it; the declaration is upstream's, and
+// CPlaybackGc is already deactivated in PostDrawWindow -- its interface was NULL: wserv died, boot 4735)
+static MWsGraphicsContext* PhFadeGc = NULL;
+
 void CWsWindowRedraw::PreDrawWindow(MWsGraphicsContext* aGc, const TRegion& aWindowRegion)
 	{
 	WS_ASSERT_DEBUG(iRedrawRegion == NULL, EWsPanicScheduledRedraw);
@@ -186,7 +190,9 @@ void CWsWindowRedraw::PostDrawWindow(MWsGraphicsContext* aGc, const TRegion& aWi
 	
 	if(!Screen()->ChangeTracking())
 		{
+		PhFadeGc = aGc;
 		DoFade(*iRedrawRegion);
+		PhFadeGc = NULL;
 		}
 
 	AnnotateWindowRedrawEnd(*iWsWin);	
@@ -202,7 +208,9 @@ void CWsWindowRedraw::Fade(MWsGraphicsContext * aGc, const TRegion& aRegion)
 	AnnotateWindowRedrawStart(*iWsWin, aRegion);
 	
 	aGc->Reset();
+	PhFadeGc = aGc;
 	DoFade(aRegion);
+	PhFadeGc = NULL;
 	
 	AnnotateWindowRedrawEnd(*iWsWin);		
 	LOG_WINDOW_FADE_END(WsWin());	
@@ -232,7 +240,57 @@ void CWsWindowRedraw::DoFade(const TRegion& aRegion)
 			fdRgn.Intersect( iWsWin->FadableRegion() );
 			if(!fdRgn.CheckError())
 				{
-				fader->FadeArea( fdRgn );
+				// Phorepoc: a window whose content is a composition surface (a GL game, a Qt app) has only a transparent
+				// hole in the UI layer there; the fader turned that hole opaque grey (Raging Thunder) or left the surface
+				// undimmed (Soundwave) -- 2010 wserv leaves surfaces to ALF's fade, which this image does not run. Over the
+				// hole, write black at the alpha that dims by the same factor as the fade maps, so the composed surface
+				// darkens like the rest of the screen.
+				TRect hole(0,0,0,0);
+				if (HasElement())
+					{
+					TBackgroundAttributes* ba = CliWin()->Screen()->WindowElements().FindBackgroundElement(*CliWin());
+					if (ba && ba->iElement)
+						{
+						hole = CliWin()->AbsRect();
+						if (ba->ExplicitExtent())
+							{
+							TRect dst;
+							ba->iElement->GetDestinationRectangle(dst);
+							hole.Intersection(dst);
+							}
+						}
+					}
+				if (hole.IsEmpty())
+					fader->FadeArea( fdRgn );
+				else
+					{
+					STACK_REGION rest;
+					rest.Copy(fdRgn);
+					rest.SubRect(hole);
+					if (!rest.CheckError() && !rest.IsEmpty())
+						fader->FadeArea(rest);
+					rest.Close();
+					STACK_REGION holeRgn;
+					holeRgn.Copy(fdRgn);
+					holeRgn.ClipRect(hole);
+					if (!holeRgn.CheckError() && !holeRgn.IsEmpty())
+						{
+						const TInt keep = parameters.whiteMap - parameters.blackMap;	// the share of the colour the fade keeps
+						const TInt b = parameters.blackMap;
+						MWsGraphicsContext* gc = PhFadeGc;
+						if (gc) {
+						gc->SetClippingRegion(holeRgn);
+						gc->SetBrushStyle(MWsGraphicsContext::ESolidBrush);
+						gc->SetPenStyle(MWsGraphicsContext::ENullPen);
+						gc->SetDrawMode(MWsGraphicsContext::EDrawModeWriteAlpha);
+						gc->SetBrushColor(TRgb(b, b, b, 255 - (keep < 0 ? 0 : keep)));
+						gc->DrawRect(hole);
+						gc->SetDrawMode(MWsGraphicsContext::EDrawModePEN);
+						gc->ResetClippingRegion();
+						}
+						}
+					holeRgn.Close();
+					}
 				LOG_WINDOW_FADE_REGION(&fdRgn);
 				}
 	  		fdRgn.Close();
