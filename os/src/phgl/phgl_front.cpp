@@ -312,12 +312,29 @@ char* PhglFragmentPrecision(unsigned aShader, int aCount, const char** aStrings,
 		n += l;
 		}
 	out[n] = 0;
-	for (TInt i = 0; i + 9 <= n; ++i)
-		if (Mem::Compare((const TUint8*)out + i, 9, (const TUint8*)"precision", 9) == 0)
+	// a precision statement outside comments (Irrlicht's shaders carry a commented-out "//precision mediump float;")
+	for (TInt i = 0; i < n; ++i)
+		{
+		if (out[i] == '/' && i + 1 < n && out[i + 1] == '/')
+			{
+			while (i < n && out[i] != '\n')
+				++i;
+			continue;
+			}
+		if (out[i] == '/' && i + 1 < n && out[i + 1] == '*')
+			{
+			for (i += 2; i + 1 < n && !(out[i] == '*' && out[i + 1] == '/'); ++i)
+				{
+				}
+			++i;
+			continue;
+			}
+		if (i + 9 <= n && Mem::Compare((const TUint8*)out + i, 9, (const TUint8*)"precision", 9) == 0)
 			{
 			User::Free(out);
 			return NULL;
 			}
+		}
 	// the insertion point: past leading blank, comment and preprocessor lines
 	TInt at = 0;
 	for (;;)
