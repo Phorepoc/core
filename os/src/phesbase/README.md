@@ -43,7 +43,7 @@ The tool list is `TOOLS` in `gen_tools.sh` and `SBASE_TOOLS` in `registry/compon
 - `getline`/`getdelim`, `fnmatch`, `basename`/`dirname`, `utimensat`/`futimens`, `isblank`, `tsearch`, `unsetenv`
   returning `int`, `fmemopen` (read only, through a pipe), `PATH_MAX`/`NAME_MAX`, `st_atim` = `st_atimespec`.
 
-The only stub left in the link audit is `mknod` (`cp` of device files: Symbian has none).
+`mknod` fails with `EPERM` (Symbian has no device nodes or fifos): the link audit has no stubs left.
 
 ## Elsewhere
 

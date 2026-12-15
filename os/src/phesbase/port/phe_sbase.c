@@ -41,6 +41,7 @@
 #undef fork
 #undef main
 #undef stat
+#undef mknod
 #undef localtime
 #undef mktime
 #undef lstat
@@ -316,6 +317,14 @@ time_t phe_mktime(struct tm *tm)
 	t = (time_t)days * 86400 + tm->tm_hour * 3600L + tm->tm_min * 60L + tm->tm_sec;
 	*tm = *gmtime(&t);			/* normalised fields, tm_wday and tm_yday, as mktime gives them */
 	return t;
+}
+
+/* ---- mknod: Symbian has no device nodes or fifos in the file system ---- */
+int phe_mknod(const char *path, mode_t mode, dev_t dev)
+{
+	(void)path; (void)mode; (void)dev;
+	errno = EPERM;
+	return -1;
 }
 
 /* ---- the *at() calls ---- */

@@ -116,6 +116,7 @@ int phe_stat(const char *, struct stat *);
 int phe_lstat(const char *, struct stat *);
 void *phe_tsearch(const void *, void **, int (*)(const void *, const void *));
 char *phe_dirname(char *);
+int phe_mknod(const char *, mode_t, dev_t);
 
 extern jmp_buf phe_fork_jb;
 extern int phe_fork_pending;
@@ -159,6 +160,7 @@ extern pid_t phe_fork_pid;
 #define unsetenv	phe_unsetenv		/* void in P.I.P.S.: POSIX returns int */
 #define basename	phe_basename
 #define dirname		phe_dirname
+#define mknod		phe_mknod		/* no device nodes on Symbian: EPERM (cp -R of a fifo/device) */
 /* the "child" of fork() runs on in the parent until its execvp(), which returns there as the parent */
 #define fork()		(phe_fork_pending = 1, setjmp(phe_fork_jb) ? (phe_fork_pending = 0, phe_fork_pid) : 0)
 
