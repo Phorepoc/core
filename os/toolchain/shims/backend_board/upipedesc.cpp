@@ -1,5 +1,6 @@
-/* PHOREPOC COPY of the 2010 ossrv backend/src/corebackend/upipedesc.cpp (EPL-1.0, kept as is): one change in CPipeWriteDesc::DoWrite
- * (a write to a pipe with no reader reports KErrDied, so errno is EPIPE). The mirror stays pristine.
+/* PHOREPOC COPY of the 2010 ossrv backend/src/corebackend/upipedesc.cpp (EPL-1.0, kept as is): two changes in CPipeWriteDesc::DoWrite
+ * (a write to a pipe with no reader reports KErrDied, so errno is EPIPE; and SIGPIPE ends a program that never set up
+ * signals, its default action). The mirror stays pristine.
  *
  * Copyright (c) 2005-2009 Nokia Corporation and/or its subsidiary(-ies).
  * All rights reserved.
@@ -287,8 +288,14 @@ TInt CPipeWriteDesc::DoWrite(TDes8& aDesc)
 #ifdef SYMBIAN_OE_POSIX_SIGNALS
 	if(err == KErrNotReady)
 		{
-		TInt lErrno;
-		Backend()->raise(SIGPIPE,lErrno);
+		TInt lErrno = 0;
+		// Phorepoc: P.I.P.S. starts its signal thread only when the program first calls a signal function
+		// (InitSignalHandler, handlesms.cpp); until then raise() fails with ENOTSUP and SIGPIPE was lost, so a writer
+		// whose reader had gone carried on forever (`yes | head`, `tr < /dev/zero | head`: sbase relies on SIGPIPE).
+		// Such a program never installed a handler, so SIGPIPE has its default action, as CallDefaultHandler has it:
+		// the process ends. The exit status is the shell's for a death by SIGPIPE.
+		if (Backend()->raise(SIGPIPE,lErrno) < 0 && lErrno == ENOTSUP)
+			Backend()->Exit(128 + SIGPIPE);
 		}
 #endif
 	return size;
