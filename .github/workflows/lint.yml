@@ -21,9 +21,23 @@ jobs:
           rc=0
           for f in $(git ls-files '*.sh'); do bash -n "$f" || rc=1; done
           exit $rc
+      # An unmodified third-party import keeps upstream's header: its folder's SHA256SUMS lists each file ("<path>
+      # <sha256>", relative to the folder, as the pre-commit hook reads it) and the file must still hash to it, so the
+      # exemption never covers a changed file.
       - name: Every source file states its licence
         run: |
+          : > /tmp/vendored
+          for s in $(git ls-files '*SHA256SUMS'); do
+            d=$(dirname "$s")
+            while read -r p h; do
+              [ -n "$p" ] || continue
+              f="$d/$p"
+              if [ "$(sha256sum "$f" | cut -d' ' -f1)" != "$h" ]; then echo "$f differs from the hash in $s"; exit 1; fi
+              echo "$f" >> /tmp/vendored
+            done < "$s"
+          done
           missing=$(git ls-files '*.c' '*.cpp' '*.h' '*.hrh' '*.inl' '*.py' '*.sh' '*.mmp' '*.go' '*.S' '*.s' \
+                    | grep -v -x -F -f /tmp/vendored \
                     | while read -r f; do head -c 4000 "$f" | grep -q -i -E 'SPDX-License-Identifier|copyright' || echo "$f"; done)
           if [ -n "$missing" ]; then echo "no licence line:"; echo "$missing"; exit 1; fi
   layering:

@@ -7,9 +7,9 @@ tell by its name which tool to be.
 
 ## Licence
 
-`sbase/` is sbase's own code, unmodified: MIT (`sbase/LICENSE`); `sbase/SHA256SUMS` lists each file with the hash of
-upstream's copy (the lint keeps upstream's headers for the files listed there). The port (`port/`, the mmps, `gen_tools.sh`) is
-Phorepoc's, EPL-2.0 OR GPL-2.0-or-later. Nothing under the GPL is built.
+`sbase/` is sbase's own code, unmodified: MIT (`sbase/LICENSE`). `sbase/SHA256SUMS` lists each file with the hash of
+upstream's copy; the lint accepts upstream's headers for those files only while they still match. The port (`port/`,
+the mmps, `gen_tools.sh`) is Phorepoc's, EPL-2.0 OR GPL-2.0-or-later. Nothing under the GPL is built.
 
 ## Layout
 
