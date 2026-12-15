@@ -48,8 +48,8 @@ char *phe_quote_arg(const char *a)
 	if (!q)
 		return 0;
 	for (i = 0; i < n && plain; i++)
-		if (a[i] == ' ' || a[i] == '\t' || a[i] == '"')
-			plain = 0;
+		if (a[i] == ' ' || a[i] == '\t' || a[i] == '"' || a[i] == '<' || a[i] == '>')
+			plain = 0;	/* an unquoted < or > is a redirection to the child's startup (libc ucrt0.cpp) */
 	if (plain) {
 		memcpy(q, a, n + 1);
 		return q;
