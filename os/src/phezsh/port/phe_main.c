@@ -18,6 +18,7 @@ static void mount_points(void)
 {
 	char drive[] = "A:\\", point[] = "C:\\mnt\\a";
 	char c;
+	int i;
 
 	mkdir("C:\\mnt", 0755);
 	for (c = 'a'; c <= 'z'; c++) {
@@ -30,6 +31,15 @@ static void mount_points(void)
 		} else {
 			rmdir(point);		/* only an empty one: a mount point, never a folder of someone's files */
 		}
+	}
+	/* /dev: the backend opens /dev/null and /dev/zero as devices (backend_board/fdesc.cpp); C:\dev holds an empty
+	 * file of each name so that ls /dev lists them (the tools' stat reports them as character devices) */
+	mkdir("C:\\dev", 0755);
+	for (i = 0; i < 2; i++) {
+		static const char *const dev[2] = { "C:\\dev\\null", "C:\\dev\\zero" };
+		int fd = open(dev[i], O_WRONLY | O_CREAT, 0666);	/* the native name: a file, not the device */
+		if (fd >= 0)
+			close(fd);
 	}
 }
 

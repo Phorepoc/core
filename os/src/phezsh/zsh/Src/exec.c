@@ -475,6 +475,7 @@ execcursh(Estate state, int do_exec)
  * table over); the ones zsh keeps for itself (FDT_INTERNAL: pipe ends, saved copies) are
  * closed in the child as a forked child would close them, else a reader never sees EOF.
  * in/out (when nonzero) become the child's fds 0/1. Returns the pid, or -1. */
+static int phe_close_in_child = -1;	/* execcmd_exec: its close_if_forked, for the spawn */
 static pid_t
 phe_spawn_argv(char **argv, int in, int out)
 {
@@ -486,6 +487,11 @@ phe_spawn_argv(char **argv, int in, int out)
     for (i = 3; i <= max_zsh_fd; i++)
 	if (fdtable[i] == FDT_INTERNAL && i != in && i != out)
 	    posix_spawn_file_actions_addclose(&fa, i);
+    /* the fd a forked child closes (execcmd_fork: close_if_forked, the read end of the pipe the
+     * child writes into); kept, the pipe never lost its reader, and `yes | head` never ended */
+    if (phe_close_in_child > 2 && phe_close_in_child != in && phe_close_in_child != out &&
+	(phe_close_in_child > max_zsh_fd || fdtable[phe_close_in_child] != FDT_INTERNAL))
+	posix_spawn_file_actions_addclose(&fa, phe_close_in_child);
     r = phe_spawn(&pid, argv[0], argv, environ, &fa, in, out);	/* port/phe_spawn.c: fds 0-2, quoting */
     posix_spawn_file_actions_destroy(&fa);
     if (r) {
@@ -3064,7 +3070,9 @@ execcmd_exec(Estate state, Execcmd_params eparams,
 	    struct timeval bgtime;
 	    pid_t pid;
 	    gettimeofday(&bgtime, NULL);
+	    phe_close_in_child = close_if_forked;
 	    pid = phe_reexec(state->prog, eparams->beg, input, output);
+	    phe_close_in_child = -1;
 	    if (pid < 0) {
 		lastval = 1;
 		errflag |= ERRFLAG_ERROR;
@@ -4365,7 +4373,9 @@ execcmd_exec(Estate state, Execcmd_params eparams,
 		struct timeval bgtime;
 		pid_t pid;
 		gettimeofday(&bgtime, NULL);
+		phe_close_in_child = close_if_forked;
 		pid = phe_spawn_cmd(args, cflags, input, output);
+		phe_close_in_child = -1;
 		if (pid > 0)
 		    addproc(pid, text, 0, &bgtime, -1, -1);
 		else

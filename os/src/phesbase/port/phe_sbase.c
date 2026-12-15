@@ -276,14 +276,33 @@ static unsigned int path_ino(const char *path)
 	return h ? h : 1;
 }
 
+/* /dev/null and /dev/zero are the backend's devices (backend_board/fdesc.cpp) under any name for them: the same
+ * normalised path, so the same hash */
+static int is_device(const char *path)
+{
+	static unsigned int dev_null, dev_zero;
+	unsigned int h = path_ino(path);
+
+	if (!dev_null) {
+		dev_null = path_ino("/dev/null");
+		dev_zero = path_ino("/dev/zero");
+	}
+	return h == dev_null ? (1 << 8) | 3 : h == dev_zero ? (1 << 8) | 5 : 0;	/* Linux's numbers, as the backend's fstat */
+}
+
 int phe_stat(const char *path, struct stat *st)
 {
-	int r = stat(path, st);
+	int r = stat(path, st), dev;
 
 	if (r == 0 && st->st_ino == 0)
 		st->st_ino = path_ino(path);
 	if (r == 0 && S_ISDIR(st->st_mode))
 		st->st_size = 0;			/* undefined for a drive root (/mnt/e): a size means nothing for a folder here */
+	if (r == 0 && !S_ISDIR(st->st_mode) && (dev = is_device(path)) != 0) {
+		st->st_mode = S_IFCHR | 0666;		/* the backend's devices; C:/dev holds their names (zsh) */
+		st->st_rdev = dev;
+		st->st_size = 0;
+	}
 	if (r == 0 && st->st_blocks == 0 && st->st_size > 0)
 		st->st_blocks = (st->st_size + 511) / 512;	/* 0 in P.I.P.S.: du counts 512-byte blocks */
 	return r;
@@ -291,12 +310,17 @@ int phe_stat(const char *path, struct stat *st)
 
 int phe_lstat(const char *path, struct stat *st)
 {
-	int r = lstat(path, st);
+	int r = lstat(path, st), dev;
 
 	if (r == 0 && st->st_ino == 0)
 		st->st_ino = path_ino(path);
 	if (r == 0 && S_ISDIR(st->st_mode))
 		st->st_size = 0;			/* undefined for a drive root (/mnt/e): a size means nothing for a folder here */
+	if (r == 0 && !S_ISDIR(st->st_mode) && (dev = is_device(path)) != 0) {
+		st->st_mode = S_IFCHR | 0666;		/* the backend's devices; C:/dev holds their names (zsh) */
+		st->st_rdev = dev;
+		st->st_size = 0;
+	}
 	if (r == 0 && st->st_blocks == 0 && st->st_size > 0)
 		st->st_blocks = (st->st_size + 511) / 512;	/* 0 in P.I.P.S.: du counts 512-byte blocks */
 	return r;

@@ -131,7 +131,7 @@ extern pid_t phe_fork_pid;
 #define mktime		phe_mktime
 #define strftime	phe_strftime		/* the POSIX locale (phe_strftime.c): P.I.P.S. printed garbage */
 #define stat(p, s)	phe_stat(p, s)		/* st_ino 0 in P.I.P.S.: a hash of the full path instead */
-#define lstat(p, s)	phe_lstat(p, s)
+#define lstat		phe_lstat		/* object-like: ls calls (follow ? stat : lstat)(path, &st) */
 #define openat		phe_openat
 #define fstatat		phe_fstatat
 #define faccessat	phe_faccessat

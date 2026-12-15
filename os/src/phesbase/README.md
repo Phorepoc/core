@@ -62,4 +62,9 @@ code keeps the drive form, which it may hand to the file server.
 
 `/mnt` is `C:\mnt`: as on Unix, a mount point is an empty directory on the root file system. zsh keeps one per drive
 that is present when it starts (`../phezsh/port/phe_main.c`), so `ls /mnt` lists the drives and `cd ..` from `/mnt/e`
-lands in `/mnt`. Not there yet: `/dev` beyond `/dev/null`.
+lands in `/mnt`.
+
+`/dev/null` and `/dev/zero` are devices of the libc backend (`toolchain/shims/backend_board/fdesc.cpp`, with Linux's
+device numbers in `fstat`); zsh keeps an empty file of each name in `C:/dev` so that `ls /dev` lists them, and the
+tools' `stat` reports them as character devices. A writer whose pipe has lost its reader ends as `SIGPIPE` ends it on
+Unix (`yes | head`), also in a program that never set up signals (`upipedesc.cpp`).
