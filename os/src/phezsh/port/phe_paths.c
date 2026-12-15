@@ -60,3 +60,19 @@ char *phe_getcwd(char *buf, size_t size)
 	memcpy(buf, out, len);
 	return buf;
 }
+
+#undef gethostname
+
+/* the host name, or "localhost" when the system has none to give (no network connection) */
+int phe_gethostname(char *name, size_t size)
+{
+	if (!name || !size) {
+		errno = EFAULT;
+		return -1;
+	}
+	if (gethostname(name, size) == 0 && name[0])
+		return 0;
+	strncpy(name, "localhost", size);
+	name[size - 1] = 0;
+	return 0;
+}

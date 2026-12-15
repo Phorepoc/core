@@ -12,3 +12,7 @@
 /* getcwd in the Unix tree (/tmp, /mnt/e/...): port/phe_paths.c */
 char *phe_getcwd(char *, size_t);
 #define getcwd phe_getcwd
+/* gethostname: P.I.P.S. asks the socket server over the default connection and fails without one, leaving the buffer
+ * as it was (zsh never checks: %m in the prompt printed 260 bytes of heap garbage). port/phe_paths.c */
+int phe_gethostname(char *, size_t);
+#define gethostname phe_gethostname
