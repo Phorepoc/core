@@ -1,0 +1,28 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
+
+// phesbase.mmp -- sbase's shared code (libutil + libutf, MIT, sbase/LICENSE) + the port (port/phe_sbase.c: the
+// POSIX 2008 calls the P.I.P.S. libc lacks; zsh's phe_spawn for fork+exec): the static library every tool links.
+TARGET			phesbase.lib
+TARGETTYPE		lib
+
+OS_LAYER_SYSTEMINCLUDE_SYMBIAN
+OS_LAYER_LIBC_SYSTEMINCLUDE
+USERINCLUDE		port
+USERINCLUDE		sbase
+
+SOURCEPATH		sbase/libutil
+SOURCE			concat.c confirm.c cp.c crypt.c ealloc.c enmasse.c eprintf.c eregcomp.c estrtod.c fnck.c fshut.c
+SOURCE			getlines.c human.c linecmp.c md5.c memmem.c mkdirp.c mode.c parseoffset.c putword.c reallocarray.c
+SOURCE			recurse.c rm.c sha1.c sha224.c sha256.c sha384.c sha512-224.c sha512-256.c sha512.c strcasestr.c
+SOURCE			strlcat.c strlcpy.c strnsubst.c strsep.c strtonum.c unescape.c writeall.c
+SOURCEPATH		sbase/libutf
+SOURCE			fgetrune.c fputrune.c isalnumrune.c isalpharune.c isblankrune.c iscntrlrune.c isdigitrune.c
+SOURCE			isgraphrune.c isprintrune.c ispunctrune.c isspacerune.c istitlerune.c isxdigitrune.c lowerrune.c
+SOURCE			rune.c runetype.c upperrune.c utf.c utftorunestr.c
+SOURCEPATH		port
+SOURCE			phe_sbase.c phe_strftime.c phe_tz.cpp
+SOURCEPATH		../phezsh/port
+SOURCE			phe_spawn.c phe_tty.cpp phe_debug.cpp
+SOURCEPATH		../phetty
+SOURCE			pheclient.cpp

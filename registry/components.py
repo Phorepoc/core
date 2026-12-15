@@ -164,6 +164,9 @@ _XDOM = dict(flags=["-I" + os.path.join(EPOC32_ROOT, "include/xml/dom"), _KEEPNU
 _WRTXML = dict(_XDOM, flags=_XDOM["flags"] + [a for d in ("stdapis/libxml2", "xml/utils") for a in ("-idirafter", os.path.join(EPOC32_ROOT, "include", d))])
 
 
+# the sbase tools built for zsh (os/src/phesbase/gen_tools.sh TOOLS, same order: UID3 = 0xE7017000 + the index)
+SBASE_TOOLS = ["ls", "cat", "head", "tail", "cp", "mv", "rm", "mkdir", "rmdir", "wc", "grep", "sort", "uniq", "cut", "tr", "touch", "du", "tee", "sed", "find", "basename", "dirname", "env", "sleep", "date", "od", "cmp", "seq", "nl", "rev", "xargs", "which", "chmod", "ln", "md5sum", "sha256sum", "cksum", "split", "paste", "fold", "strings", "expr", "echo", "printf", "true", "false", "pwd", "yes"]
+
 COMPONENTS = {
     # --- tier 1: euser-only leaves ------------------------------------------
     "palette": dict(mmp=f"{G}/graphicsdeviceinterface/colourpalette/group/palette.mmp"),
@@ -1842,6 +1845,14 @@ COMPONENTS = {
     "pheshellsel": dict(mmp=os.path.join(OS_ROOT, "src/pheshellsel/pheshellsel.mmp")),   # UI shell selector at boot (S^3 / S^4, dev menu key 1/6)
     # zsh 5.9.2 on the P.I.P.S. libc (os/src/phezsh/README.md): zsh.exe; no fork, externals via posix_spawn
     "phezsh": dict(mmp=os.path.join(OS_ROOT, "src/phezsh/phezsh.mmp"), rom="zsh.exe", defs=["__SOFTFP="], cdriver=True),
+    # sbase (suckless, MIT) for zsh: ls, cat, grep ... one exe per tool (os/src/phesbase/README.md); the shared code +
+    # the POSIX 2008 shim (port/phe_sbase.h, force-included: sbase/ stays upstream) = phesbase.lib
+    "phesbase": dict(mmp=os.path.join(OS_ROOT, "src/phesbase/phesbase.mmp"), defs=["__SOFTFP="], cdriver=True,
+                     flags=["-include", os.path.join(OS_ROOT, "src/phesbase/port/phe_sbase.h")]),
+    **{"phesb_" + _t: dict(mmp=os.path.join(OS_ROOT, f"src/phesbase/tools/{_t}.mmp"), rom=f"{_t}.exe",
+                           defs=["__SOFTFP="], cdriver=True,
+                           flags=["-include", os.path.join(OS_ROOT, "src/phesbase/port/phe_sbase.h")])
+       for _t in SBASE_TOOLS},
     "mixtest": dict(mmp=os.path.join(OS_ROOT, "src/mixtest/mixtest.mmp"), test=True),
     # OURS (audio V0): volume keys -> master volume (P&S KPhAudioMasterVolume, applied by the mixer on the real channel)
     "phvolume": dict(mmp=os.path.join(OS_ROOT, "src/phvolume/phvolume.mmp")),
