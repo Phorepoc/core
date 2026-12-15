@@ -31,9 +31,6 @@
 #include <sys/types.h>
 #include <sys/wait.h>
 
-/* the device numbers the libc backend gives /dev/null and /dev/zero (backend_board/inc/fdesc.h: Linux's) */
-#define PHE_DEV_NULL	((1 << 8) | 3)
-#define PHE_DEV_ZERO	((1 << 8) | 5)
 
 void phe_tty_adopt(int pid);				/* phe_tty.cpp */
 void phe_debug(const char *fmt, int a, int b);		/* phe_debug.cpp */
@@ -158,9 +155,13 @@ int phe_spawn(pid_t *pid, const char *path, char *const argv[], char *const envp
 			/* /dev/null and /dev/zero (backend_board/fdesc.cpp: Linux's numbers in st_rdev; the terminal, also a
 			 * character device to P.I.P.S., has none and reaches the child through phettyd). The libc hands a child
 			 * files and pipes only, so the child opens the device by name: `tr < /dev/zero` read the terminal. */
-			else if (fr == 0 && S_ISCHR(st.st_mode) && (st.st_rdev == PHE_DEV_NULL || st.st_rdev == PHE_DEV_ZERO))
-				posix_spawn_file_actions_addopen(fa, i, st.st_rdev == PHE_DEV_NULL ? "/dev/null" : "/dev/zero",
-								 i == 0 ? O_RDONLY : O_WRONLY, 0);
+			else if (fr == 0 && S_ISCHR(st.st_mode) && (st.st_rdev >> 8) == 1) {
+				static const char *const dev[10] = { [3] = "/dev/null", [5] = "/dev/zero",
+								     [8] = "/dev/random", [9] = "/dev/urandom" };
+				int m = st.st_rdev & 0xff;
+				if (m < 10 && dev[m])
+					posix_spawn_file_actions_addopen(fa, i, dev[m], i == 0 ? O_RDONLY : O_WRONLY, 0);
+			}
 		}
 		phe_debug("PH: [zsh] spawn: fd %d <- %d", i, src);
 		if (src >= 0)

@@ -302,10 +302,25 @@ inline CFileDescBase* CFileDescBase::Dup ()
 // so st_rdev is what tells them from the terminal). /dev/null: CFileDescBase's own null behaviour.
 const TInt KPheDevNull = (1 << 8) | 3;
 const TInt KPheDevZero = (1 << 8) | 5;
+const TInt KPheDevRandom = (1 << 8) | 8;
+const TInt KPheDevURandom = (1 << 8) | 9;
 NONSHARABLE_CLASS(CPheNullDesc) : public CFileDescBase
 	{
 public:
 	virtual TInt FStat(struct stat* st);
+	};
+// PHE: /dev/random and /dev/urandom -- the kernel's cryptographically strong generator (Math::Random, 256-bit DRBG).
+// /dev/urandom never waits (Math::Random); /dev/random waits until the generator is seeded (Math::RandomL leaves
+// KErrNotReady until then), as Linux's does. Writes are taken and dropped.
+NONSHARABLE_CLASS(CPheRandomDesc) : public CFileDescBase
+	{
+public:
+	CPheRandomDesc(TBool aBlocking) : iBlocking(aBlocking) {}
+	virtual void Read(TDes8& aDesc, TRequestStatus& aStatus);
+	virtual TInt ReadCompletion(TDes8& aDesc, TInt aStatus);
+	virtual TInt FStat(struct stat* st);
+private:
+	TBool iBlocking;
 	};
 // PHE: /dev/zero -- reads fill the buffer with zero bytes; writes are taken, as /dev/null takes them
 NONSHARABLE_CLASS(CPheZeroDesc) : public CFileDescBase

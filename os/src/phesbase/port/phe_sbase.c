@@ -276,18 +276,23 @@ static unsigned int path_ino(const char *path)
 	return h ? h : 1;
 }
 
-/* /dev/null and /dev/zero are the backend's devices (backend_board/fdesc.cpp) under any name for them: the same
- * normalised path, so the same hash */
+/* /dev/null, /dev/zero, /dev/random and /dev/urandom are the backend's devices (backend_board/fdesc.cpp) under any
+ * name for them: the same normalised path, so the same hash. Linux's numbers, as the backend's fstat. */
 static int is_device(const char *path)
 {
-	static unsigned int dev_null, dev_zero;
+	static const char *const name[4] = { "/dev/null", "/dev/zero", "/dev/random", "/dev/urandom" };
+	static const int minor[4] = { 3, 5, 8, 9 };
+	static unsigned int hash[4];
 	unsigned int h = path_ino(path);
+	int i;
 
-	if (!dev_null) {
-		dev_null = path_ino("/dev/null");
-		dev_zero = path_ino("/dev/zero");
+	for (i = 0; i < 4; i++) {
+		if (!hash[i])
+			hash[i] = path_ino(name[i]);
+		if (h == hash[i])
+			return (1 << 8) | minor[i];
 	}
-	return h == dev_null ? (1 << 8) | 3 : h == dev_zero ? (1 << 8) | 5 : 0;	/* Linux's numbers, as the backend's fstat */
+	return 0;
 }
 
 int phe_stat(const char *path, struct stat *st)

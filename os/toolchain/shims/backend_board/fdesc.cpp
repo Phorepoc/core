@@ -25,6 +25,7 @@
 #include <c32comm.h>
 #include <sys/stat.h>
 #include <limits.h> //for LLONG_MAX and INT_MAX
+#include <e32math.h>		// PHE: Math::Random for /dev/random
 #ifdef SYMBIAN_OE_LIBRT
 #include <sys/shm.h>
 #endif// SYMBIAN_OE_LIBRT
@@ -68,6 +69,10 @@ CFileDescBase* CFileDescBase::Open(const wchar_t* name, int mode, int perms, TIn
 	else if((WcsCmp(name, L"NUL:") == 0) || (WcsCmp(name, L"/dev/null") == 0))   // PHE: /dev/null is the null device too (Unix code opens it; the path used to be resolved on C: and not found)
 		{
 		ret = new CPheNullDesc;
+		}
+	else if(WcsCmp(name, L"/dev/random") == 0 || WcsCmp(name, L"/dev/urandom") == 0)   // PHE: the kernel's CSPRNG
+		{
+		ret = new CPheRandomDesc(WcsCmp(name, L"/dev/random") == 0);
 		}
 	else if(WcsCmp(name, L"/dev/zero") == 0)   // PHE: the zero device (dd, head -c from /dev/zero)
 		{
@@ -243,6 +248,37 @@ TInt CPheZeroDesc::FStat (struct stat *st)
 	{
 	CFileDescBase::FStat(st);
 	st->st_rdev = KPheDevZero;
+	return KErrNone;
+	}
+
+// PHE: /dev/random, /dev/urandom
+void CPheRandomDesc::Read (TDes8& aBuf, TRequestStatus& aStatus)
+	{
+	aBuf.SetLength(aBuf.MaxLength());
+	if (iBlocking)
+		{
+		for (;;)
+			{
+			TRAPD(err, Math::RandomL(aBuf));
+			if (err == KErrNone)
+				break;
+			User::After(100000);	// not seeded yet: wait, as Linux's /dev/random does
+			}
+		}
+	else
+		Math::Random(aBuf);
+	Complete(aStatus,KErrNone);
+	}
+
+TInt CPheRandomDesc::ReadCompletion (TDes8& aBuf, TInt aStatus)
+	{
+	return (aStatus == KErrNone) ? aBuf.Length() : aStatus;
+	}
+
+TInt CPheRandomDesc::FStat (struct stat *st)
+	{
+	CFileDescBase::FStat(st);
+	st->st_rdev = iBlocking ? KPheDevRandom : KPheDevURandom;
 	return KErrNone;
 	}
 
