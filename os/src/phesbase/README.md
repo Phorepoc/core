@@ -52,7 +52,12 @@ The tool list is `TOOLS` in `gen_tools.sh` and `SBASE_TOOLS` in `registry/compon
 - zsh (`../phezsh/port`): `phe_spawn` passes `PHE_CWD`; zsh starts in `PHE_CWD`, else on `C:\` (`/tmp` = `C:\tmp`), and
   imports `envp` the same way.
 
-## Paths
+## Paths: one Unix tree
 
-zsh's `/` is the root of the current drive, `C:` unless started elsewhere. Other drives are reached as `e:/...` in
-arguments (`ls -l e:/`). zsh's own `cd e:/` does not understand drive letters yet.
+As WSL has it: `/` is `C:` (the system drive: `/tmp`, `/home`), and each drive is mounted at `/mnt/<letter>` (`/mnt/e` =
+the memory card, `/mnt/z` = the ROM, `/mnt/c` = `/`). The libc backend resolves these names for every program
+(`toolchain/shims/backend_board/utilityfuns.cpp`, `GetFullPath`); drive names (`E:/x`, `E:\x`) still work. zsh and the
+tools also answer `getcwd()` this way (`../phezsh/port/phe_paths.c`), so `pwd` and `$PWD` say `/mnt/e/Music`; native
+code keeps the drive form, which it may hand to the file server.
+
+Not there yet: `/mnt` itself (no listing of the drives; `cd ..` from `/mnt/e` stays there) and `/dev` beyond `/dev/null`.

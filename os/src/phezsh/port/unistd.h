@@ -8,3 +8,7 @@
 #undef optind
 #undef opterr
 #undef optopt
+
+/* getcwd in the Unix tree (/tmp, /mnt/e/...): port/phe_paths.c */
+char *phe_getcwd(char *, size_t);
+#define getcwd phe_getcwd

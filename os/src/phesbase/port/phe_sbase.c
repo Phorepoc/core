@@ -42,6 +42,7 @@
 #undef main
 #undef stat
 #undef mknod
+#undef getcwd
 #undef localtime
 #undef mktime
 #undef lstat
@@ -76,6 +77,17 @@ int main(int argc, char *argv[], char *envp[])
 		cwd = getenv("PWD");
 	if (cwd && *cwd)
 		chdir(cwd);
+	/* argv[0] is the exe's full Symbian name (Z:\sys\bin\ls.exe): messages name the tool as Unix does ("ls: ...") */
+	if (argc > 0 && argv[0]) {
+		char *b = argv[0], *p, *dot;
+		for (p = argv[0]; *p; p++)
+			if (*p == '\\' || *p == '/' || *p == ':')
+				b = p + 1;
+		dot = strrchr(b, '.');
+		if (dot && (!strcmp(dot, ".exe") || !strcmp(dot, ".EXE")))
+			*dot = 0;
+		argv[0] = b;
+	}
 	return phe_tool_main(argc, argv);
 }
 
@@ -223,11 +235,16 @@ static unsigned int path_ino(const char *path)
 	int n = 0, i;
 	char *p, *tok;
 
+	/* the same drive the backend picks (backend_board/utilityfuns.cpp): /mnt/<x>/... = X:, any other /... = C: */
 	if (path[0] && path[1] == ':') {
 		snprintf(full, sizeof full, "%s", path);
-	} else if (path[0] == '/' || path[0] == '\\') {
+	} else if (!strncmp(path, "/mnt/", 5) && isalpha((unsigned char)path[5]) && (!path[6] || path[6] == '/')) {
+		snprintf(full, sizeof full, "%c:/%s", path[5], path + 6);
+	} else if (path[0] == '/') {
+		snprintf(full, sizeof full, "C:%s", path);
+	} else if (path[0] == '\\') {
 		char cwd[PATH_MAX];
-		if (!getcwd(cwd, sizeof cwd) || cwd[1] != ':')
+		if (!getcwd(cwd, sizeof cwd) || cwd[1] != ':')	/* the libc's own: the drive form */
 			strcpy(cwd, "C:");
 		snprintf(full, sizeof full, "%c:%s", cwd[0], path);
 	} else {

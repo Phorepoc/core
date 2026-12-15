@@ -23,6 +23,6 @@ SOURCE			rune.c runetype.c upperrune.c utf.c utftorunestr.c
 SOURCEPATH		port
 SOURCE			phe_sbase.c phe_strftime.c phe_tz.cpp
 SOURCEPATH		../phezsh/port
-SOURCE			phe_spawn.c phe_tty.cpp phe_debug.cpp
+SOURCE			phe_spawn.c phe_paths.c phe_tty.cpp phe_debug.cpp
 SOURCEPATH		../phetty
 SOURCE			pheclient.cpp
