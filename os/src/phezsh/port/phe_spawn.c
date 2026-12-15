@@ -13,7 +13,9 @@
  *   - in/out (> 0) are given fds that become the child's 0/1 instead;
  *   - zsh walks $path and asks for "<dir>/<name>"; the loader knows no such folders (every program is found by name
  *     in sys/bin), so a failed "<dir>/<name>" is tried once more as "<name>";
- *   - the child joins this process's tty (phestdio routes its stdio there).
+ *   - the child joins this process's tty (phestdio routes its stdio there);
+ *   - it learns this process's directory: a P.I.P.S. process starts in its own private folder, and $PWD ("/tmp") has
+ *     no drive, so PHE_CWD = getcwd() ("C:\tmp") goes into its environment (phesbase's tools start there).
  *
  * execve: EKA2 cannot replace a process image in place, so "exec" = start the program as a new process with the same
  * fds, wait for it and leave with its status. The pid changes; a parent waiting for this process still sees the
@@ -107,6 +109,31 @@ static int spawn_quoted(pid_t *pid, const char *path, const posix_spawn_file_act
 	return r;
 }
 
+/* envp + PHE_CWD=<this process's directory> (any older PHE_CWD left out); malloc'd, 0 = use envp as it is */
+static char **with_cwd(char *const envp[], char **entry)
+{
+	char cwd[512], **e;
+	int n = 0, i, o = 0;
+
+	*entry = 0;
+	if (!getcwd(cwd, sizeof cwd))
+		return 0;
+	while (envp && envp[n])
+		n++;
+	if (!(e = malloc((n + 2) * sizeof *e)) || !(*entry = malloc(strlen(cwd) + 9))) {
+		free(e);
+		return 0;
+	}
+	strcpy(*entry, "PHE_CWD=");
+	strcat(*entry, cwd);
+	for (i = 0; i < n; i++)
+		if (strncmp(envp[i], "PHE_CWD=", 8))
+			e[o++] = envp[i];
+	e[o++] = *entry;
+	e[o] = 0;
+	return e;
+}
+
 int phe_spawn(pid_t *pid, const char *path, char *const argv[], char *const envp[], posix_spawn_file_actions_t *fa,
 	      int in, int out)
 {
@@ -129,9 +156,15 @@ int phe_spawn(pid_t *pid, const char *path, char *const argv[], char *const envp
 		if (src >= 0)
 			posix_spawn_file_actions_adddup2(fa, src, i);
 	}
-	r = spawn_quoted(pid, path, fa, argv, envp);
-	if (r && strchr(path, '/'))
-		r = spawn_quoted(pid, strrchr(path, '/') + 1, fa, argv, envp);
+	{
+		char *entry, **e = with_cwd(envp, &entry);
+		char *const *env = e ? e : envp;
+		r = spawn_quoted(pid, path, fa, argv, env);
+		if (r && strchr(path, '/'))
+			r = spawn_quoted(pid, strrchr(path, '/') + 1, fa, argv, env);
+		free(e);
+		free(entry);
+	}
 	for (i = 0; i < 3; i++)
 		if (tmp[i] >= 0)
 			close(tmp[i]);
