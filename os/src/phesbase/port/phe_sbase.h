@@ -130,7 +130,11 @@ extern pid_t phe_fork_pid;
 #define localtime	phe_localtime		/* the libc panics without a time zone server: UTC then */
 #define mktime		phe_mktime
 #define strftime	phe_strftime		/* the POSIX locale (phe_strftime.c): P.I.P.S. printed garbage */
-#define stat(p, s)	phe_stat(p, s)		/* st_ino 0 in P.I.P.S.: a hash of the full path instead */
+/* stat: st_ino 0 in P.I.P.S. (a hash of the full path instead), devices. Not a macro: an object-like one would rename
+ * struct stat too, and a function-like one missed ls's (follow ? stat : lstat)(path, &st), which ls -L takes. An asm
+ * label binds every call of stat to phe_stat; phe_sbase.c reaches the libc's through phe_libc_stat. */
+int stat(const char *, struct stat *) __asm__("phe_stat");
+int phe_libc_stat(const char *, struct stat *) __asm__("stat");
 #define lstat		phe_lstat		/* object-like: ls calls (follow ? stat : lstat)(path, &st) */
 #define openat		phe_openat
 #define fstatat		phe_fstatat

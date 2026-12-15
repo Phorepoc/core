@@ -40,7 +40,6 @@
 #undef dirname
 #undef fork
 #undef main
-#undef stat
 #undef mknod
 #undef getcwd
 #undef localtime
@@ -297,7 +296,7 @@ static int is_device(const char *path)
 
 int phe_stat(const char *path, struct stat *st)
 {
-	int r = stat(path, st), dev;
+	int r = phe_libc_stat(path, st), dev;
 
 	if (r == 0 && st->st_ino == 0)
 		st->st_ino = path_ino(path);
