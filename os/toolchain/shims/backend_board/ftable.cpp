@@ -404,6 +404,26 @@ TInt CFileTable::DupFd(TInt aFid1, TInt aFid2)
 
 int CFileTable::open (const wchar_t* name, int mode, int perms, int& anErrno)
 	{
+	// PHE: /dev/tty is the process's terminal: a new descriptor for the one its standard streams use (the first of
+	// stdin, stderr, stdout that is a character device without a device number -- /dev/null and friends have one).
+	// No terminal: ENXIO, as POSIX has it.
+	if (WcsCmp(name, L"/dev/tty") == 0)
+		{
+		static const int KStd[3] = { 0, 2, 1 };
+		for (int i = 0; i < 3; i++)
+			{
+			CFileDescBase* d;
+			struct stat st;
+			memset(&st, 0, sizeof st);
+			if (At(KStd[i], d) == KErrNone && d && d->FStat(&st) == KErrNone && S_ISCHR(st.st_mode) && st.st_rdev == 0)
+				{
+				TInt nfd = Dup(KStd[i]);
+				return nfd < 0 ? MapError(nfd, anErrno) : nfd;
+				}
+			}
+		anErrno = ENXIO;
+		return -1;
+		}
 	int fd=Reserve();
 	TInt err=fd;
 	if (fd>=0)

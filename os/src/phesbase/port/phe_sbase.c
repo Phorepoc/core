@@ -279,17 +279,17 @@ static unsigned int path_ino(const char *path)
  * name for them: the same normalised path, so the same hash. Linux's numbers, as the backend's fstat. */
 static int is_device(const char *path)
 {
-	static const char *const name[4] = { "/dev/null", "/dev/zero", "/dev/random", "/dev/urandom" };
-	static const int minor[4] = { 3, 5, 8, 9 };
-	static unsigned int hash[4];
+	static const char *const name[5] = { "/dev/null", "/dev/zero", "/dev/random", "/dev/urandom", "/dev/tty" };
+	static const int dev[5] = { (1 << 8) | 3, (1 << 8) | 5, (1 << 8) | 8, (1 << 8) | 9, (5 << 8) | 0 };
+	static unsigned int hash[5];
 	unsigned int h = path_ino(path);
 	int i;
 
-	for (i = 0; i < 4; i++) {
+	for (i = 0; i < 5; i++) {
 		if (!hash[i])
 			hash[i] = path_ino(name[i]);
 		if (h == hash[i])
-			return (1 << 8) | minor[i];
+			return dev[i];
 	}
 	return 0;
 }

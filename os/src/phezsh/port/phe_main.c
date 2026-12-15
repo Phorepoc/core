@@ -32,11 +32,12 @@ static void mount_points(void)
 			rmdir(point);		/* only an empty one: a mount point, never a folder of someone's files */
 		}
 	}
-	/* /dev: the backend opens /dev/null, /dev/zero, /dev/random and /dev/urandom as devices (backend_board/fdesc.cpp); C:\dev holds an empty
+	/* /dev: the backend opens /dev/null, /dev/zero, /dev/random, /dev/urandom and /dev/tty as devices (backend_board/fdesc.cpp); C:\dev holds an empty
 	 * file of each name so that ls /dev lists them (the tools' stat reports them as character devices) */
 	mkdir("C:\\dev", 0755);
-	for (i = 0; i < 4; i++) {
-		static const char *const dev[4] = { "C:\\dev\\null", "C:\\dev\\zero", "C:\\dev\\random", "C:\\dev\\urandom" };
+	for (i = 0; i < 5; i++) {
+		static const char *const dev[5] = { "C:\\dev\\null", "C:\\dev\\zero", "C:\\dev\\random", "C:\\dev\\urandom",
+						    "C:\\dev\\tty" };
 		int fd = open(dev[i], O_WRONLY | O_CREAT, 0666);	/* the native name: a file, not the device */
 		if (fd >= 0)
 			close(fd);
