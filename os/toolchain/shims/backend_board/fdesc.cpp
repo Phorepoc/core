@@ -67,7 +67,11 @@ CFileDescBase* CFileDescBase::Open(const wchar_t* name, int mode, int perms, TIn
 		}
 	else if((WcsCmp(name, L"NUL:") == 0) || (WcsCmp(name, L"/dev/null") == 0))   // PHE: /dev/null is the null device too (Unix code opens it; the path used to be resolved on C: and not found)
 		{
-		ret = new CFileDescBase;
+		ret = new CPheNullDesc;
+		}
+	else if(WcsCmp(name, L"/dev/zero") == 0)   // PHE: the zero device (dd, head -c from /dev/zero)
+		{
+		ret = new CPheZeroDesc;
 		}
 	else if((WcsCmp(name, L"TMP:") == 0) || (mode & O_TMPFILE))
 		{	
@@ -222,6 +226,33 @@ void CFileDescBase::Read (TDes8& aBuf, TRequestStatus& aStatus)
 	}
 
 void CFileDescBase::ReadCancel() {}
+
+// PHE: /dev/zero
+void CPheZeroDesc::Read (TDes8& aBuf, TRequestStatus& aStatus)
+	{
+	aBuf.FillZ(aBuf.MaxLength());
+	Complete(aStatus,KErrNone);
+	}
+
+TInt CPheZeroDesc::ReadCompletion (TDes8& aBuf, TInt aStatus)
+	{
+	return (aStatus == KErrNone) ? aBuf.Length() : aStatus;	// the bytes read (0 would be end of file)
+	}
+
+TInt CPheZeroDesc::FStat (struct stat *st)
+	{
+	CFileDescBase::FStat(st);
+	st->st_rdev = KPheDevZero;
+	return KErrNone;
+	}
+
+// PHE: /dev/null
+TInt CPheNullDesc::FStat (struct stat *st)
+	{
+	CFileDescBase::FStat(st);
+	st->st_rdev = KPheDevNull;
+	return KErrNone;
+	}
 
 TInt CFileDescBase::ReadCompletion (TDes8& /*aBuf*/, TInt aStatus)
 	{

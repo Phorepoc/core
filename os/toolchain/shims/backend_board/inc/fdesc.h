@@ -298,6 +298,24 @@ inline CFileDescBase* CFileDescBase::Dup ()
 	{ iDupCount += 1; return this; }
 
 
+// PHE: the devices under /dev, with Linux's device numbers in fstat (isatty() is "a character device" in P.I.P.S.,
+// so st_rdev is what tells them from the terminal). /dev/null: CFileDescBase's own null behaviour.
+const TInt KPheDevNull = (1 << 8) | 3;
+const TInt KPheDevZero = (1 << 8) | 5;
+NONSHARABLE_CLASS(CPheNullDesc) : public CFileDescBase
+	{
+public:
+	virtual TInt FStat(struct stat* st);
+	};
+// PHE: /dev/zero -- reads fill the buffer with zero bytes; writes are taken, as /dev/null takes them
+NONSHARABLE_CLASS(CPheZeroDesc) : public CFileDescBase
+	{
+public:
+	virtual void Read(TDes8& aDesc, TRequestStatus& aStatus);
+	virtual TInt ReadCompletion(TDes8& aDesc, TInt aStatus);
+	virtual TInt FStat(struct stat* st);
+	};
+
 NONSHARABLE_CLASS(CTtyDesc) : public CFileDescBase
 /*
 Abstraction of a teletype device, which will be used for
