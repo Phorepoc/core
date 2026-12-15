@@ -3750,6 +3750,30 @@ execcmd_exec(Estate state, Execcmd_params eparams,
 	    (((is_builtin || is_shfunc) && output) ||
 	     (!is_cursh && (last1 != 1 || nsigtrapped || havefiles() ||
 			    fdtable_flocks)))) {
+#ifdef PHE_NO_FORK
+	    {
+		/* Phorepoc: a ( subshell ) or a builtin with its output piped runs in a re-exec'd zsh, as the
+		 * pipeline stages above do (it sees the exported environment only) */
+		struct timeval bgtime;
+		pid_t pid;
+		if (!text)
+		    text = getjobtext(state->prog, eparams->beg);
+		gettimeofday(&bgtime, NULL);
+		phe_close_in_child = close_if_forked;
+		pid = phe_reexec(state->prog, eparams->beg, input, output);
+		phe_close_in_child = -1;
+		if (pid < 0) {
+		    lastval = 1;
+		    errflag |= ERRFLAG_ERROR;
+		    return;
+		}
+		addproc(pid, text, 0, &bgtime, -1, -1);
+		if (oautocont >= 0)
+		    opts[AUTOCONTINUE] = oautocont;
+		pipecleanfilelist(jobtab[thisjob].filelist, 1);
+		return;
+	    }
+#endif
 	    switch (execcmd_fork(state, how, type, varspc, &filelist,
 				 text, oautocont, close_if_forked)) {
 	    case -1:
