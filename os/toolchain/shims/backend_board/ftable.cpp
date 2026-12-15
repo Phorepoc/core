@@ -1467,6 +1467,60 @@ CloseFDTransferServer(server);
 return 0;
 }
 // -----------------------------------------------------------------------------
+// InheritEnv (Phorepoc): the environment a parent passed in ESlotEnv (PassEnvToChild) -> aEnvp/aCount. 2010 read it
+// for popen3 children only: a posix_spawn child (zsh's programs) never got its parent's environment although
+// posix_spawn sends it.
+// -----------------------------------------------------------------------------
+static void InheritEnv(wchar_t**& aEnvp, int& aCount)
+	{
+	TInt err = KErrNone;
+	TInt aLen = User::ParameterLength(ESlotEnv);
+	if (aLen > 0)
+		{
+		HBufC* envbuf = HBufC::New(aLen/2);
+		if (envbuf)
+			{
+			TPtr ptr = envbuf->Des();
+			err = User::GetDesParameter(ESlotEnv, ptr);
+			if (err == KErrNone)
+				{
+				TUint16 count;
+				TLex lexr(*envbuf);
+				err = lexr.Val(count, EDecimal);
+				if (err == KErrNone)
+					{
+					aEnvp = (wchar_t**)User::Alloc(count * sizeof(wchar_t*));
+					if (aEnvp)
+						{
+						const wchar_t* wp = (const wchar_t*) \
+										((envbuf->Des()).Ptr() + sizeof(count));
+						count = 0;
+						while (*wp != L'\0')
+							{
+							TPtrC ptr((TText*)wp);
+							TInt len = ptr.Length() + 1;
+							aEnvp[count] = (wchar_t*)User::Alloc(len * sizeof(wchar_t));
+							if (!aEnvp)
+								{
+								// Unable to alloc memory. Stop this madness.
+								break;
+								}
+							memcpy(aEnvp[count], ptr.Ptr(), len * sizeof(wchar_t));
+							wp += len;
+							++count;
+							}
+						aEnvp[count] = 0;
+						aCount = count;
+						// aEnvp will be deleted by the caller
+						}
+					}
+				}
+			delete envbuf;
+			}
+		}
+	}
+
+// -----------------------------------------------------------------------------
 // CFileTable::CheckOrigins
 // -----------------------------------------------------------------------------
 #ifdef SYMBIAN_OE_POSIX_SIGNALS
@@ -1642,50 +1696,7 @@ void CFileTable::CheckOrigins(wchar_t**& aEnvp, int& aCount)
 			Dup2(errfd, 2, ETrue);
 
 			// Inherit the environment passed in by the parent
-			TInt aLen = User::ParameterLength(ESlotEnv);
-			if (aLen > 0)
-				{
-				HBufC* envbuf = HBufC::New(aLen/2);
-				if (envbuf)
-					{
-					TPtr ptr = envbuf->Des();
-					err = User::GetDesParameter(ESlotEnv, ptr);
-					if (err == KErrNone)
-						{
-						TUint16 count;
-						TLex lexr(*envbuf);
-						err = lexr.Val(count, EDecimal);
-						if (err == KErrNone)
-							{
-							aEnvp = (wchar_t**)User::Alloc(count * sizeof(wchar_t*));
-							if (aEnvp)
-								{
-								const wchar_t* wp = (const wchar_t*) \
-												((envbuf->Des()).Ptr() + sizeof(count));
-								count = 0;
-								while (*wp != L'\0')
-									{
-									TPtrC ptr((TText*)wp);
-									TInt len = ptr.Length() + 1;
-									aEnvp[count] = (wchar_t*)User::Alloc(len * sizeof(wchar_t));
-									if (!aEnvp)
-										{
-										// Unable to alloc memory. Stop this madness.
-										break;
-										}
-									memcpy(aEnvp[count], ptr.Ptr(), len * sizeof(wchar_t));
-									wp += len;
-									++count;
-									}
-								aEnvp[count] = 0;
-								aCount = count;
-								// aEnvp will be deleted by the caller
-								}
-							}
-						}
-					delete envbuf;
-					}
-				}
+			InheritEnv(aEnvp, aCount);	// Phorepoc: moved to InheritEnv (posix_spawn children need it too)
 			break;
 			}
 		case ESpawnChild:
@@ -1757,6 +1768,7 @@ void CFileTable::CheckOrigins(wchar_t**& aEnvp, int& aCount)
 					delete pBuf;
 					}
 				}
+			InheritEnv(aEnvp, aCount);	// Phorepoc: 2010 dropped the environment posix_spawn passed
 			break;
 			}
 		default:
