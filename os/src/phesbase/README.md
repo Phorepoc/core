@@ -60,4 +60,6 @@ the memory card, `/mnt/z` = the ROM, `/mnt/c` = `/`). The libc backend resolves 
 tools also answer `getcwd()` this way (`../phezsh/port/phe_paths.c`), so `pwd` and `$PWD` say `/mnt/e/Music`; native
 code keeps the drive form, which it may hand to the file server.
 
-Not there yet: `/mnt` itself (no listing of the drives; `cd ..` from `/mnt/e` stays there) and `/dev` beyond `/dev/null`.
+`/mnt` is `C:\mnt`: as on Unix, a mount point is an empty directory on the root file system. zsh keeps one per drive
+that is present when it starts (`../phezsh/port/phe_main.c`), so `ls /mnt` lists the drives and `cd ..` from `/mnt/e`
+lands in `/mnt`. Not there yet: `/dev` beyond `/dev/null`.

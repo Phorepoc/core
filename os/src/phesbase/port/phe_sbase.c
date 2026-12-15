@@ -282,6 +282,8 @@ int phe_stat(const char *path, struct stat *st)
 
 	if (r == 0 && st->st_ino == 0)
 		st->st_ino = path_ino(path);
+	if (r == 0 && S_ISDIR(st->st_mode))
+		st->st_size = 0;			/* undefined for a drive root (/mnt/e): a size means nothing for a folder here */
 	if (r == 0 && st->st_blocks == 0 && st->st_size > 0)
 		st->st_blocks = (st->st_size + 511) / 512;	/* 0 in P.I.P.S.: du counts 512-byte blocks */
 	return r;
@@ -293,6 +295,8 @@ int phe_lstat(const char *path, struct stat *st)
 
 	if (r == 0 && st->st_ino == 0)
 		st->st_ino = path_ino(path);
+	if (r == 0 && S_ISDIR(st->st_mode))
+		st->st_size = 0;			/* undefined for a drive root (/mnt/e): a size means nothing for a folder here */
 	if (r == 0 && st->st_blocks == 0 && st->st_size > 0)
 		st->st_blocks = (st->st_size + 511) / 512;	/* 0 in P.I.P.S.: du counts 512-byte blocks */
 	return r;

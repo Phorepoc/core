@@ -6,10 +6,32 @@
  * ROM drive: a shell started without a directory from its parent (PHE_CWD, phe_spawn) starts on C:, so "/tmp" is
  * C:\tmp for zsh and for every program it starts. The environment a parent gave posix_spawn arrives in main()'s envp
  * only (P.I.P.S. leaves environ alone): it goes into environ here, so zsh imports it.
+ * The mount points: the backend resolves /mnt/<x>/... to drive X: (backend_board/utilityfuns.cpp), and /mnt itself is
+ * C:\mnt. As on Unix, a mount point is an empty directory on the root file system: zsh keeps one per drive that
+ * is there (ls /mnt lists the drives, cd .. from /mnt/e lands in /mnt) and removes those of drives that are gone.
  */
 #include "zsh.mdh"
 
 void phe_debug(const char *fmt, int a, int b);
+
+static void mount_points(void)
+{
+	char drive[] = "A:\\", point[] = "C:\\mnt\\a";
+	char c;
+
+	mkdir("C:\\mnt", 0755);
+	for (c = 'a'; c <= 'z'; c++) {
+		DIR *d;
+		drive[0] = c - 'a' + 'A';
+		point[7] = c;
+		if ((d = opendir(drive)) != NULL) {
+			closedir(d);
+			mkdir(point, 0755);
+		} else {
+			rmdir(point);		/* only an empty one: a mount point, never a folder of someone's files */
+		}
+	}
+}
 
 int main(int argc, char **argv, char **envp)
 {
@@ -29,6 +51,7 @@ int main(int argc, char **argv, char **envp)
 	cwd = getenv("PHE_CWD");
 
 	phe_debug("[zsh] start, %d arg(s), pid %d", argc, (int)getpid());
+	mount_points();
 	if (!cwd || !*cwd || chdir(cwd) < 0)
 		chdir("C:\\");
 	r = zsh_main(argc, argv);
