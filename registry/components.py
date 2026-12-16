@@ -165,7 +165,7 @@ _WRTXML = dict(_XDOM, flags=_XDOM["flags"] + [a for d in ("stdapis/libxml2", "xm
 
 
 # the sbase tools built for zsh (os/src/phesbase/gen_tools.sh TOOLS, same order: UID3 = 0xE7017000 + the index)
-SBASE_TOOLS = ["ls", "cat", "head", "tail", "cp", "mv", "rm", "mkdir", "rmdir", "wc", "grep", "sort", "uniq", "cut", "tr", "touch", "du", "tee", "sed", "find", "basename", "dirname", "env", "sleep", "date", "od", "cmp", "seq", "nl", "rev", "xargs", "which", "chmod", "ln", "md5sum", "sha256sum", "cksum", "split", "paste", "fold", "strings", "expr", "echo", "printf", "true", "false", "pwd", "yes"]
+SBASE_TOOLS = ["ls", "cat", "head", "tail", "cp", "mv", "rm", "mkdir", "rmdir", "wc", "grep", "sort", "uniq", "cut", "tr", "touch", "du", "tee", "sed", "find", "basename", "dirname", "env", "sleep", "date", "od", "cmp", "seq", "nl", "rev", "xargs", "which", "chmod", "ln", "md5sum", "sha256sum", "cksum", "split", "paste", "fold", "strings", "expr", "echo", "printf", "true", "false", "pwd", "yes", "tar", "dd", "ed", "readlink", "mktemp", "tty", "test", "whoami", "logname", "comm", "join", "cal", "expand", "unexpand", "sha1sum", "sha512sum", "sync", "unlink", "uuencode", "uudecode", "sponge", "tsort", "cols", "time"]
 
 COMPONENTS = {
     # --- tier 1: euser-only leaves ------------------------------------------

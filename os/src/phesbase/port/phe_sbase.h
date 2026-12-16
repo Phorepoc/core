@@ -33,6 +33,8 @@
 #include <unistd.h>
 #include <limits.h>
 #include <ctype.h>
+#include <signal.h>
+#include <sys/times.h>
 
 #ifndef PATH_MAX
 #define PATH_MAX		256		/* KMaxFileName: the longest full name a Symbian file can have */
@@ -118,6 +120,13 @@ void *phe_tsearch(const void *, void **, int (*)(const void *, const void *));
 char *phe_dirname(char *);
 int phe_mknod(const char *, mode_t, dev_t);
 char *phe_getcwd(char *, size_t);
+int phe_execlp(const char *, const char *, ...);
+char *phe_mkdtemp(char *);
+int phe_mkstemp(char *);
+char *phe_ttyname(int);
+char *phe_getlogin(void);
+void phe_sync(void);
+clock_t phe_times(struct tms *);
 
 extern jmp_buf phe_fork_jb;
 extern int phe_fork_pending;
@@ -167,6 +176,17 @@ int phe_libc_stat(const char *, struct stat *) __asm__("stat");
 #define dirname		phe_dirname
 #define getcwd		phe_getcwd		/* the Unix tree: /tmp, /mnt/e/... (../phezsh/port/phe_paths.c) */
 #define mknod		phe_mknod		/* no device nodes on Symbian: EPERM (cp -R of a fifo/device) */
+/* missing in P.I.P.S. (tar, mktemp, tty, logname, sync, time, ed) */
+#define execlp		phe_execlp		/* through phe_execvp */
+#define mkdtemp		phe_mkdtemp
+#define mkstemp		phe_mkstemp		/* P.I.P.S. fills only six of mktemp's ten X */
+#define ttyname		phe_ttyname		/* /dev/tty for a terminal */
+#define getlogin	phe_getlogin		/* $LOGNAME, else "user" */
+#define sync		phe_sync		/* P.I.P.S. writes files through at close: nothing pending */
+#define times		phe_times		/* elapsed ticks; no CPU accounting (user = sys = 0) */
+#ifndef SIG_ATOMIC_MAX
+typedef int sig_atomic_t;
+#endif
 /* the "child" of fork() runs on in the parent until its execvp(), which returns there as the parent */
 #define fork()		(phe_fork_pending = 1, setjmp(phe_fork_jb) ? (phe_fork_pending = 0, phe_fork_pid) : 0)
 

@@ -44,6 +44,13 @@ static void mount_points(void)
 			close(fd);
 	}
 	phe_bin_populate();	/* /bin: C:\bin lists the shell's programs (phe_bin.cpp) */
+	/* TMPDIR: P.I.P.S. gives each process its own private tmp folder (C:/Private/<sid>/tmp), which every child inherits
+	 * and none may open (mktemp -d: Permission denied); /tmp is the shared C:/tmp */
+	{
+		const char *t = getenv("TMPDIR");
+		if (!t || !*t || strncasecmp(t, "C:", 2) == 0)
+			setenv("TMPDIR", "/tmp", 1);
+	}
 }
 
 int main(int argc, char **argv, char **envp)

@@ -4,7 +4,7 @@
 #
 # gen_tools.sh -- writes tools/<tool>.mmp for each sbase tool in TOOLS (registry: SBASE_TOOLS, same order: the
 # UID3 is 0xE7017000 + the index, so append new tools at the end). Run from this folder.
-TOOLS="ls cat head tail cp mv rm mkdir rmdir wc grep sort uniq cut tr touch du tee sed find basename dirname env sleep date od cmp seq nl rev xargs which chmod ln md5sum sha256sum cksum split paste fold strings expr echo printf true false pwd yes"
+TOOLS="ls cat head tail cp mv rm mkdir rmdir wc grep sort uniq cut tr touch du tee sed find basename dirname env sleep date od cmp seq nl rev xargs which chmod ln md5sum sha256sum cksum split paste fold strings expr echo printf true false pwd yes tar dd ed readlink mktemp tty test whoami logname comm join cal expand unexpand sha1sum sha512sum sync unlink uuencode uudecode sponge tsort cols time"
 i=0
 for t in $TOOLS; do
 	u=$(printf "0xE7017%03X" $i)

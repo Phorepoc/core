@@ -774,3 +774,111 @@ int phe_execvp(const char *file, char *const argv[])
 	_exit(128 + (WIFSIGNALED(st) ? WTERMSIG(st) : 0));
 	return -1;
 }
+
+int phe_execlp(const char *file, const char *arg, ...)
+{
+	const char *argv[64];
+	int n = 0;
+	va_list ap;
+
+	argv[n++] = arg;
+	va_start(ap, arg);
+	while (arg && n < 63)
+		arg = argv[n++] = va_arg(ap, const char *);
+	va_end(ap);
+	argv[n] = 0;
+	return phe_execvp(file, (char *const *)argv);
+}
+
+static size_t xrun(const char *tmpl)
+{
+	size_t len = strlen(tmpl), x = len;
+
+	while (x > 0 && tmpl[x - 1] == 'X')	/* every trailing X (mktemp's template has ten) */
+		x--;
+	return len - x;
+}
+
+static void xfill(char *tmpl, size_t n)
+{
+	static const char chars[] = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+	static int seeded;
+	size_t len = strlen(tmpl), i;
+
+	if (!seeded) {
+		srand((unsigned)time(0) ^ (unsigned)getpid() << 8);
+		seeded = 1;
+	}
+	for (i = len - n; i < len; i++)
+		tmpl[i] = chars[rand() % (sizeof chars - 1)];
+}
+
+char *phe_mkdtemp(char *tmpl)
+{
+	size_t n = xrun(tmpl);
+	int tries;
+
+	if (n < 6) {
+		errno = EINVAL;
+		return 0;
+	}
+	for (tries = 0; tries < 100; tries++) {
+		xfill(tmpl, n);
+		if (mkdir(tmpl, 0700) == 0)
+			return tmpl;
+		if (errno != EEXIST)
+			return 0;
+	}
+	return 0;
+}
+
+int phe_mkstemp(char *tmpl)
+{
+	size_t n = xrun(tmpl);
+	int tries, fd;
+
+	if (n < 6) {
+		errno = EINVAL;
+		return -1;
+	}
+	for (tries = 0; tries < 100; tries++) {
+		xfill(tmpl, n);
+		if ((fd = open(tmpl, O_RDWR | O_CREAT | O_EXCL, 0600)) >= 0)
+			return fd;
+		if (errno != EEXIST)
+			return -1;
+	}
+	return -1;
+}
+
+char *phe_ttyname(int fd)
+{
+	static char name[] = "/dev/tty";
+
+	if (!isatty(fd)) {
+		errno = ENOTTY;
+		return 0;
+	}
+	return name;
+}
+
+char *phe_getlogin(void)
+{
+	char *n = getenv("LOGNAME");
+
+	return n && *n ? n : (char *)"user";
+}
+
+void phe_sync(void)
+{
+}
+
+clock_t phe_times(struct tms *t)
+{
+	struct timeval tv;
+
+	if (t)
+		t->tms_utime = t->tms_stime = t->tms_cutime = t->tms_cstime = 0;
+	gettimeofday(&tv, 0);
+	return (clock_t)(tv.tv_sec * sysconf(_SC_CLK_TCK) + tv.tv_usec / (1000000 / sysconf(_SC_CLK_TCK)));
+}
