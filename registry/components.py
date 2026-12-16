@@ -1862,6 +1862,10 @@ COMPONENTS = {
     "pheproc_uptime": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/uptime.mmp"), rom="uptime.exe", defs=["__SOFTFP="], cdriver=True),
     "pheproc_settime": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/settime.mmp"), rom="settime.exe", defs=["__SOFTFP="], cdriver=True),
     "pheproc_reboot": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/reboot.mmp"), rom="reboot.exe", defs=["__SOFTFP="], cdriver=True),
+    "pheproc_base64": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/base64.mmp"), rom="base64.exe", defs=["__SOFTFP="], cdriver=True),
+    "pheproc_hexdump": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/hexdump.mmp"), rom="hexdump.exe", defs=["__SOFTFP="], cdriver=True),
+    "pheproc_stat": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/stat.mmp"), rom="stat.exe", defs=["__SOFTFP="], cdriver=True),
+    "pheproc_more": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/more.mmp"), rom="more.exe", defs=["__SOFTFP="], cdriver=True),
     "pheproc_ssmreset": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/phessmreset.mmp"), rom="phessmreset.exe"),   # reboot's starter call (not on golden: no SSM)
     # sbase (suckless, MIT) for zsh: ls, cat, grep ... one exe per tool (os/src/phesbase/README.md); the shared code +
     # the POSIX 2008 shim (port/phe_sbase.h, force-included: sbase/ stays upstream) = phesbase.lib

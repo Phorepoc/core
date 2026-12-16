@@ -1,4 +1,4 @@
-# pheproc -- ps, kill, uname, hostname, clear, printenv, df, free, uptime, settime, reboot
+# pheproc -- ps, kill, uname, hostname, clear, printenv, df, free, uptime, settime, reboot, base64, hexdump, stat, more
 
 `ps [word]` lists the running processes (PID = the kernel's process id, what P.I.P.S. `getpid()` returns; threads,
 priority, full name). `kill [-SIGNAL | -s SIGNAL] pid|name...` ends processes by id or by a part of the name
@@ -14,3 +14,5 @@ free). `uptime [-p|-s]` is the time since boot from the nanokernel tick count.
 so PhoneLab's `settime` op runs it with the host's time.
 `reboot` restarts the phone as the power menu's Restart does (marked deliberate: a slot B trial image boots again);
 the starter call is phessmreset.exe (SSM imports kept out of reboot.exe); without it (golden) the kernel's restart (Power::PowerDown, EPwRestart). Needs PowerMgmt.
+`base64 [-d] [-w COLS]`, `hexdump [-C] [-n LEN] [-s SKIP]` (canonical layout), `stat [-c FORMAT]` and `more` (a screen
+at a time; Enter = next, q = quit) cover what sbase has no tool for.

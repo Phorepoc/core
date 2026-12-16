@@ -98,15 +98,15 @@ extern "C" int phe_bin_access(const char* aPath, int aMode)
 // (registry/components.py: SBASE_TOOLS, the pheproc tools, zsh); "/bin/ls" runs ls by name (phe_spawn). Rewritten
 // only when the ROM changes (C:\bin\.rom holds the image's build-record stamp); stale entries of ours (empty) go, nothing else.
 static const char* const KBinNames[] = {
-	"basename", "cal", "cat", "chmod", "cksum", "clear", "cmp", "cols", "comm", "cp",
-	"cut", "date", "dd", "df", "dirname", "du", "echo", "ed", "env", "expand",
-	"expr", "false", "find", "fold", "free", "grep", "head", "hostname", "join", "kill",
-	"ln", "logname", "ls", "md5sum", "mkdir", "mktemp", "mv", "nl", "od", "paste",
-	"printenv", "printf", "ps", "pwd", "readlink", "reboot", "rev", "rm", "rmdir", "sed",
-	"seq", "settime", "sha1sum", "sha256sum", "sha512sum", "sleep", "sort", "split", "sponge", "strings",
-	"sync", "tail", "tar", "tee", "test", "time", "touch", "tr", "true", "tsort",
-	"tty", "uname", "unexpand", "uniq", "unlink", "uptime", "uudecode", "uuencode", "wc", "which",
-	"whoami", "xargs", "yes", "zsh"
+	"base64", "basename", "cal", "cat", "chmod", "cksum", "clear", "cmp", "cols", "comm",
+	"cp", "cut", "date", "dd", "df", "dirname", "du", "echo", "ed", "env",
+	"expand", "expr", "false", "find", "fold", "free", "grep", "head", "hexdump", "hostname",
+	"join", "kill", "ln", "logname", "ls", "md5sum", "mkdir", "mktemp", "more", "mv",
+	"nl", "od", "paste", "printenv", "printf", "ps", "pwd", "readlink", "reboot", "rev",
+	"rm", "rmdir", "sed", "seq", "settime", "sha1sum", "sha256sum", "sha512sum", "sleep", "sort",
+	"split", "sponge", "stat", "strings", "sync", "tail", "tar", "tee", "test", "time",
+	"touch", "tr", "true", "tsort", "tty", "uname", "unexpand", "uniq", "unlink", "uptime",
+	"uudecode", "uuencode", "wc", "which", "whoami", "xargs", "yes", "zsh"
 	};
 
 extern "C" void phe_bin_populate(void)
