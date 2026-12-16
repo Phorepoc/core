@@ -1876,6 +1876,10 @@ COMPONENTS = {
     "pheproc_less": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/less.mmp"), rom="less.exe", defs=["__SOFTFP="], cdriver=True),
     "pheproc_file": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/file.mmp"), rom="file.exe", defs=["__SOFTFP="], cdriver=True),
     "pheawk": dict(mmp=os.path.join(OS_ROOT, "src/pheawk/pheawk.mmp"), rom="awk.exe", defs=["__SOFTFP="], cdriver=True),
+    "phevim": dict(mmp=os.path.join(OS_ROOT, "src/phevim/phevim.mmp"), rom="vim.exe", defs=["__SOFTFP="], cdriver=True,
+                   rom_data=["resource" + chr(92) + "vim" + chr(92) + "defaults.vim=" + os.path.join(OS_ROOT, "src/phevim/vim/runtime/defaults.vim")]),
+    "phevim_vi": dict(mmp=os.path.join(OS_ROOT, "src/phevim/vi.mmp"), rom="vi.exe", defs=["__SOFTFP="], cdriver=True),
+    "pheproc_top": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/top.mmp"), rom="top.exe", defs=["__SOFTFP="], cdriver=True),
     "pheproc_ssmreset": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/phessmreset.mmp"), rom="phessmreset.exe"),   # reboot's starter call (not on golden: no SSM)
     # sbase (suckless, MIT) for zsh: ls, cat, grep ... one exe per tool (os/src/phesbase/README.md); the shared code +
     # the POSIX 2008 shim (port/phe_sbase.h, force-included: sbase/ stays upstream) = phesbase.lib

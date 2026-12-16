@@ -1,0 +1,45 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
+
+// phevim.mmp -- vim (./vim, unmodified upstream sources under the Vim licence; README.md) on the P.I.P.S. libc,
+// "tiny" features, the raw terminal of ../phetermios. auto/ = configure's output for this build (see README.md).
+TARGET			vim.exe
+TARGETTYPE		exe
+UID				0x1000007a 0xE7017118
+CAPABILITY		NetworkServices LocalServices ReadUserData WriteUserData UserEnvironment
+VENDORID		0
+EPOCSTACKSIZE	0x14000
+EPOCHEAPSIZE	0x10000 0x4000000
+
+OS_LAYER_SYSTEMINCLUDE_SYMBIAN
+OS_LAYER_LIBC_SYSTEMINCLUDE
+USERINCLUDE		../phetermios vim/src vim/src/proto
+
+MACRO			HAVE_CONFIG_H main=phe_tool_main
+SOURCEPATH		.
+SOURCE			start.c
+SOURCEPATH		vim/src
+SOURCE			alloc.c arabic.c arglist.c autocmd.c beval.c blob.c blowfish.c buffer.c
+SOURCE			bufwrite.c change.c charset.c cindent.c clientserver.c clipboard.c cmdexpand.c cmdhist.c
+SOURCE			crypt.c crypt_zip.c debugger.c dict.c diff.c digraph.c drawline.c drawscreen.c
+SOURCE			edit.c eval.c evalbuffer.c evalfunc.c evalvars.c evalwindow.c ex_cmds.c ex_cmds2.c
+SOURCE			ex_docmd.c ex_eval.c ex_getln.c fileio.c filepath.c findfile.c float.c fold.c
+SOURCE			fuzzy.c gc.c getchar.c gui_xim.c hardcopy.c hardcopy_pango.c hardcopy_postscript.c hashtab.c
+SOURCE			help.c highlight.c if_cscope.c if_xcmdsrv.c image.c image_kitty.c image_sixel.c indent.c
+SOURCE			insexpand.c json.c linematch.c list.c locale.c logfile.c main.c map.c
+SOURCE			mark.c match.c mbyte.c memfile.c memline.c menu.c message.c misc1.c
+SOURCE			misc2.c mouse.c move.c normal.c ops.c option.c optionstr.c os_unix.c
+SOURCE			popupmenu.c popupwin.c profiler.c pty.c quickfix.c regexp.c register.c screen.c
+SOURCE			scriptfile.c search.c session.c sha256.c sign.c socketserver.c sound.c spell.c
+SOURCE			spellfile.c spellsuggest.c strings.c syntax.c tabpanel.c tag.c term.c terminal.c
+SOURCE			testing.c textformat.c textobject.c textprop.c time.c tuple.c typval.c ui.c
+SOURCE			undo.c usercmd.c userfunc.c version.c vim9class.c vim9cmds.c vim9compile.c vim9execute.c
+SOURCE			vim9expr.c vim9generics.c vim9instr.c vim9script.c vim9type.c viminfo.c window.c
+// (regexp_bt.c / regexp_nfa.c are #included by regexp.c)
+SOURCEPATH		vim/src/auto
+SOURCE			pathdef.c
+
+STATICLIBRARY	phetermios.lib libcrt0.lib
+LIBRARY			libc.lib libm.lib euser.lib
+
+SMPSAFE
