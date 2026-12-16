@@ -9,6 +9,7 @@
 #include <stdarg.h>
 #include <string.h>
 #include <spawn.h>
+#include <sys/times.h>	/* struct tms for phe_times (phe_sbase.h only declares it) */
 
 /* the build force-includes phe_sbase.h before this file's first line, so its renames are live here too: undo them,
  * this file calls the libc's own functions (left in, closedir() in phe_closedir() called itself: ls and cat spun) */
