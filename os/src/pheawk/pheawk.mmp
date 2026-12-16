@@ -16,6 +16,9 @@ OS_LAYER_LIBC_SYSTEMINCLUDE
 USERINCLUDE		awk
 
 MACRO			main=phe_tool_main
+// x32 builds assemble with -masm=intel, where `word` is an operand-size keyword and `FS`/`RS`-like names can read as
+// registers: give awk's global symbols of those names other spellings (the source stays upstream; every TU sees the same name)
+MACRO			word=phe_awk_word FS=phe_awk_FS RS=phe_awk_RS
 // (the P.I.P.S. signal.h has no si_code values; awk only names them in its SIGFPE message)
 MACRO			FPE_INTDIV=1 FPE_INTOVF=2 FPE_FLTDIV=3 FPE_FLTOVF=4 FPE_FLTUND=5 FPE_FLTRES=6 FPE_FLTINV=7 FPE_FLTSUB=8
 SOURCEPATH		.
