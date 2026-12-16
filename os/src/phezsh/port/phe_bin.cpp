@@ -102,12 +102,12 @@ static const char* const KBinNames[] = {
 	"comm", "cp", "cut", "date", "dd", "df", "diff", "dirname", "du", "echo",
 	"ed", "env", "expand", "expr", "false", "file", "find", "fold", "free", "grep",
 	"gunzip", "gzip", "head", "hexdump", "hostname", "join", "kill", "less", "ln", "logname",
-	"ls", "md5sum", "mkdir", "mktemp", "more", "mv", "nl", "od", "paste", "printenv",
-	"printf", "ps", "pwd", "readlink", "reboot", "rev", "rm", "rmdir", "sed", "seq",
-	"settime", "sha1sum", "sha256sum", "sha512sum", "sleep", "sort", "split", "sponge", "stat", "strings",
-	"sync", "tail", "tar", "tee", "test", "time", "top", "touch", "tr", "true",
-	"tsort", "tty", "uname", "unexpand", "uniq", "unlink", "uptime", "uudecode", "uuencode", "vi",
-	"vim", "wc", "which", "whoami", "xargs", "yes", "zcat", "zsh"
+	"ls", "md5sum", "mkdir", "mktemp", "more", "mount", "mv", "nl", "od", "paste",
+	"printenv", "printf", "ps", "pwd", "readlink", "reboot", "rev", "rm", "rmdir", "sed",
+	"seq", "settime", "sha1sum", "sha256sum", "sha512sum", "sleep", "sort", "split", "sponge", "stat",
+	"strings", "sync", "tail", "tar", "tee", "test", "time", "top", "touch", "tr",
+	"true", "tsort", "tty", "uname", "unexpand", "uniq", "unlink", "uptime", "uudecode", "uuencode",
+	"vi", "vim", "wc", "which", "whoami", "xargs", "yes", "zcat", "zsh"
 	};
 
 extern "C" void phe_bin_populate(void)
