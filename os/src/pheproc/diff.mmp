@@ -1,0 +1,23 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
+
+// diff.mmp -- the shell's diff (OURS, ./diff.c) on the P.I.P.S. libc.
+TARGET			diff.exe
+TARGETTYPE		exe
+UID				0x1000007a 0xE7017114
+CAPABILITY		NetworkServices LocalServices ReadUserData WriteUserData UserEnvironment
+VENDORID		0
+EPOCHEAPSIZE	0x10000 0x100000
+EPOCSTACKSIZE	0x8000
+
+OS_LAYER_SYSTEMINCLUDE_SYMBIAN
+OS_LAYER_LIBC_SYSTEMINCLUDE
+USERINCLUDE		.
+
+SOURCEPATH		.
+SOURCE			diff.c
+
+STATICLIBRARY	libcrt0.lib
+LIBRARY			libc.lib euser.lib
+
+SMPSAFE

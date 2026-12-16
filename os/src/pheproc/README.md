@@ -1,4 +1,4 @@
-# pheproc -- ps, kill, uname, hostname, clear, printenv, df, free, uptime, settime, reboot, base64, hexdump, stat, more
+# pheproc -- ps, kill, uname, hostname, clear, printenv, df, free, uptime, settime, reboot, base64, hexdump, stat, more, gzip, diff
 
 `ps [word]` lists the running processes (PID = the kernel's process id, what P.I.P.S. `getpid()` returns; threads,
 priority, full name). `kill [-SIGNAL | -s SIGNAL] pid|name...` ends processes by id or by a part of the name
@@ -16,3 +16,5 @@ so PhoneLab's `settime` op runs it with the host's time.
 the starter call is phessmreset.exe (SSM imports kept out of reboot.exe); without it (golden) the kernel's restart (Power::PowerDown, EPwRestart). Needs PowerMgmt.
 `base64 [-d] [-w COLS]`, `hexdump [-C] [-n LEN] [-s SKIP]` (canonical layout), `stat [-c FORMAT]` and `more` (a screen
 at a time; Enter = next, q = quit) cover what sbase has no tool for.
+`gzip`/`gunzip`/`zcat` (one source, ./gzip.c, on the platform zlib) and `diff` (Myers; normal or `-u`/`-U N`, `-q`,
+`-r`, `-N`).

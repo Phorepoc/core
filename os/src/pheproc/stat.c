@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
+#include "phe_start.h"
 
 static const char *kind(mode_t m)
 {

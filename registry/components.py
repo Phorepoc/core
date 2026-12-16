@@ -1869,6 +1869,10 @@ COMPONENTS = {
     # termios for ported programs on a phetty terminal (raw mode through phestdio) + its key tester
     "phetermios": dict(mmp=os.path.join(OS_ROOT, "src/phetermios/phetermios.mmp"), defs=["__SOFTFP="], cdriver=True),
     "phetermios_keytest": dict(mmp=os.path.join(OS_ROOT, "src/phetermios/keytest.mmp"), rom="keytest.exe", defs=["__SOFTFP="], cdriver=True),
+    "pheproc_gzip": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/gzip.mmp"), rom="gzip.exe", defs=["__SOFTFP="], cdriver=True),
+    "pheproc_gunzip": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/gunzip.mmp"), rom="gunzip.exe", defs=["__SOFTFP="], cdriver=True),
+    "pheproc_zcat": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/zcat.mmp"), rom="zcat.exe", defs=["__SOFTFP="], cdriver=True),
+    "pheproc_diff": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/diff.mmp"), rom="diff.exe", defs=["__SOFTFP="], cdriver=True),
     "pheproc_ssmreset": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/phessmreset.mmp"), rom="phessmreset.exe"),   # reboot's starter call (not on golden: no SSM)
     # sbase (suckless, MIT) for zsh: ls, cat, grep ... one exe per tool (os/src/phesbase/README.md); the shared code +
     # the POSIX 2008 shim (port/phe_sbase.h, force-included: sbase/ stays upstream) = phesbase.lib

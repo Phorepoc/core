@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "phe_start.h"
 
 static long long off, limit = -1;
 static unsigned char prev[16];
