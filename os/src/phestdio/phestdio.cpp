@@ -6,6 +6,7 @@
 // opened a console window (or the media of a config.ini), this one routes each client by its process:
 //   - a program a phetty shell started (pheshell adopts it: phettyd EPtTtyOf): stdout/stderr are written to that tty
 //     (LF -> CR LF), stdin reads that tty's keys as an edited line (echo, backspace; Ctrl-D = end of file);
+//     stdin can be raw (setecho(fd, 2): each key at once as terminal bytes; ../phetermios) and select()able;
 //   - anything else: its output becomes "PH: [stdio] ..." debug-log lines (PhoneLab sees them), its stdin is empty.
 #include <e32base.h>
 #include <e32debug.h>
@@ -85,6 +86,8 @@ public:
 		delete iKeys;
 		if (!iRead.IsNull())
 			iRead.Complete(KErrCancel);
+		if (!iNotify.IsNull())
+			iNotify.Complete(KErrCancel);
 		FlushLog();
 		}
 	void ServiceL(const RMessage2& aMessage);
@@ -128,7 +131,14 @@ private:
 	TBool iNoEcho;              // setecho(fd, 0): the edited line is not shown (passwords)
 	TBool iRaw;                 // setecho(fd, 2): every key at once as terminal bytes, no echo, no editing (editors)
 	CKeyReader* iKeys;
+	RMessage2 iNotify;          // select()/poll() on stdin: completes EReadyForReading (1) once input is ready
 	void RawKey(TUint aCode);
+	void NotifyL(const RMessage2& aMsg);
+	void CompleteNotify()
+		{
+		if (!iNotify.IsNull() && (iReady.Length() || iEof))
+			iNotify.Complete(1);
+		}
 	};
 
 CSession2* CStdioServer::NewSessionL(const TVersion& /*aVersion*/, const RMessage2& /*aMessage*/) const
@@ -234,6 +244,7 @@ void CStdioSession::KeyL(TInt aStatus, const TPheKey& aKey)
 		{
 		iEof = ETrue;                        // the tty went away
 		DeliverRead();
+		CompleteNotify();
 		return;
 		}
 	TUint c = aKey.iCode;
@@ -278,8 +289,31 @@ void CStdioSession::KeyL(TInt aStatus, const TPheKey& aKey)
 		if (!iNoEcho)
 			Echo(ch);
 		}
-	// keep reading while a read waits for a whole line
-	if (!iRead.IsNull() && !iKeys->IsActive())
+	CompleteNotify();
+	// keep reading while a read waits for a whole line, or a select() waits for input
+	if ((!iRead.IsNull() || !iNotify.IsNull()) && !iKeys->IsActive())
+		iKeys->Start(Srv().Tty(), iTtyId);
+	}
+
+void CStdioSession::NotifyL(const RMessage2& aMsg)
+	{
+	if (iTtyId <= 0)
+		{
+		aMsg.Complete(1);                    // no terminal: stdin is at its end, which is readable
+		return;
+		}
+	if (!iNotify.IsNull())
+		{
+		aMsg.Complete(KErrAlreadyExists);
+		return;
+		}
+	iNotify = aMsg;
+	CompleteNotify();
+	if (iNotify.IsNull())
+		return;
+	if (!iKeys)
+		iKeys = new (ELeave) CKeyReader(*this);
+	if (!iKeys->IsActive())
 		iKeys->Start(Srv().Tty(), iTtyId);
 	}
 
@@ -339,15 +373,19 @@ void CStdioSession::ServiceL(const RMessage2& aMessage)
 		iRaw = aMessage.Int0() == 2;
 		aMessage.Complete(KErrNone);
 		break;
-	case EFlush:
 	case ECancelNotify:
+		if (!iNotify.IsNull())
+			iNotify.Complete(KErrCancel);
+		aMessage.Complete(KErrNone);
+		break;
+	case EFlush:
 		aMessage.Complete(KErrNone);
 		break;
 	case ECheckMedia:
 		aMessage.Complete(KErrNone);         // both directions are available ("R" / "W" = that one is not)
 		break;
 	case ENotifyActivity:
-		aMessage.Complete(KErrNotSupported); // (select() on stdio: not offered)
+		NotifyL(aMessage);
 		break;
 	default:
 		aMessage.Complete(KErrNotSupported);
