@@ -125,7 +125,10 @@ private:
 	TBuf8<512> iLine;           // the line being edited
 	TBuf8<512> iReady;          // completed input not yet handed to the client
 	TBool iEof;
+	TBool iNoEcho;              // setecho(fd, 0): the edited line is not shown (passwords)
+	TBool iRaw;                 // setecho(fd, 2): every key at once as terminal bytes, no echo, no editing (editors)
 	CKeyReader* iKeys;
+	void RawKey(TUint aCode);
 	};
 
 CSession2* CStdioServer::NewSessionL(const TVersion& /*aVersion*/, const RMessage2& /*aMessage*/) const
@@ -234,9 +237,15 @@ void CStdioSession::KeyL(TInt aStatus, const TPheKey& aKey)
 		return;
 		}
 	TUint c = aKey.iCode;
-	if (c == EKeyEnter || c == '\r' || c == '\n')
+	if (iRaw)
 		{
-		Echo(_L8("\r\n"));
+		RawKey(c);
+		DeliverRead();
+		}
+	else if (c == EKeyEnter || c == '\r' || c == '\n')
+		{
+		if (!iNoEcho)
+			Echo(_L8("\r\n"));
 		iLine.Append('\n');
 		iReady.Append(iLine.Left(iReady.MaxLength() - iReady.Length()));
 		iLine.Zero();
@@ -247,7 +256,8 @@ void CStdioSession::KeyL(TInt aStatus, const TPheKey& aKey)
 		if (iLine.Length())
 			{
 			iLine.SetLength(iLine.Length() - 1);
-			Echo(_L8("\b \b"));
+			if (!iNoEcho)
+				Echo(_L8("\b \b"));
 			}
 		}
 	else if (c == 4)                         // Ctrl-D: end of file (after the current line, if any)
@@ -265,11 +275,52 @@ void CStdioSession::KeyL(TInt aStatus, const TPheKey& aKey)
 		TBuf8<1> ch;
 		ch.Append((TUint8)c);
 		iLine.Append(ch);
-		Echo(ch);
+		if (!iNoEcho)
+			Echo(ch);
 		}
 	// keep reading while a read waits for a whole line
 	if (!iRead.IsNull() && !iKeys->IsActive())
 		iKeys->Start(Srv().Tty(), iTtyId);
+	}
+
+// raw mode: a key as the bytes a VT100/xterm terminal sends for it (Enter = CR, Backspace = DEL, arrows = CSI A..D)
+void CStdioSession::RawKey(TUint aCode)
+	{
+	TBuf8<8> b;
+	switch (aCode)
+		{
+	case EKeyEnter:      b.Append('\r'); break;
+	case EKeyBackspace:  b.Append(0x7F); break;
+	case EKeyTab:        b.Append('\t'); break;
+	case EKeyEscape:     b.Append(0x1B); break;
+	case EKeyUpArrow:    b.Append(_L8("\x1b[A")); break;
+	case EKeyDownArrow:  b.Append(_L8("\x1b[B")); break;
+	case EKeyRightArrow: b.Append(_L8("\x1b[C")); break;
+	case EKeyLeftArrow:  b.Append(_L8("\x1b[D")); break;
+	case EKeyHome:       b.Append(_L8("\x1b[H")); break;
+	case EKeyEnd:        b.Append(_L8("\x1b[F")); break;
+	case EKeyPageUp:     b.Append(_L8("\x1b[5~")); break;
+	case EKeyPageDown:   b.Append(_L8("\x1b[6~")); break;
+	case EKeyDelete:     b.Append(_L8("\x1b[3~")); break;
+	case EKeyInsert:     b.Append(_L8("\x1b[2~")); break;
+	default:
+		if (aCode < 0x80)
+			b.Append((TUint8)aCode);
+		else if (aCode < 0x800)
+			{
+			b.Append((TUint8)(0xC0 | (aCode >> 6)));
+			b.Append((TUint8)(0x80 | (aCode & 0x3F)));
+			}
+		else if (aCode < 0xE000 || (aCode >= 0xF900 && aCode < 0x10000))   // (0xE000.. = Symbian's own key codes)
+			{
+			b.Append((TUint8)(0xE0 | (aCode >> 12)));
+			b.Append((TUint8)(0x80 | ((aCode >> 6) & 0x3F)));
+			b.Append((TUint8)(0x80 | (aCode & 0x3F)));
+			}
+		break;
+		}
+	if (iReady.Length() + b.Length() <= iReady.MaxLength())
+		iReady.Append(b);
 	}
 
 void CStdioSession::ServiceL(const RMessage2& aMessage)
@@ -283,8 +334,12 @@ void CStdioSession::ServiceL(const RMessage2& aMessage)
 	case ERead:
 		ReadL(aMessage);
 		break;
+	case EEcho:                              // libc setecho(fd, v): 1 = edited line + echo (default), 0 = no echo, 2 = raw
+		iNoEcho = aMessage.Int0() == 0;
+		iRaw = aMessage.Int0() == 2;
+		aMessage.Complete(KErrNone);
+		break;
 	case EFlush:
-	case EEcho:
 	case ECancelNotify:
 		aMessage.Complete(KErrNone);
 		break;

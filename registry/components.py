@@ -1866,6 +1866,9 @@ COMPONENTS = {
     "pheproc_hexdump": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/hexdump.mmp"), rom="hexdump.exe", defs=["__SOFTFP="], cdriver=True),
     "pheproc_stat": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/stat.mmp"), rom="stat.exe", defs=["__SOFTFP="], cdriver=True),
     "pheproc_more": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/more.mmp"), rom="more.exe", defs=["__SOFTFP="], cdriver=True),
+    # termios for ported programs on a phetty terminal (raw mode through phestdio) + its key tester
+    "phetermios": dict(mmp=os.path.join(OS_ROOT, "src/phetermios/phetermios.mmp"), defs=["__SOFTFP="], cdriver=True),
+    "phetermios_keytest": dict(mmp=os.path.join(OS_ROOT, "src/phetermios/keytest.mmp"), rom="keytest.exe", defs=["__SOFTFP="], cdriver=True),
     "pheproc_ssmreset": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/phessmreset.mmp"), rom="phessmreset.exe"),   # reboot's starter call (not on golden: no SSM)
     # sbase (suckless, MIT) for zsh: ls, cat, grep ... one exe per tool (os/src/phesbase/README.md); the shared code +
     # the POSIX 2008 shim (port/phe_sbase.h, force-included: sbase/ stays upstream) = phesbase.lib

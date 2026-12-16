@@ -1,0 +1,18 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
+
+// phetermios.mmp -- termios + TIOCGWINSZ for ported programs on a phetty terminal (OURS, ./phetermios.cpp).
+// Use: USERINCLUDE <this folder> (its termios.h), STATICLIBRARY phetermios.lib, LIBRARY libc.lib euser.lib.
+TARGET			phetermios.lib
+TARGETTYPE		lib
+
+OS_LAYER_SYSTEMINCLUDE_SYMBIAN
+OS_LAYER_LIBC_SYSTEMINCLUDE
+USERINCLUDE		.
+
+SOURCEPATH		.
+SOURCE			phetermios.cpp
+SOURCEPATH		../phetty
+SOURCE			pheclient.cpp
+
+SMPSAFE

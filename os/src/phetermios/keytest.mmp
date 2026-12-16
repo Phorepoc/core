@@ -1,0 +1,22 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
+
+// keytest.mmp -- the raw-mode key tester (OURS, ./keytest.c).
+TARGET			keytest.exe
+TARGETTYPE		exe
+UID				0x1000007a 0xE7017110
+CAPABILITY		NetworkServices LocalServices ReadUserData WriteUserData UserEnvironment
+VENDORID		0
+EPOCSTACKSIZE	0x8000
+
+OS_LAYER_SYSTEMINCLUDE_SYMBIAN
+OS_LAYER_LIBC_SYSTEMINCLUDE
+USERINCLUDE		.
+
+SOURCEPATH		.
+SOURCE			keytest.c
+
+STATICLIBRARY	phetermios.lib libcrt0.lib
+LIBRARY			libc.lib euser.lib
+
+SMPSAFE
