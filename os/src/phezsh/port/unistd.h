@@ -25,3 +25,18 @@ int phe_kill(pid_t, int);
 struct utsname;
 int phe_uname(struct utsname *);
 #define uname phe_uname
+/* /bin/<name> and /usr/bin/<name> = the programs the loader knows (sys\bin is closed to us): port/phe_bin.cpp.
+ * Function-like, so struct stat keeps its name. */
+struct stat;
+#ifdef __cplusplus
+extern "C" {
+#endif
+int phe_stat(const char *, struct stat *);
+int phe_lstat(const char *, struct stat *);
+int phe_access(const char *, int);
+#ifdef __cplusplus
+}
+#endif
+#define stat(p, b) phe_stat(p, b)
+#define lstat(p, b) phe_lstat(p, b)
+#define access(p, m) phe_access(p, m)
