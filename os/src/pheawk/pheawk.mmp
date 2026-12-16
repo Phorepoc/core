@@ -1,0 +1,29 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
+
+// pheawk.mmp -- awk: the One True AWK (Aho, Weinberger, Kernighan; ./awk, unmodified, Lucent licence) on the
+// P.I.P.S. libc. The grammar (awkgram.tab.c/h) and proctab.c are generated once (bison + maketab, see README.md).
+TARGET			awk.exe
+TARGETTYPE		exe
+UID				0x1000007a 0xE7017117
+CAPABILITY		NetworkServices LocalServices ReadUserData WriteUserData UserEnvironment
+VENDORID		0
+EPOCSTACKSIZE	0x10000
+EPOCHEAPSIZE	0x10000 0x4000000
+
+OS_LAYER_SYSTEMINCLUDE_SYMBIAN
+OS_LAYER_LIBC_SYSTEMINCLUDE
+USERINCLUDE		awk
+
+MACRO			main=phe_tool_main
+// (the P.I.P.S. signal.h has no si_code values; awk only names them in its SIGFPE message)
+MACRO			FPE_INTDIV=1 FPE_INTOVF=2 FPE_FLTDIV=3 FPE_FLTOVF=4 FPE_FLTUND=5 FPE_FLTRES=6 FPE_FLTINV=7 FPE_FLTSUB=8
+SOURCEPATH		.
+SOURCE			start.c
+SOURCEPATH		awk
+SOURCE			awkgram.tab.c b.c lex.c lib.c main.c math.c parse.c proctab.c run.c tran.c
+
+STATICLIBRARY	libcrt0.lib
+LIBRARY			libc.lib libm.lib euser.lib
+
+SMPSAFE

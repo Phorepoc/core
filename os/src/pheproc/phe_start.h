@@ -32,6 +32,9 @@ int main(int argc, char **argv, char **envp)
 		cwd = getenv("PWD");
 	if (cwd && *cwd)
 		chdir(cwd);
+#ifdef PHE_START_HOOK
+	PHE_START_HOOK
+#endif
 	return phe_tool_main(argc, argv);
 }
 #define main phe_tool_main

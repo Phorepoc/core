@@ -1875,6 +1875,7 @@ COMPONENTS = {
     "pheproc_diff": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/diff.mmp"), rom="diff.exe", defs=["__SOFTFP="], cdriver=True),
     "pheproc_less": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/less.mmp"), rom="less.exe", defs=["__SOFTFP="], cdriver=True),
     "pheproc_file": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/file.mmp"), rom="file.exe", defs=["__SOFTFP="], cdriver=True),
+    "pheawk": dict(mmp=os.path.join(OS_ROOT, "src/pheawk/pheawk.mmp"), rom="awk.exe", defs=["__SOFTFP="], cdriver=True),
     "pheproc_ssmreset": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/phessmreset.mmp"), rom="phessmreset.exe"),   # reboot's starter call (not on golden: no SSM)
     # sbase (suckless, MIT) for zsh: ls, cat, grep ... one exe per tool (os/src/phesbase/README.md); the shared code +
     # the POSIX 2008 shim (port/phe_sbase.h, force-included: sbase/ stays upstream) = phesbase.lib
