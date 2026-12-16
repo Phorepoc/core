@@ -31,6 +31,7 @@
 #include <eikon.hrh>
 #include <apgwgnam.h>
 #include <eiksrv.h>
+#include <e32svr.h>	// PHOREPOC: UserSvr::HalFunction (the deliberate-restart mark)
 #include <eikdll.h>
 #include <AknSmallIndicator.h>
 #include <AknBatteryNotify.h>
@@ -207,6 +208,9 @@ static TInt PhShellSelection = KErrNotFound;
 static HBufC* PhShellTargetId;
 static TInt PhDoRestart( TAny* aAppUi )
     {
+    // the user's Restart: the kernel arms a trial (slot B) image again only for this one, not for sysmon's restart of
+    // a crashed system process (the board kernel's variant HAL function 0x50480001; a board without it: -5)
+    UserSvr::HalFunction( 1 /* EHalGroupVariant, u32hal.h */, 0x50480001, NULL, NULL );
     TRAP_IGNORE( static_cast<CSysApAppUi*>( aAppUi )->DoShutdownL( ETrue, RStarterSession::ELanguageSwitchReset ) );
     return KErrNone;
     }
