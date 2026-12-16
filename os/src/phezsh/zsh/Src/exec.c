@@ -4396,10 +4396,26 @@ execcmd_exec(Estate state, Execcmd_params eparams,
 		/* the parent half of execcmd_fork() for a process we start here */
 		struct timeval bgtime;
 		pid_t pid;
+		LinkList phe_restore = NULL, phe_remove = NULL;
+		/* VAR=value cmd: the forked child would export the assignments before exec (addvars
+		 * below); here they are exported for the spawn and the shell's values put back after */
+		if (varspc) {
+		    save_params(state, varspc, &phe_restore, &phe_remove);
+		    addvars(state, varspc, ADDVAR_EXPORT|ADDVAR_RESTRICT|
+			    (phe_restore ? ADDVAR_RESTORE : 0));
+		    if (errflag) {
+			if (phe_restore)
+			    restore_params(phe_restore, phe_remove);
+			lastval = 1;
+			goto err;
+		    }
+		}
 		gettimeofday(&bgtime, NULL);
 		phe_close_in_child = close_if_forked;
 		pid = phe_spawn_cmd(args, cflags, input, output);
 		phe_close_in_child = -1;
+		if (phe_restore)
+		    restore_params(phe_restore, phe_remove);
 		if (pid > 0)
 		    addproc(pid, text, 0, &bgtime, -1, -1);
 		else
