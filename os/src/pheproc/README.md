@@ -1,4 +1,4 @@
-# pheproc -- ps, kill, uname, hostname
+# pheproc -- ps, kill, uname, hostname, clear, printenv
 
 `ps [word]` lists the running processes (PID = the kernel's process id, what P.I.P.S. `getpid()` returns; threads,
 priority, full name). `kill [-SIGNAL | -s SIGNAL] pid|name...` ends processes by id or by a part of the name

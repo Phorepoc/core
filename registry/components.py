@@ -1855,6 +1855,8 @@ COMPONENTS = {
     "pheproc_kill": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/kill.mmp"), rom="kill.exe", defs=["__SOFTFP="], cdriver=True),
     "pheproc_uname": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/uname.mmp"), rom="uname.exe", defs=["__SOFTFP="], cdriver=True),
     "pheproc_hostname": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/hostname.mmp"), rom="hostname.exe", defs=["__SOFTFP="], cdriver=True),
+    "pheproc_clear": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/clear.mmp"), rom="clear.exe", defs=["__SOFTFP="], cdriver=True),
+    "pheproc_printenv": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/printenv.mmp"), rom="printenv.exe", defs=["__SOFTFP="], cdriver=True),
     # sbase (suckless, MIT) for zsh: ls, cat, grep ... one exe per tool (os/src/phesbase/README.md); the shared code +
     # the POSIX 2008 shim (port/phe_sbase.h, force-included: sbase/ stays upstream) = phesbase.lib
     "phesbase": dict(mmp=os.path.join(OS_ROOT, "src/phesbase/phesbase.mmp"), defs=["__SOFTFP="], cdriver=True,

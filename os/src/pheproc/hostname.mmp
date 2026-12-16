@@ -1,7 +1,7 @@
 // Copyright The Phorepoc Authors
 // SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
 
-// hostname.mmp -- the shell's hostname (OURS, ./hostname.cpp) on the P.I.P.S. libc.
+// hostname.mmp -- the shell's hostname (OURS, ./hostname.c) on the P.I.P.S. libc.
 TARGET			hostname.exe
 TARGETTYPE		exe
 UID				0x1000007a 0xE7017103
