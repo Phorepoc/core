@@ -1857,6 +1857,9 @@ COMPONENTS = {
     "pheproc_hostname": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/hostname.mmp"), rom="hostname.exe", defs=["__SOFTFP="], cdriver=True),
     "pheproc_clear": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/clear.mmp"), rom="clear.exe", defs=["__SOFTFP="], cdriver=True),
     "pheproc_printenv": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/printenv.mmp"), rom="printenv.exe", defs=["__SOFTFP="], cdriver=True),
+    "pheproc_df": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/df.mmp"), rom="df.exe", defs=["__SOFTFP="], cdriver=True),
+    "pheproc_free": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/free.mmp"), rom="free.exe", defs=["__SOFTFP="], cdriver=True),
+    "pheproc_uptime": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/uptime.mmp"), rom="uptime.exe", defs=["__SOFTFP="], cdriver=True),
     # sbase (suckless, MIT) for zsh: ls, cat, grep ... one exe per tool (os/src/phesbase/README.md); the shared code +
     # the POSIX 2008 shim (port/phe_sbase.h, force-included: sbase/ stays upstream) = phesbase.lib
     "phesbase": dict(mmp=os.path.join(OS_ROOT, "src/phesbase/phesbase.mmp"), defs=["__SOFTFP="], cdriver=True,

@@ -98,12 +98,12 @@ extern "C" int phe_bin_access(const char* aPath, int aMode)
 // (registry/components.py: SBASE_TOOLS, the pheproc tools, zsh); "/bin/ls" runs ls by name (phe_spawn). Rewritten
 // only when the ROM changes (C:\bin\.rom holds the image's build-record stamp); stale entries of ours (empty) go, nothing else.
 static const char* const KBinNames[] = {
-	"basename", "cat", "chmod", "cksum", "clear", "cmp", "cp", "cut", "date", "dirname",
-	"du", "echo", "env", "expr", "false", "find", "fold", "grep", "head", "hostname",
-	"kill", "ln", "ls", "md5sum", "mkdir", "mv", "nl", "od", "paste", "printenv",
-	"printf", "ps", "pwd", "rev", "rm", "rmdir", "sed", "seq", "sha256sum", "sleep",
-	"sort", "split", "strings", "tail", "tee", "touch", "tr", "true", "uname", "uniq",
-	"wc", "which", "xargs", "yes", "zsh"
+	"basename", "cat", "chmod", "cksum", "clear", "cmp", "cp", "cut", "date", "df",
+	"dirname", "du", "echo", "env", "expr", "false", "find", "fold", "free", "grep",
+	"head", "hostname", "kill", "ln", "ls", "md5sum", "mkdir", "mv", "nl", "od",
+	"paste", "printenv", "printf", "ps", "pwd", "rev", "rm", "rmdir", "sed", "seq",
+	"sha256sum", "sleep", "sort", "split", "strings", "tail", "tee", "touch", "tr", "true",
+	"uname", "uniq", "uptime", "wc", "which", "xargs", "yes", "zsh"
 	};
 
 extern "C" void phe_bin_populate(void)

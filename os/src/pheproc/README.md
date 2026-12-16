@@ -1,4 +1,4 @@
-# pheproc -- ps, kill, uname, hostname, clear, printenv
+# pheproc -- ps, kill, uname, hostname, clear, printenv, df, free, uptime
 
 `ps [word]` lists the running processes (PID = the kernel's process id, what P.I.P.S. `getpid()` returns; threads,
 priority, full name). `kill [-SIGNAL | -s SIGNAL] pid|name...` ends processes by id or by a part of the name
@@ -7,3 +7,6 @@ zsh's `kill` builtin runs kill.exe for processes that are not P.I.P.S. children 
 PowerMgmt: every DLL it loads would need it too). Killing needs PowerMgmt, which only kill.exe carries.
 `uname` and `hostname` give the host name from `$HOSTNAME` (else `localhost`), as zsh does: the P.I.P.S. `uname()` and
 `gethostname()` start the default network connection and wait for it.
+`df [-h] [drive|path...]` shows each mounted drive's size, used and free space (1K blocks, `-h` human sizes) with its
+Unix mount point (C: = `/`, others `/mnt/<x>`). `free [-k|-m|-h]` gives the phone's RAM from the HAL (total, used,
+free). `uptime [-p|-s]` is the time since boot from the nanokernel tick count.
