@@ -16,3 +16,8 @@ char *phe_getcwd(char *, size_t);
  * as it was (zsh never checks: %m in the prompt printed 260 bytes of heap garbage). port/phe_paths.c */
 int phe_gethostname(char *, size_t);
 #define gethostname phe_gethostname
+/* kill: P.I.P.S. reaches only its own children; any other process (SysAp, an app, a server) by its kernel id
+ * through ../pheproc/phekill.cpp (port/phe_compat.c) */
+#include <sys/types.h>
+int phe_kill(pid_t, int);
+#define kill phe_kill

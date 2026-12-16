@@ -165,3 +165,30 @@ char *ttyname(int fd)
 	errno = ENOTTY;
 	return 0;
 }
+
+/* kill (port/unistd.h): the P.I.P.S. kill first (its children: signals, job control); any other process through
+ * kill.exe (../pheproc), which holds the PowerMgmt capability zsh cannot carry (every DLL it loads would need it) */
+#undef kill
+#include <signal.h>
+#include <spawn.h>
+#include <stdio.h>
+#include <sys/wait.h>
+int phe_kill(pid_t pid, int sig)
+{
+	int e, st;
+	pid_t c;
+	char a1[16], a2[16];
+	char *argv[] = { "kill.exe", a1, a2, NULL };
+	if (kill(pid, sig) == 0)
+		return 0;
+	e = errno;
+	if (pid <= 0)
+		return -1;
+	snprintf(a1, sizeof a1, "-%d", sig);
+	snprintf(a2, sizeof a2, "%ld", (long)pid);
+	if (posix_spawn(&c, "kill.exe", NULL, NULL, argv, NULL) == 0 && waitpid(c, &st, 0) == c
+	    && WIFEXITED(st) && WEXITSTATUS(st) == 0)
+		return 0;
+	errno = (e == ESRCH || e == EINVAL || e == ENOSYS || e == ENOTSUP) ? ESRCH : e;
+	return -1;
+}

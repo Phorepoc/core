@@ -1850,6 +1850,9 @@ COMPONENTS = {
     "pheshellsel": dict(mmp=os.path.join(OS_ROOT, "src/pheshellsel/pheshellsel.mmp")),   # UI shell selector at boot (S^3 / S^4, dev menu key 1/6)
     # zsh 5.9.2 on the P.I.P.S. libc (os/src/phezsh/README.md): zsh.exe; no fork, externals via posix_spawn
     "phezsh": dict(mmp=os.path.join(OS_ROOT, "src/phezsh/phezsh.mmp"), rom="zsh.exe", defs=["__SOFTFP="], cdriver=True),
+    # OURS: ps + kill (src/pheproc): processes by kernel id; zsh's kill builtin shares phekill.cpp
+    "pheproc_ps": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/ps.mmp"), rom="ps.exe", defs=["__SOFTFP="], cdriver=True),
+    "pheproc_kill": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/kill.mmp"), rom="kill.exe", defs=["__SOFTFP="], cdriver=True),
     # sbase (suckless, MIT) for zsh: ls, cat, grep ... one exe per tool (os/src/phesbase/README.md); the shared code +
     # the POSIX 2008 shim (port/phe_sbase.h, force-included: sbase/ stays upstream) = phesbase.lib
     "phesbase": dict(mmp=os.path.join(OS_ROOT, "src/phesbase/phesbase.mmp"), defs=["__SOFTFP="], cdriver=True,
