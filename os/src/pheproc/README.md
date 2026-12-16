@@ -1,4 +1,4 @@
-# pheproc -- ps, kill, uname, hostname, clear, printenv, df, free, uptime
+# pheproc -- ps, kill, uname, hostname, clear, printenv, df, free, uptime, settime
 
 `ps [word]` lists the running processes (PID = the kernel's process id, what P.I.P.S. `getpid()` returns; threads,
 priority, full name). `kill [-SIGNAL | -s SIGNAL] pid|name...` ends processes by id or by a part of the name
@@ -10,3 +10,5 @@ PowerMgmt: every DLL it loads would need it too). Killing needs PowerMgmt, which
 `df [-h] [drive|path...]` shows each mounted drive's size, used and free space (1K blocks, `-h` human sizes) with its
 Unix mount point (C: = `/`, others `/mnt/<x>`). `free [-k|-m|-h]` gives the phone's RAM from the HAL (total, used,
 free). `uptime [-p|-s]` is the time since boot from the nanokernel tick count.
+`settime SECONDS` sets the clock (UTC since 1970; WriteDeviceData): without a network the phone has no time source,
+so PhoneLab's `settime` op runs it with the host's time.
