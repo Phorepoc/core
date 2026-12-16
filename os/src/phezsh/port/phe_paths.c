@@ -63,16 +63,18 @@ char *phe_getcwd(char *buf, size_t size)
 
 #undef gethostname
 
-/* the host name, or "localhost" when the system has none to give (no network connection) */
+/* the host name: $HOSTNAME, else "localhost". Never the P.I.P.S. gethostname(): it starts the default network
+ * connection (CLocalSystemInterface::StartDefConnection) and waits for it -- ~60 s on the first zsh after a boot
+ * before the first prompt, and it can bring up mobile data. */
 int phe_gethostname(char *name, size_t size)
 {
+	const char *h = getenv("HOSTNAME");
+
 	if (!name || !size) {
 		errno = EFAULT;
 		return -1;
 	}
-	if (gethostname(name, size) == 0 && name[0])
-		return 0;
-	strncpy(name, "localhost", size);
+	strncpy(name, h && *h ? h : "localhost", size);
 	name[size - 1] = 0;
 	return 0;
 }
