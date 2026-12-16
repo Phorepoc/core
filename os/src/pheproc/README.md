@@ -1,4 +1,4 @@
-# pheproc -- ps, kill, uname, hostname, clear, printenv, df, free, uptime, settime
+# pheproc -- ps, kill, uname, hostname, clear, printenv, df, free, uptime, settime, reboot
 
 `ps [word]` lists the running processes (PID = the kernel's process id, what P.I.P.S. `getpid()` returns; threads,
 priority, full name). `kill [-SIGNAL | -s SIGNAL] pid|name...` ends processes by id or by a part of the name
@@ -12,3 +12,5 @@ Unix mount point (C: = `/`, others `/mnt/<x>`). `free [-k|-m|-h]` gives the phon
 free). `uptime [-p|-s]` is the time since boot from the nanokernel tick count.
 `settime SECONDS` sets the clock (UTC since 1970; WriteDeviceData): without a network the phone has no time source,
 so PhoneLab's `settime` op runs it with the host's time.
+`reboot` restarts the phone as the power menu's Restart does (marked deliberate: a slot B trial image boots again);
+without the starter (golden) a kernel warm reset. Needs PowerMgmt.

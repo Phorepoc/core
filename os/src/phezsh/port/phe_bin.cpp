@@ -101,7 +101,7 @@ static const char* const KBinNames[] = {
 	"basename", "cat", "chmod", "cksum", "clear", "cmp", "cp", "cut", "date", "df",
 	"dirname", "du", "echo", "env", "expr", "false", "find", "fold", "free", "grep",
 	"head", "hostname", "kill", "ln", "ls", "md5sum", "mkdir", "mv", "nl", "od",
-	"paste", "printenv", "printf", "ps", "pwd", "rev", "rm", "rmdir", "sed", "seq",
+	"paste", "printenv", "printf", "ps", "pwd", "reboot", "rev", "rm", "rmdir", "sed", "seq",
 	"settime", "sha256sum", "sleep", "sort", "split", "strings", "tail", "tee", "touch", "tr", "true",
 	"uname", "uniq", "uptime", "wc", "which", "xargs", "yes", "zsh"
 	};
