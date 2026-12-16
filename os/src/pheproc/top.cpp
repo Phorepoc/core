@@ -25,6 +25,7 @@ struct TProc
 	};
 
 static const int KMax = 256;
+static int gNoCpu;	// the kernel keeps no thread CPU times (built without MONITOR_THREAD_CPU_TIME)
 
 static void Narrow(const TDesC& aIn, char* aOut, int aMax)
 	{
@@ -63,8 +64,11 @@ static int Sample(TProc* aOut)
 				if (t.Open(ft) == KErrNone)
 					{
 					TTimeIntervalMicroSeconds us;
-					if (t.GetCpuTime(us) == KErrNone)
+					const TInt e = t.GetCpuTime(us);
+					if (e == KErrNone)
 						r.iCpu += us.Int64();
+					else if (e == KErrNotSupported)
+						gNoCpu = 1;
 					t.Close();
 					}
 				}
@@ -177,6 +181,12 @@ int main(int argc, char** argv)
 		TUint64 up = (TUint64)t1 * (TUint32)tick / 1000000u;
 		if (!batch)
 			fputs("\033[H\033[2J", stdout);
+		if (gNoCpu)
+			{
+			printf("top - up %lu:%02lu:%02lu, %d processes (this kernel keeps no CPU times: %%CPU -)%s",
+				(unsigned long)(up / 3600), (unsigned long)(up / 60 % 60), (unsigned long)(up % 60), n, nl);
+			}
+		else
 		printf("top - up %lu:%02lu:%02lu, %d processes, CPU %d.%d%%%s", (unsigned long)(up / 3600),
 			(unsigned long)(up / 60 % 60), (unsigned long)(up % 60), n,
 			wall > 0 ? (int)(total * 1000 / wall / 10) : 0, wall > 0 ? (int)(total * 1000 / wall % 10) : 0, nl);
@@ -189,8 +199,12 @@ int main(int argc, char** argv)
 			const TProc& r = cur[i];
 			unsigned long s = (unsigned long)(r.iCpu / 1000000);
 			char line[160];
-			snprintf(line, sizeof line, "%5lu %3d %3d %3d.%d %3lu:%02lu %s", (unsigned long)r.iPid, r.iThreads, r.iPri,
-				r.iPct10 / 10, r.iPct10 % 10, s / 60, s % 60, r.iName);
+			if (gNoCpu)
+				snprintf(line, sizeof line, "%5lu %3d %3d     -       - %s", (unsigned long)r.iPid, r.iThreads, r.iPri,
+					r.iName);
+			else
+				snprintf(line, sizeof line, "%5lu %3d %3d %3d.%d %3lu:%02lu %s", (unsigned long)r.iPid, r.iThreads,
+					r.iPri, r.iPct10 / 10, r.iPct10 % 10, s / 60, s % 60, r.iName);
 			if (!batch && (int)strlen(line) > cols)
 				line[cols] = 0;
 			printf("%s%s", line, nl);
