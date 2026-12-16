@@ -60,8 +60,20 @@ static int FakeStat(struct stat* aBuf)
 	return 0;
 	}
 
+static int BinDirStat(const char* aPath, struct stat* aBuf)
+	{
+	if (!aPath || !(strcmp(aPath, "/bin") == 0 || strcmp(aPath, "/usr/bin") == 0 || strcmp(aPath, "/usr") == 0))
+		return -1;
+	memset(aBuf, 0, sizeof *aBuf);
+	aBuf->st_mode = S_IFDIR | 0555;
+	aBuf->st_nlink = 2;
+	return 0;
+	}
+
 extern "C" int phe_stat(const char* aPath, struct stat* aBuf)
 	{
+	if (BinDirStat(aPath, aBuf) == 0)
+		return 0;
 	const char* n = BinName(aPath);
 	if (n && ProgramFound(n) >= 0)
 		return FakeStat(aBuf);
@@ -75,6 +87,8 @@ extern "C" int phe_stat(const char* aPath, struct stat* aBuf)
 
 extern "C" int phe_lstat(const char* aPath, struct stat* aBuf)
 	{
+	if (BinDirStat(aPath, aBuf) == 0)
+		return 0;
 	const char* n = BinName(aPath);
 	if (n && ProgramFound(n) >= 0)
 		return FakeStat(aBuf);
@@ -104,4 +118,92 @@ extern "C" int phe_access(const char* aPath, int aMode)
 		return 0;
 		}
 	return access(aPath, aMode);
+	}
+
+// ---- opendir("/bin"): the shell's programs, for `ls /bin`, globbing and command-name completion ----
+// sys\bin cannot be listed, so the listing is the shell's own tools (registry/components.py: SBASE_TOOLS, the
+// pheproc tools, zsh), each kept only when the loader has it. Other programs still run and are found by name.
+#include <dirent.h>
+#undef opendir
+#undef readdir
+#undef closedir
+
+static const char* const KBinNames[] = {
+	"basename", "cat", "chmod", "cksum", "clear", "cmp", "cp", "cut", "date", "dirname",
+	"du", "echo", "env", "expr", "false", "find", "fold", "grep", "head", "hostname",
+	"kill", "ln", "ls", "md5sum", "mkdir", "mv", "nl", "od", "paste", "printenv",
+	"printf", "ps", "pwd", "rev", "rm", "rmdir", "sed", "seq", "sha256sum", "sleep",
+	"sort", "split", "strings", "tail", "tee", "touch", "tr", "true", "uname", "uniq",
+	"wc", "which", "xargs", "yes", "zsh"
+	};
+static const TInt KBinCount = sizeof KBinNames / sizeof KBinNames[0];
+static const TUint32 KBinDirMagic = 0x50484221;		// "PHB!"
+
+struct TPheBinDir
+	{
+	TUint32 iMagic;
+	TInt iNext;
+	struct dirent iEnt;
+	};
+static TPheBinDir* BinDirs[8];					// the open listings (a real DIR is never one of these)
+
+static TPheBinDir* AsBinDir(DIR* aDir)
+	{
+	for (TInt i = 0; i < 8; i++)
+		if (BinDirs[i] && (DIR*)BinDirs[i] == aDir && BinDirs[i]->iMagic == KBinDirMagic)
+			return BinDirs[i];
+	return 0;
+	}
+
+extern "C" DIR* phe_opendir(const char* aPath)
+	{
+	if (aPath && (strcmp(aPath, "/bin") == 0 || strcmp(aPath, "/bin/") == 0 || strcmp(aPath, "/usr/bin") == 0
+			|| strcmp(aPath, "/usr/bin/") == 0))
+		{
+		for (TInt i = 0; i < 8; i++)
+			if (!BinDirs[i])
+				{
+				TPheBinDir* d = (TPheBinDir*)User::Alloc(sizeof(TPheBinDir));
+				if (!d)
+					break;
+				memset(d, 0, sizeof *d);
+				d->iMagic = KBinDirMagic;
+				BinDirs[i] = d;
+				return (DIR*)d;
+				}
+		errno = ENFILE;
+		return 0;
+		}
+	return opendir(aPath);
+	}
+
+extern "C" struct dirent* phe_readdir(DIR* aDir)
+	{
+	TPheBinDir* d = AsBinDir(aDir);
+	if (!d)
+		return readdir(aDir);
+	while (d->iNext < KBinCount)
+		{
+		const char* n = KBinNames[d->iNext++];
+		if (ProgramFound(n) >= 0)
+			{
+			memset(&d->iEnt, 0, sizeof d->iEnt);
+			strncpy(d->iEnt.d_name, n, sizeof d->iEnt.d_name - 1);
+			return &d->iEnt;
+			}
+		}
+	return 0;
+	}
+
+extern "C" int phe_closedir(DIR* aDir)
+	{
+	TPheBinDir* d = AsBinDir(aDir);
+	if (!d)
+		return closedir(aDir);
+	for (TInt i = 0; i < 8; i++)
+		if (BinDirs[i] == d)
+			BinDirs[i] = 0;
+	d->iMagic = 0;
+	User::Free(d);
+	return 0;
 	}
