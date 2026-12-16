@@ -34,7 +34,7 @@
 #include <limits.h>
 #include <ctype.h>
 #include <signal.h>
-#include <sys/times.h>
+struct tms;				/* not <sys/times.h>: it would declare times() in every file (touch.c has an array of that name) */
 
 #ifndef PATH_MAX
 #define PATH_MAX		256		/* KMaxFileName: the longest full name a Symbian file can have */
@@ -183,7 +183,7 @@ int phe_libc_stat(const char *, struct stat *) __asm__("stat");
 #define ttyname		phe_ttyname		/* /dev/tty for a terminal */
 #define getlogin	phe_getlogin		/* $LOGNAME, else "user" */
 #define sync		phe_sync		/* P.I.P.S. writes files through at close: nothing pending */
-#define times		phe_times		/* elapsed ticks; no CPU accounting (user = sys = 0) */
+#define times(b)	phe_times(b)		/* calls only: elapsed ticks, no CPU accounting (user = sys = 0); touch.c has an array named times */
 #ifndef SIG_ATOMIC_MAX
 typedef int sig_atomic_t;
 #endif
