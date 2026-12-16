@@ -12,13 +12,13 @@ EPOCSTACKSIZE	0x8000
 
 OS_LAYER_SYSTEMINCLUDE_SYMBIAN
 OS_LAYER_LIBC_SYSTEMINCLUDE
-SYSTEMINCLUDE	/epoc32/include/platform
+
 USERINCLUDE		.
 
 SOURCEPATH		.
 SOURCE			reboot.cpp
 
 STATICLIBRARY	libcrt0.lib
-LIBRARY			libc.lib euser.lib starterclient.lib
+LIBRARY			libc.lib euser.lib
 
 SMPSAFE

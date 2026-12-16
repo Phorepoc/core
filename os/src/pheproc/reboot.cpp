@@ -3,11 +3,11 @@
 
 // reboot.cpp -- restart the phone: reboot
 // The same restart as the power menu's Restart: it is marked deliberate first (the board kernel's variant HAL function
-// 0x50480001, as SysAp does), so a trial (slot B) image boots again; then the starter (System State Manager) shuts
-// down in order. An image without the starter (golden) gets the kernel's warm reset. Needs PowerMgmt.
+// 0x50480001, as SysAp does), so a trial (slot B) image boots again; then phessmreset.exe asks the starter (System
+// State Manager) to shut down in order. An image without it (golden: no SSM) gets the kernel's warm reset.
+// Needs PowerMgmt.
 #include <e32std.h>
 #include <e32svr.h>
-#include <starterclient.h>
 #include <stdio.h>
 
 int main(int argc, char** argv)
@@ -24,13 +24,15 @@ int main(int argc, char** argv)
 		}
 	UserSvr::HalFunction(1 /* EHalGroupVariant, u32hal.h */, 0x50480001, NULL, NULL);	// a board without it: -5
 	fflush(stdout);
-	RStarterSession starter;
-	if (starter.Connect() == KErrNone)
+	RProcess p;
+	if (p.Create(_L("phessmreset.exe"), KNullDesC) == KErrNone)
 		{
-		starter.Reset(RStarterSession::ELanguageSwitchReset);
-		starter.Close();
-		User::After(30000000);				// the shutdown ends this process
-		fprintf(stderr, "reboot: the starter did not restart in 30 s: warm reset\n");
+		TRequestStatus st;
+		p.Logon(st);
+		p.Resume();
+		User::WaitForRequest(st);			// a started shutdown never returns
+		fprintf(stderr, "reboot: the starter did not restart (%d): warm reset\n", st.Int());
+		p.Close();
 		}
 	UserSvr::ResetMachine(EStartupWarmReset);
 	return 1;

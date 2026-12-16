@@ -1,0 +1,20 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
+
+// phessmreset.mmp -- reboot's orderly restart through the starter (OURS, ./phessmreset.cpp).
+TARGET			phessmreset.exe
+TARGETTYPE		exe
+UID				0x1000007a 0xE701710B
+CAPABILITY		PowerMgmt WriteDeviceData ReadDeviceData
+VENDORID		0
+EPOCSTACKSIZE	0x4000
+
+OS_LAYER_SYSTEMINCLUDE_SYMBIAN
+SYSTEMINCLUDE	/epoc32/include/platform
+
+SOURCEPATH		.
+SOURCE			phessmreset.cpp
+
+LIBRARY			euser.lib starterclient.lib
+
+SMPSAFE
