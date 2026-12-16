@@ -5,18 +5,18 @@
 // sys\bin, which only an AllFiles process may look into, so the backend's Unix tree has no /bin (it would be C:\bin)
 // and `whence`, `which`, `command -v` and completion found nothing. /bin/<name> is a program when the loader knows
 // <name>.exe: RLibrary::GetInfo asks the loader, which may read sys\bin, for the image header. stat/lstat/access on
-// such a name answer as for an executable file; everything else goes to the libc (port/unistd.h maps the names).
+// such a name answer as for an executable file. API (phe_bin.h): zsh wraps it in port/phe_binwrap.cpp, the sbase
+// tools in ../../phesbase/port/phe_sbase.c.
 // Starting "/bin/ls" already works: phe_spawn retries a failed "<dir>/<name>" as "<name>".
 #include <e32std.h>
 #include <f32file.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <dirent.h>
 #include <string.h>
 #include <errno.h>
+#include "phe_bin.h"
 
-#undef stat
-#undef lstat
-#undef access
 
 // the program name in "/bin/<name>" or "/usr/bin/<name>" (no further '/'), else 0
 static const char* BinName(const char* aPath)
@@ -60,74 +60,43 @@ static int FakeStat(struct stat* aBuf)
 	return 0;
 	}
 
-static int BinDirStat(const char* aPath, struct stat* aBuf)
+// stat of /bin/<name> or /usr/bin/<name>: 0 / -1 (errno), or -2 for any other path (the caller's own stat)
+extern "C" int phe_bin_stat(const char* aPath, struct stat* aBuf)
 	{
-	if (!aPath || !(strcmp(aPath, "/bin") == 0 || strcmp(aPath, "/usr/bin") == 0 || strcmp(aPath, "/usr") == 0))
+	const char* n = BinName(aPath);
+	if (!n)
+		return -2;
+	if (ProgramFound(n) >= 0)
+		return FakeStat(aBuf);
+	errno = ENOENT;
+	return -1;
+	}
+
+// access of /bin/<name>: 0 / -1 (errno), or -2 for any other path
+extern "C" int phe_bin_access(const char* aPath, int aMode)
+	{
+	const char* n = BinName(aPath);
+	if (!n)
+		return -2;
+	if (ProgramFound(n) < 0)
+		{
+		errno = ENOENT;
 		return -1;
-	memset(aBuf, 0, sizeof *aBuf);
-	aBuf->st_mode = S_IFDIR | 0555;
-	aBuf->st_nlink = 2;
+		}
+	if (aMode & W_OK)
+		{
+		errno = EACCES;
+		return -1;
+		}
 	return 0;
 	}
 
-extern "C" int phe_stat(const char* aPath, struct stat* aBuf)
-	{
-	if (BinDirStat(aPath, aBuf) == 0)
-		return 0;
-	const char* n = BinName(aPath);
-	if (n && ProgramFound(n) >= 0)
-		return FakeStat(aBuf);
-	if (n)
-		{
-		errno = ENOENT;
-		return -1;
-		}
-	return stat(aPath, aBuf);
-	}
 
-extern "C" int phe_lstat(const char* aPath, struct stat* aBuf)
-	{
-	if (BinDirStat(aPath, aBuf) == 0)
-		return 0;
-	const char* n = BinName(aPath);
-	if (n && ProgramFound(n) >= 0)
-		return FakeStat(aBuf);
-	if (n)
-		{
-		errno = ENOENT;
-		return -1;
-		}
-	return lstat(aPath, aBuf);
-	}
-
-extern "C" int phe_access(const char* aPath, int aMode)
-	{
-	const char* n = BinName(aPath);
-	if (n)
-		{
-		if (ProgramFound(n) < 0)
-			{
-			errno = ENOENT;
-			return -1;
-			}
-		if (aMode & W_OK)
-			{
-			errno = EACCES;
-			return -1;
-			}
-		return 0;
-		}
-	return access(aPath, aMode);
-	}
-
-// ---- opendir("/bin"): the shell's programs, for `ls /bin`, globbing and command-name completion ----
-// sys\bin cannot be listed, so the listing is the shell's own tools (registry/components.py: SBASE_TOOLS, the
-// pheproc tools, zsh), each kept only when the loader has it. Other programs still run and are found by name.
-#include <dirent.h>
-#undef opendir
-#undef readdir
-#undef closedir
-
+// ---- C:\bin: the shell's programs as entries, so that /bin is a real folder ----
+// sys\bin cannot be listed, so `ls /bin`, `cd /bin`, globbing and command-name completion had nothing to read. As
+// C:\dev does for the devices, C:\bin holds an empty file named after each of the shell's own tools the loader has
+// (registry/components.py: SBASE_TOOLS, the pheproc tools, zsh); "/bin/ls" runs ls by name (phe_spawn). Rewritten
+// only when the ROM changes (C:\bin\.rom holds the image's build-record stamp); stale entries of ours (empty) go, nothing else.
 static const char* const KBinNames[] = {
 	"basename", "cat", "chmod", "cksum", "clear", "cmp", "cp", "cut", "date", "dirname",
 	"du", "echo", "env", "expr", "false", "find", "fold", "grep", "head", "hostname",
@@ -136,74 +105,53 @@ static const char* const KBinNames[] = {
 	"sort", "split", "strings", "tail", "tee", "touch", "tr", "true", "uname", "uniq",
 	"wc", "which", "xargs", "yes", "zsh"
 	};
-static const TInt KBinCount = sizeof KBinNames / sizeof KBinNames[0];
-static const TUint32 KBinDirMagic = 0x50484221;		// "PHB!"
 
-struct TPheBinDir
+extern "C" void phe_bin_populate(void)
 	{
-	TUint32 iMagic;
-	TInt iNext;
-	struct dirent iEnt;
-	};
-static TPheBinDir* BinDirs[8];					// the open listings (a real DIR is never one of these)
-
-static TPheBinDir* AsBinDir(DIR* aDir)
-	{
-	for (TInt i = 0; i < 8; i++)
-		if (BinDirs[i] && (DIR*)BinDirs[i] == aDir && BinDirs[i]->iMagic == KBinDirMagic)
-			return BinDirs[i];
-	return 0;
-	}
-
-extern "C" DIR* phe_opendir(const char* aPath)
-	{
-	if (aPath && (strcmp(aPath, "/bin") == 0 || strcmp(aPath, "/bin/") == 0 || strcmp(aPath, "/usr/bin") == 0
-			|| strcmp(aPath, "/usr/bin/") == 0))
+	RFs fs;
+	if (fs.Connect() != KErrNone)
+		return;
+	// the image's identity: its build record's time + size (golden images have none: then C:\bin is filled once)
+	TBuf8<24> stamp(_L8("none"));
+	TEntry be;
+	if (fs.Entry(_L("Z:\\resource\\versions\\build.txt"), be) == KErrNone)
 		{
-		for (TInt i = 0; i < 8; i++)
-			if (!BinDirs[i])
-				{
-				TPheBinDir* d = (TPheBinDir*)User::Alloc(sizeof(TPheBinDir));
-				if (!d)
-					break;
-				memset(d, 0, sizeof *d);
-				d->iMagic = KBinDirMagic;
-				BinDirs[i] = d;
-				return (DIR*)d;
-				}
-		errno = ENFILE;
-		return 0;
+		stamp.Num(be.iModified.Int64());
+		stamp.Append('/');
+		stamp.AppendNum(be.iSize);
 		}
-	return opendir(aPath);
-	}
-
-extern "C" struct dirent* phe_readdir(DIR* aDir)
-	{
-	TPheBinDir* d = AsBinDir(aDir);
-	if (!d)
-		return readdir(aDir);
-	while (d->iNext < KBinCount)
+	_LIT(KStamp, "C:\\bin\\.rom");
+	TBuf8<24> old;
+	RFile f;
+	if (f.Open(fs, KStamp, EFileRead) == KErrNone)
 		{
-		const char* n = KBinNames[d->iNext++];
-		if (ProgramFound(n) >= 0)
+		f.Read(old);
+		f.Close();
+		}
+	if (old != stamp)
+		{
+		fs.MkDirAll(_L("C:\\bin\\"));
+		for (TUint i = 0; i < sizeof KBinNames / sizeof KBinNames[0]; i++)
 			{
-			memset(&d->iEnt, 0, sizeof d->iEnt);
-			strncpy(d->iEnt.d_name, n, sizeof d->iEnt.d_name - 1);
-			return &d->iEnt;
+			TFileName name(_L("C:\\bin\\"));
+			TBuf<64> n;
+			n.Copy(TPtrC8((const TUint8*)KBinNames[i]));
+			name.Append(n);
+			TEntry e;
+			const TBool there = fs.Entry(name, e) == KErrNone;
+			if (ProgramFound(KBinNames[i]) >= 0)
+				{
+				if (!there && f.Replace(fs, name, EFileWrite) == KErrNone)
+					f.Close();
+				}
+			else if (there && !e.IsDir() && e.iSize == 0)
+				fs.Delete(name);
+			}
+		if (f.Replace(fs, KStamp, EFileWrite) == KErrNone)
+			{
+			f.Write(stamp);
+			f.Close();
 			}
 		}
-	return 0;
-	}
-
-extern "C" int phe_closedir(DIR* aDir)
-	{
-	TPheBinDir* d = AsBinDir(aDir);
-	if (!d)
-		return closedir(aDir);
-	for (TInt i = 0; i < 8; i++)
-		if (BinDirs[i] == d)
-			BinDirs[i] = 0;
-	d->iMagic = 0;
-	User::Free(d);
-	return 0;
+	fs.Close();
 	}

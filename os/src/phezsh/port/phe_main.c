@@ -11,6 +11,7 @@
  * is there (ls /mnt lists the drives, cd .. from /mnt/e lands in /mnt) and removes those of drives that are gone.
  */
 #include "zsh.mdh"
+#include "phe_bin.h"
 
 void phe_debug(const char *fmt, int a, int b);
 
@@ -42,6 +43,7 @@ static void mount_points(void)
 		if (fd >= 0)
 			close(fd);
 	}
+	phe_bin_populate();	/* /bin: C:\bin lists the shell's programs (phe_bin.cpp) */
 }
 
 int main(int argc, char **argv, char **envp)

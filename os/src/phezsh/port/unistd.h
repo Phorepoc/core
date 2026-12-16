@@ -40,18 +40,3 @@ int phe_access(const char *, int);
 #define stat(p, b) phe_stat(p, b)
 #define lstat(p, b) phe_lstat(p, b)
 #define access(p, m) phe_access(p, m)
-/* opendir("/bin"): the shell's programs (port/phe_bin.cpp); every other directory goes to the libc. dirent.h first,
- * so its own declarations keep their names. */
-#include <dirent.h>
-#ifdef __cplusplus
-extern "C" {
-#endif
-DIR *phe_opendir(const char *);
-struct dirent *phe_readdir(DIR *);
-int phe_closedir(DIR *);
-#ifdef __cplusplus
-}
-#endif
-#define opendir(p) phe_opendir(p)
-#define readdir(d) phe_readdir(d)
-#define closedir(d) phe_closedir(d)
