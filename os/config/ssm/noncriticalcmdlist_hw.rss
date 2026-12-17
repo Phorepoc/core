@@ -105,6 +105,8 @@ RESOURCE SSM_COMMAND_LIST r_cmds
 	,r_cmd_globalnotes
 	// prio 0x7E08 -- PHOREPOC SoP64 (src/phesop64inst): the image's 32-bit payload (z:\sop64) installed to C:
 	,r_cmd_phesop64inst
+	// prio 0x7E09 -- PHOREPOC OTA (the board's pheupdagent): reports a finished update to fotaserver (update.resp)
+	,r_cmd_pheupdagent
         };
     }
 
@@ -165,6 +167,20 @@ RESOURCE SSM_START_PROCESS_INFO r_cmd_ssmtest
     {
     priority = 0x7E00;
     name = "z:\\sys\\bin\\ssmtest.exe";
+    execution_behaviour = ESsmFireAndForget;
+    }
+
+// ---------------------------------------------------------------------------
+// r_cmd_pheupdagent -- PHOREPOC (2026-12-17, OTA): the board's update agent, "result": after an update's trial boot it
+// writes update.resp for fotaserver (the 2010 FOTA stack). Only ROMs that carry pheupdagent.exe have it; elsewhere the
+// start fails and, non-critical, is ignored.
+// ---------------------------------------------------------------------------
+//
+RESOURCE SSM_START_PROCESS_INFO r_cmd_pheupdagent
+    {
+    priority = 0x7E09;
+    name = "z:\\sys\\bin\\pheupdagent.exe";
+    args = "result";
     execution_behaviour = ESsmFireAndForget;
     }
 

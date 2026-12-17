@@ -93,9 +93,29 @@ CStartupAdaptationStub::~CStartupAdaptationStub()
 //
 void CStartupAdaptationStub::CommandL(
     const TCommand aCommandId,
-    TDesC8& /*aData*/ )
+    TDesC8& aData )
     {
     RDEBUG_1( _L( "CStartupAdaptationStub::CommandL( %d )." ), aCommandId );
+
+    // PHOREPOC (2026-12-17, OTA): a reset for a firmware update (fotaserver -> RStarterSession::Reset(EFirmwareUpdate))
+    // runs the board's update agent first, as the licensee adaptation handed the phone to its update mode. The agent
+    // writes the package into the inactive A/B slot and arms it; the reset below then boots it. A board without the
+    // agent (no pheupdagent.exe) resets as before.
+    if ( aCommandId == StartupAdaptation::EExecuteReset &&
+         aData.Length() == sizeof( StartupAdaptation::TResetReason ) &&
+         *reinterpret_cast<const StartupAdaptation::TResetReason*>( aData.Ptr() ) == StartupAdaptation::EFirmwareUpdate )
+        {
+        RProcess agent;
+        if ( agent.Create( _L( "pheupdagent.exe" ), _L( "apply" ) ) == KErrNone )
+            {
+            TRequestStatus done;
+            agent.Logon( done );
+            agent.Resume();
+            User::WaitForRequest( done );
+            RDebug::Print( _L( "[sastub] firmware update: pheupdagent apply exit %d" ), done.Int() );
+            agent.Close();
+            }
+        }
 
     TInt duration = iModel->GetDurationForNextCall( aCommandId );
     iEngine->ExecuteCommandL( aCommandId, duration );
