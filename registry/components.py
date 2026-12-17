@@ -2219,6 +2219,18 @@ COMPONENTS = {
     "downloadmgrserver": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.web/browserutilities/downloadmgr/DownloadMgrClntSrv/group/DownloadMgrServer.mmp"),   # <- downloadmgr (RHttpDownloadMgr starts it)
     "httpdmserveng": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.web/browserutilities/downloadmgr/DownloadMgrServEng/Group/HttpDMServEng.mmp"),   # <- downloadmgr
     "fotaengine": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.remotemgmt/fotaapplication/fotaserver/FotaEngine/group/fotaengine.mmp"),   # <- httpdmserveng
+    # OTA = the 2010 FOTA stack (decided 2026-11-03): fotaserver downloads, writes update.req and restarts into the update
+    # agent; it links the SyncML client APIs (DM profiles, server alerts) -- built real; without a DM server their calls fail
+    # -include: DevEncProgressObserver.h with "const TInt KProgressComplete" (implicit int: RVCT took it, GCC does not; same
+    # guard, so the original is skipped); shim/apps-inc:
+    # NSmlDMSync.rsg (the Avkon DM UI ids no 2010 package carries)
+    "fotaserver": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.remotemgmt/fotaapplication/fotaserver/FotaServer/group/fotaserver.mmp", flags=["-include", os.path.join(OS_ROOT, "toolchain/shims/fotaserver/DevEncProgressObserver.h"), "-I", os.path.join(OS_ROOT, "shim/apps-inc")]),   # <- OTA (the board's update agent)
+    "syncmlclientapi": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.remotemgmt/syncmlfw/common/sosserver_clientapi/bld/NSmlClientAPI.mmp"),   # <- fotaserver
+    "nsmldmtreedbclient": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.remotemgmt/syncmlfw/dm/treedbclient/bld/nsmldmtreedbclient.mmp"),   # <- fotaserver
+    "nsmldebug": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.remotemgmt/syncmlfw/common/debug/bld/nsmldebug.mmp"),   # <- syncmlclientapi
+    "nsmldmclientserverutils": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.remotemgmt/syncmlfw/dm/dmutils/bld/nsmldmclientserverutils.mmp"),   # <- nsmldmtreedbclient
+    "nsmltransporthandler": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.remotemgmt/syncmlfw/common/sosserver_transporthandler/bld/NSmlTransportHandler.mmp"),   # <- syncmlclientapi
+    "syncmldatafilter": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.remotemgmt/syncmlfw/ds/dsutils/filter/bld/SyncMLDataFilter.mmp"),   # <- syncmlclientapi
     "coddownload": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.web/codhandler/coddownload/group/CodDownload.mmp"),   # <- downloadmgr
     "codui": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.web/codhandler/codui/group/CodUi.mmp"),   # <- coddownload
     "codeng": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.web/codhandler/codeng/group/CodEng.mmp"),   # <- codui

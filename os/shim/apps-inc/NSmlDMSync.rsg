@@ -1,0 +1,11 @@
+/* Copyright The Phorepoc Authors
+ * SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later */
+// NSmlDMSync.rsg -- the resource ids fotaserver (fotadownload.cpp) takes from the S60 OMA DM UI (NSmlDMSync), an Avkon app
+// that no 2010 package carries (sf.app.devicecontrol ships the Qt deviceupdatesui). fotaserver loads these strings only for
+// the "connecting" note of an operator DM session; Phorepoc's update flow has no DM server, so the note never shows.
+// Unique ids in a resource file nobody loads: a StringLoader call on them leaves (KErrNotFound), it cannot load a wrong text.
+#ifndef NSMLDMSYNC_RSG
+#define NSMLDMSYNC_RSG
+#define R_CONNECTION_NOTE       0x7ff00001
+#define R_SYNCSTATUS_SYNC_CONN  0x7ff00002
+#endif
