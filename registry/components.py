@@ -2225,6 +2225,10 @@ COMPONENTS = {
     # guard, so the original is skipped); shim/apps-inc:
     # NSmlDMSync.rsg (the Avkon DM UI ids no 2010 package carries)
     "fotaserver": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.remotemgmt/fotaapplication/fotaserver/FotaServer/group/fotaserver.mmp", flags=["-include", os.path.join(OS_ROOT, "toolchain/shims/fotaserver/DevEncProgressObserver.h"), "-I", os.path.join(OS_ROOT, "shim/apps-inc")]),   # <- OTA (the board's update agent)
+    # fmsclient.dll + fmsserver.exe: the FOTA monitoring service (resumes an interrupted download when the network, battery
+    # or a call allows it); fotaserver links the client (RFMSClient)
+    "fmsclient": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.remotemgmt/fotaapplication/fotaserver/fmsclient/group/fmsclient.mmp"),   # <- fotaserver
+    "fmsserver": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.remotemgmt/fotaapplication/fotaserver/fmserver/group/fmsserver.mmp"),   # <- fmsclient (its server)
     "syncmlclientapi": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.remotemgmt/syncmlfw/common/sosserver_clientapi/bld/NSmlClientAPI.mmp"),   # <- fotaserver
     "nsmldmtreedbclient": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.remotemgmt/syncmlfw/dm/treedbclient/bld/nsmldmtreedbclient.mmp"),   # <- fotaserver
     "nsmldebug": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.remotemgmt/syncmlfw/common/debug/bld/nsmldebug.mmp"),   # <- syncmlclientapi
