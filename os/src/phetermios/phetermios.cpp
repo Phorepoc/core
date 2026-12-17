@@ -4,7 +4,8 @@
 // phetermios.cpp -- termios for ported programs (./termios.h). A phetty terminal (the stdio server, ../phestdio) has
 // two input modes, switched with the libc's setecho(fd, v): 1 = an edited line with echo, 0 = without echo, 2 = raw
 // (every key at once as VT100 bytes, no echo). tcsetattr picks the mode from ICANON and ECHO and remembers the rest,
-// so tcgetattr returns what was set. The window size (TIOCGWINSZ) is the tty's, from phettyd.
+// so tcgetattr returns what was set. OPOST off adds 0x10 to the mode: the stdio server then writes this process's
+// output as it is (no LF -> CR LF; raw programs such as telnet send their own CR LF). The window size (TIOCGWINSZ) is the tty's, from phettyd.
 #include <e32std.h>
 #include <stdio.h>
 #include <stdarg.h>
@@ -62,7 +63,7 @@ int tcsetattr(int fd, int act, const struct termios* t)
 		errno = ENOTTY;
 		return -1;
 		}
-	const int mode = !(t->c_lflag & ICANON) ? 2 : (t->c_lflag & ECHO) ? 1 : 0;
+	const int mode = (!(t->c_lflag & ICANON) ? 2 : (t->c_lflag & ECHO) ? 1 : 0) | ((t->c_oflag & OPOST) ? 0 : 0x10);
 	// the mode belongs to the stdin session (the one that reads keys); stdout/stderr share the terminal
 	setecho(0, (uint8_t)mode);
 	if (fd >= 0 && fd < 3)

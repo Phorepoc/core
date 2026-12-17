@@ -56,7 +56,52 @@ public:
 		return tty;
 		}
 	RPheTty& Tty() { return iTty; }
+	// OPOST off (termios, setecho bit 0x10): the processes whose output goes out as written (no LF -> CR LF). Kept
+	// per process, not per tty: a raw program that exits without restoring its terminal leaves the shell's output
+	// as it was (its id simply never writes again)
+	static TUint PidOf(const RMessage2& aMsg)
+		{
+		RThread client;
+		if (aMsg.Client(client) != KErrNone)
+			return 0;
+		RProcess p;
+		const TInt r = client.Process(p);
+		client.Close();
+		if (r != KErrNone)
+			return 0;
+		const TUint pid = (TUint)p.Id();
+		p.Close();
+		return pid;
+		}
+	void SetRawOutput(TUint aPid, TBool aOn)
+		{
+		TInt free = -1;
+		for (TInt i = 0; i < KRawOut; ++i)
+			{
+			if (iRawOut[i] == aPid)
+				{
+				if (!aOn) { iRawOut[i] = 0; --iRawOutN; }
+				return;
+				}
+			if (!iRawOut[i] && free < 0)
+				free = i;
+			}
+		if (aOn && aPid && free >= 0) { iRawOut[free] = aPid; ++iRawOutN; }
+		}
+	TBool RawOutput(const RMessage2& aMsg)
+		{
+		if (!iRawOutN)
+			return EFalse;				// (the usual case: no client lookup per write)
+		const TUint pid = PidOf(aMsg);
+		for (TInt i = 0; i < KRawOut; ++i)
+			if (iRawOut[i] && iRawOut[i] == pid)
+				return ETrue;
+		return EFalse;
+		}
 private:
+	enum { KRawOut = 8 };
+	TUint iRawOut[KRawOut];
+	TInt iRawOutN;
 	CStdioServer() : CServer2(EPriorityStandard, ESharableSessions) {}
 	RPheTty iTty;
 	TBool iTtyOk;
@@ -161,11 +206,12 @@ TInt CStdioSession::WriteL(const RMessage2& aMsg)
 	aMsg.ReadL(0, p);
 	if (iTtyId > 0)
 		{
-		// LF -> CR LF in chunks phettyd takes whole (4 KB)
+		// LF -> CR LF in chunks phettyd takes whole (4 KB); a client with OPOST off gets its bytes as written
+		const TBool opost = !Srv().RawOutput(aMsg);
 		TBuf8<2048> out;
 		for (TInt i = 0; i < p.Length(); ++i)
 			{
-			if (p[i] == '\n')
+			if (opost && p[i] == '\n')
 				out.Append('\r');
 			out.Append(p[i]);
 			if (out.Length() >= out.MaxLength() - 2)
@@ -369,8 +415,9 @@ void CStdioSession::ServiceL(const RMessage2& aMessage)
 		ReadL(aMessage);
 		break;
 	case EEcho:                              // libc setecho(fd, v): 1 = edited line + echo (default), 0 = no echo, 2 = raw
-		iNoEcho = aMessage.Int0() == 0;
-		iRaw = aMessage.Int0() == 2;
+		iNoEcho = (aMessage.Int0() & 0xF) == 0;
+		iRaw = (aMessage.Int0() & 0xF) == 2;
+		Srv().SetRawOutput(CStdioServer::PidOf(aMessage), (aMessage.Int0() & 0x10) != 0);	// + 0x10 = OPOST off
 		aMessage.Complete(KErrNone);
 		break;
 	case ECancelNotify:
