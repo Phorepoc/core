@@ -13,7 +13,8 @@ on:
 
 concurrency:
   group: build-${{ github.ref }}
-  cancel-in-progress: true
+  # a push to main queues behind a running build (main never cancels: a long 64-bit build was cut off by every push)
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   layer:
