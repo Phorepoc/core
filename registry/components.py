@@ -1968,6 +1968,13 @@ COMPONENTS = {
     "irda": dict(mmp="oss.FCL.sf.os.bt/irda/irdastack/group/IRDA.MMP"),   # <- irobex
     "filemanagerbkupengine": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.files/filemanager/group/filemanagerbkupengine.mmp"),   # <- filemanagerengine
     "sbeclient": dict(mmp="oss.FCL.sf.mw.remoteconn/backupandrestore/backupengine/group/sbeclient.mmp"),   # <- filemanagerbkupengine
+    # the secure backup engine (server "!ABServer" + "!SBEServer"): abclient.dll's Connect starts "sbengine" when its server
+    # is missing; without it every active-backup client (nsmlsosserver's CNSmlSOSBackup -> RSyncMLSession::OpenL) fails
+    # with KErrNotFound (OTA trigger b5150). The no-Java build (no Java registry here), shipped under abclient's name.
+    "sbencrypt": dict(mmp="oss.FCL.sf.mw.remoteconn/backupandrestore/backupengine/group/sbencrypt.mmp"),
+    # (sbengine.mmp + SBENGINE_EXCLUDE_JAVA = sbenginenojava.mmp, whose sblog.cpp is not in the release)
+    "sbengine": dict(mmp="oss.FCL.sf.mw.remoteconn/backupandrestore/backupengine/group/sbengine.mmp",
+                     defs=["SBENGINE_EXCLUDE_JAVA"]),
     "rsfwmountman": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.remotestorage/remotestoragefw/mountmanager/group/rsfwmountman.mmp"),   # <- filemanagerengine
     "rsfwmountstore": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.remotestorage/remotestoragefw/mountstore/group/rsfwmountstore.mmp"),   # <- rsfwmountman
     "rsfwmountutils": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.remotestorage/remotestoragefw/mountmanager/group/rsfwmountutils.mmp"),   # <- rsfwmountman
@@ -2217,6 +2224,10 @@ COMPONENTS = {
     "multipartparser": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.web/browserutilities/multipartparser/group/MultipartParser.mmp"),   # <- browserengine
     "downloadmgr": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.web/browserutilities/downloadmgr/DownloadMgrClntSrv/group/DownloadMgrClntSrv.mmp"),   # <- browserengine
     "downloadmgrserver": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.web/browserutilities/downloadmgr/DownloadMgrClntSrv/group/DownloadMgrServer.mmp"),   # <- downloadmgr (RHttpDownloadMgr starts it)
+    # (no __SYNCML_DM_FOTA: with it a download served as application/vnd.nokia.swupd.dp2 streams into fotaserver's
+    # package store from this server's process, which fotaserver's client allow-list refuses (-21, b5163). An OTA
+    # package -- a GitHub release asset, served as octet-stream -- lands in fotaserver's own destination file
+    # c:\system\fota\fotadownload.dd, where the update agent takes it.)
     "httpdmserveng": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.web/browserutilities/downloadmgr/DownloadMgrServEng/Group/HttpDMServEng.mmp"),   # <- downloadmgr
     "fotaengine": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.remotemgmt/fotaapplication/fotaserver/FotaEngine/group/fotaengine.mmp"),   # <- httpdmserveng
     # OTA = the 2010 FOTA stack (decided 2026-11-03): fotaserver downloads, writes update.req and restarts into the update
@@ -2225,11 +2236,30 @@ COMPONENTS = {
     # guard, so the original is skipped); shim/apps-inc:
     # NSmlDMSync.rsg (the Avkon DM UI ids no 2010 package carries)
     "fotaserver": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.remotemgmt/fotaapplication/fotaserver/FotaServer/group/fotaserver.mmp", flags=["-include", os.path.join(OS_ROOT, "toolchain/shims/fotaserver/DevEncProgressObserver.h"), "-I", os.path.join(OS_ROOT, "shim/apps-inc")]),   # <- OTA (the board's update agent)
+    # fotadiskstorage.dll (ECOM 0x102072C6): where fotaserver stores the downloaded package (C:\private\102072c4);
+    # without it CFotaServer::LoadStoragePluginL fails ("storage plugin not found") and no download can finish
+    "fotadiskstorage": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.remotemgmt/fotaapplication/fotaserver/FotaStorage/group/fotadiskstorage.mmp"),   # <- fotaserver
+    # syncmlnotifier.dll + its ECOM wrapper (0x101F876A, KSyncMLFwUpdNotifierUid among others): the "install the update
+    # now?" query fotaserver raises after the download (CFotaUpdate::LaunchNotifierL); without it the query fails (-1)
+    # and the update never starts
+    "syncservice": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.remotemgmt/syncmlfw/syncservice/group/SyncService.mmp"),   # <- syncmlnotifier (CSyncService: a server-alerted data sync)
+    # -I: CPreSyncPlugin.h (the roaming pre-sync plug-in interface; not in the release -- a stand-in, see the header)
+    "syncmlnotifier": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.remotemgmt/syncmlfw/syncmlnotifier/group/SyncMLNotifier.mmp", flags=["-I", os.path.join(OS_ROOT, "toolchain/shims/syncmlnotifier")]),   # <- syncmlnotifierwrapper
+    "syncmlnotifierwrapper": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.remotemgmt/syncmlfw/syncmlnotifier/ecom/SyncMLNotifierWrapper.mmp"),   # <- fotaserver (notifier)
+    # fotacustcmds.dll: the startup custom commands the SSM lists already name (boots logged "LDR: load fotacustcmds.dll
+    # -> -1"): on the firmware-update restart they start fotaserver (it reads update.resp: the result), on every start
+    # they resume an interrupted download / update through FMS. __SYNCML_DM_FOTA as httpdmserveng (+ its #ifdef libs).
+    "fotacustcmds": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.remotemgmt/fotaapplication/fotaserver/fotacustcmds/group/fotacustcmds.mmp", defs=["__SYNCML_DM_FOTA"], libs=["fotaengine.lib", "fmsclient.lib"]),   # <- SSM (startup)
+    # pheupdcheck.exe (OURS, OTA): "pheupdcheck <url> [version]" -- a DM profile with no server, then fotaserver's
+    # DownloadAndUpdate(url); its SID is the Software Checker's (fotaserver serves only its allow-list)
+    "pheupdcheck": dict(mmp=os.path.join(OS_ROOT, "src/pheupdcheck/pheupdcheck.mmp")),
     # fmsclient.dll + fmsserver.exe: the FOTA monitoring service (resumes an interrupted download when the network, battery
     # or a call allows it); fotaserver links the client (RFMSClient)
     "fmsclient": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.remotemgmt/fotaapplication/fotaserver/fmsclient/group/fmsclient.mmp"),   # <- fotaserver
     "fmsserver": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.remotemgmt/fotaapplication/fotaserver/fmserver/group/fmsserver.mmp"),   # <- fmsclient (its server)
-    "nsmlsosserver": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.remotemgmt/syncmlfw/common/sosserver/bld/nsmlsosserver.mmp"),   # <- fotaserver (RSyncMLSession: its download reads the DM profile's access point)
+    "nsmlsosserver": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.remotemgmt/syncmlfw/common/sosserver/bld/nsmlsosserver.mmp",
+                          # the SyncML settings databases are secure DBMS ones: no policy file = KErrNotFound (pheupdcheck exit -1, b5148)
+                          rom_data=["private\\100012a5\\policy\\101F99FB.spd=baseline/symbian-rcl3/oss.FCL.sf.mw.remotemgmt/syncmlfw/common/inc/policy/101F99FB.SPD", "private\\100012a5\\policy\\101F99FD.spd=baseline/symbian-rcl3/oss.FCL.sf.mw.remotemgmt/syncmlfw/common/inc/policy/101F99FD.SPD", "private\\100012a5\\policy\\101F99FE.spd=baseline/symbian-rcl3/oss.FCL.sf.mw.remotemgmt/syncmlfw/common/inc/policy/101F99FE.SPD"]),   # <- fotaserver (RSyncMLSession: its download reads the DM profile's access point)
     "nsmlagentcommon": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.remotemgmt/syncmlfw/common/syncagent/bld/NSmlAgentCommon.mmp"),   # <- nsmlsosserver
     "nsmlagentlog": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.remotemgmt/syncmlfw/ds/agentlog/bld/nsmlagentlog.mmp"),   # <- nsmlsosserver
     "nsmlalertqueue": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.remotemgmt/syncmlfw/common/alertqueue/bld/NSmlAlertQueue.mmp"),   # <- nsmlsosserver
@@ -2250,6 +2280,17 @@ COMPONENTS = {
     "nsmldmclientserverutils": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.remotemgmt/syncmlfw/dm/dmutils/bld/nsmldmclientserverutils.mmp"),   # <- nsmldmtreedbclient
     "nsmltransporthandler": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.remotemgmt/syncmlfw/common/sosserver_transporthandler/bld/NSmlTransportHandler.mmp"),   # <- syncmlclientapi
     "syncmldatafilter": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.remotemgmt/syncmlfw/ds/dsutils/filter/bld/SyncMLDataFilter.mmp"),   # <- syncmlclientapi
+    # the data-sync host servers: every nsmlsosserver session connects to both (CNSmlDSHostClient::ConstructL) -- without them
+    # RSyncMLSession::OpenL fails with KErrNotFound (OTA trigger, b5152 trace)
+    # GCC delta (member-function pointers without &Class::): toolchain/shims/nsmldshostserver_gcc
+    "nsmldshostserver": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.remotemgmt/syncmlfw/ds/hostserver/dshostserverbase/bld/nsmldshostserver.mmp",
+                             flags=["-I", os.path.join(SYMBIAN, "symbian-rcl3/oss.FCL.sf.mw.remotemgmt/syncmlfw/ds/hostserver/dshostserverbase/src")],
+                             drop=["Nsmldshostsession.cpp"],
+                             extra=["toolchain/shims/nsmldshostserver_gcc/Nsmldshostsession.cpp"]),
+    "nsmldshostserver1": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.remotemgmt/syncmlfw/ds/hostserver/dshostservers/bld/nsmldshostserver1.mmp"),
+    "nsmldshostserver2": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.remotemgmt/syncmlfw/ds/hostserver/dshostservers/bld/nsmldshostserver2.mmp"),
+    "nsmlchangefinder": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.remotemgmt/syncmlfw/ds/dsutils/changefinder/bld/nsmlchangefinder.mmp"),   # <- nsmldshostserver
+    "nsmladapterlog": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.remotemgmt/syncmlfw/ds/adapterlog/bld/NSmlAdapterLog.mmp"),   # <- nsmldshostserver
     "coddownload": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.web/codhandler/coddownload/group/CodDownload.mmp"),   # <- downloadmgr
     "codui": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.web/codhandler/codui/group/CodUi.mmp"),   # <- coddownload
     "codeng": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.web/codhandler/codeng/group/CodEng.mmp"),   # <- codui

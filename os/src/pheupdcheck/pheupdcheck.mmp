@@ -1,0 +1,16 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
+
+// pheupdcheck.mmp -- starts an OTA update through the 2010 FOTA stack (pheupdcheck.cpp): a DM profile with no server,
+// then fotaserver's DownloadAndUpdate(url).
+TARGET			pheupdcheck.exe
+TARGETTYPE		exe
+UID				0x1000007a 0x2000BB96	// the Software Checker app's SID: fotaserver serves only its allow-list (FotaSrvSession.cpp CheckClientSecureIdL)
+CAPABILITY		ReadDeviceData WriteDeviceData NetworkServices ReadUserData WriteUserData	// (UserData: nsmlsosserver's CreateProfileL / SetProfileL)
+VENDORID		0
+
+OS_LAYER_SYSTEMINCLUDE
+APP_LAYER_SYSTEMINCLUDE
+SOURCEPATH		.
+SOURCE			pheupdcheck.cpp
+LIBRARY			euser.lib syncmlclientapi.lib fotaengine.lib esock.lib

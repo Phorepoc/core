@@ -29,3 +29,12 @@
 ../../config/cenrep/101F9775.txt
 # OURS copy of the shipped file: the ICTS test URL of the x86 board (detectportal; the Nokia host is gone -> joined WLANs were deleted)
 ../../config/cenrep/10282EC7.txt
+# OTA (2026-12-17): the FOTA stack's repositories from RCL_3's crml/confml (pdk tools/crml2cenrep.py ../symbian-rcl3/
+# oss.FCL.sf.mw.remotemgmt). The image's base set generates them from the 2010 mirror, whose fotaserver is another
+# version with other key numbers (its key 2 is KGenericAlertResendAfterBoot, RCL_3's KSilentOmaDlUIBehavior); core
+# builds fotaserver + SyncML from RCL_3. 102072C4: + cenrep_set.py 0x1=0 (KSimulateUpdateAgent off: the board's update
+# agent is real). 101F9A08 = KCRFotaAdapterEnabled, OURS (no crml anywhere; fotaserver leaves when it is missing).
+../../config/cenrep/102072C4.txt
+../../config/cenrep/102072C6.txt
+../../config/cenrep/101F9A0A.txt
+../../config/cenrep/101F9A08.txt
