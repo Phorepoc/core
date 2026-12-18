@@ -3,7 +3,7 @@
 
 // top.cpp -- top [-b] [-n N] [-d secs]: the processes by CPU use, refreshed every -d seconds (default 2). A
 // process's CPU time is the sum of its threads' (RThread::GetCpuTime); %CPU = its share of one CPU over the last
-// interval (so up to 100 x CPUs). The header: uptime, RAM total/free, the CPU total. q quits (the terminal is raw,
+// interval (so up to 100 x CPUs). The header: uptime, RAM total/free, the CPU total (work) and idle (the per-CPU null threads). q quits (the terminal is raw,
 // ../phetermios); -b = plain text without screen control (for a pipe), -n = stop after N screens.
 #include <e32std.h>
 #include <hal.h>
@@ -25,6 +25,7 @@ struct TProc
 	};
 
 static const int KMax = 256;
+static TInt64 gIdleCpu;	// the per-CPU null threads (ekern.exe::Null*): idle, not kernel work
 static int gNoCpu;	// the kernel keeps no thread CPU times (built without MONITOR_THREAD_CPU_TIME)
 
 static void Narrow(const TDesC& aIn, char* aOut, int aMax)
@@ -38,6 +39,7 @@ static void Narrow(const TDesC& aIn, char* aOut, int aMax)
 static int Sample(TProc* aOut)
 	{
 	int n = 0;
+	gIdleCpu = 0;
 	TFindProcess fp(_L("*"));
 	TFullName name;
 	while (n < KMax && fp.Next(name) == KErrNone)
@@ -65,7 +67,12 @@ static int Sample(TProc* aOut)
 					{
 					TTimeIntervalMicroSeconds us;
 					const TInt e = t.GetCpuTime(us);
-					if (e == KErrNone)
+					// the per-CPU idle threads ("...::Null", "...::Null1"...) count as idle, not as ekern.exe's time
+					const TInt sep = tn.Find(_L("::"));
+					const TBool idle = sep >= 0 && tn.Mid(sep + 2).Left(4) == _L("Null");
+					if (e == KErrNone && idle)
+						gIdleCpu += us.Int64();
+					else if (e == KErrNone)
 						r.iCpu += us.Int64();
 					else if (e == KErrNotSupported)
 						gNoCpu = 1;
@@ -146,6 +153,7 @@ int main(int argc, char** argv)
 	TProc* prev = new TProc[KMax];
 	TProc* cur = new TProc[KMax];
 	int nprev = Sample(prev);
+	TInt64 idlePrev = gIdleCpu;
 	TUint32 t0 = User::NTickCount();
 	TInt tick = 1000;
 	HAL::Get(HALData::ENanoTickPeriod, tick);
@@ -155,6 +163,10 @@ int main(int argc, char** argv)
 		if (WaitKey(it == 0 && !batch ? 500 : delay * 1000, rawok))
 			break;
 		int n = Sample(cur);
+		TInt64 idle = gIdleCpu - idlePrev;
+		idlePrev = gIdleCpu;
+		if (idle < 0)
+			idle = 0;
 		TUint32 t1 = User::NTickCount();
 		TInt64 wall = (TInt64)(TUint32)(t1 - t0) * tick;	// us
 		t0 = t1;
@@ -187,9 +199,10 @@ int main(int argc, char** argv)
 				(unsigned long)(up / 3600), (unsigned long)(up / 60 % 60), (unsigned long)(up % 60), n, nl);
 			}
 		else
-		printf("top - up %lu:%02lu:%02lu, %d processes, CPU %d.%d%%%s", (unsigned long)(up / 3600),
+		printf("top - up %lu:%02lu:%02lu, %d processes, CPU %d.%d%%, idle %d.%d%%%s", (unsigned long)(up / 3600),
 			(unsigned long)(up / 60 % 60), (unsigned long)(up % 60), n,
-			wall > 0 ? (int)(total * 1000 / wall / 10) : 0, wall > 0 ? (int)(total * 1000 / wall % 10) : 0, nl);
+			wall > 0 ? (int)(total * 1000 / wall / 10) : 0, wall > 0 ? (int)(total * 1000 / wall % 10) : 0,
+			wall > 0 ? (int)(idle * 1000 / wall / 10) : 0, wall > 0 ? (int)(idle * 1000 / wall % 10) : 0, nl);
 		printf("Mem: %dM total, %dM free%s%s", ram >> 20, ramFree >> 20, nl, nl);
 		printf("  PID THR PRI  %%CPU   TIME+ NAME%s", nl);
 		int shown = batch ? n : rows - 5;
