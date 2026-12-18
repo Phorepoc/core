@@ -938,6 +938,7 @@ void CWsRedrawMsgWindow::DrawCommandsL()
 			TWsCmdHeaderBase header;
 			TBool phWriteAlpha = EFalse;	// OURS: the transparent-clear skip below
 			TBool phBrushClear = EFalse;
+			const TBool phDsa = HasElement() && HasDsaElement();	// OURS: the DSA skip below
 			TInt pos = 0; // Set to first command position in buffer
 			CBufSeg* drawCmdBuffer = segment->iDrawCommands;
 
@@ -1008,7 +1009,16 @@ void CWsRedrawMsgWindow::DrawCommandsL()
 						// window's own background colour (opaque white); on a real device the surface stays visible, here the Clear painted the
 						// hole over again (flicker buffer 0x00000000 -> 0xffffffff right after DrawBackgroundColor punched it) = the white screen.
 						// Keep the punched hole: skip Clear/ClearRect on such a window.
-						if (HasElement() && (opcode == EWsGcOpClear || opcode == EWsGcOpClearRect))
+						// The same for any drawing on a window that shows the DSA surface: with direct screen access the game's pixels
+						// overwrite the window's own drawing in its DSA region (legacy DSA draws into the screen); here the window drawing
+						// sits in the UI layer ABOVE the DSA element, so an opaque fill hid the game (MicroPool: a full-window black
+						// DrawRect, b5182 -- black on 32-bit and SoP64 alike).
+						if (phDsa && (header.iOpcode & EWsGcOpFlagDrawOp))
+							{
+							{ static TInt phSd = 0; if (phSd++ < 10) RDebug::Printf("PH: redraw skip draw op %d on a DSA window", opcode); }
+							opcode = -1;
+							}
+						else if (HasElement() && (opcode == EWsGcOpClear || opcode == EWsGcOpClearRect))
 							{
 							{ static TInt phSk = 0; if (phSk++ < 10) RDebug::Printf("PH: redraw skip op %d on a window with a background surface", opcode); }
 							opcode = -1;
