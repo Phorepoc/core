@@ -510,15 +510,23 @@ namespace
 	// tiles (tiled GPUs); colour S x S (with MSAA, S = 1, the samples live in tile memory: the driver resolves them on write-back, no
 	// extra colour buffer) and a depth-stencil at S x S (4 samples = 16 bytes a pixel when MSAA); the 2x stage of S = 4; the
 	// 1x resolve texture and the read-back renderbuffer
-	TInt ShadowBytes(TInt aW, TInt aH, TInt aS)
+	// aDs / aRd: with the depth-stencil buffer / the read-back renderbuffer (both are made on demand: EnsureStencil, FboRead)
+	TInt ShadowBytes(TInt aW, TInt aH, TInt aS, TBool aDs, TBool aRd)
 		{
 		const TInt w = (aW * aS + 15) & ~15, h = (aH * aS + 15) & ~15;		// the S x S buffers
 		const TInt w1 = (aW + 15) & ~15, h1 = (aH + 15) & ~15;				// the 1x ones
 		const TInt big = w * h;
-		TInt n = big * 4 + (aS == 1 ? big * 16 : big * 4);					// colour + depth-stencil
+		TInt n = big * 4;					// colour
+		if (aDs)
+			n += aS == 1 ? big * 16 : big * 4;		// depth-stencil (4 samples when MSAA)
 		if (aS == 4)
 			n += ((aW * 2 + 15) & ~15) * ((aH * 2 + 15) & ~15) * 4;
-		return n + w1 * h1 * 4;		// the 1x texture; the read-back renderbuffer (4 more) exists only in a shadow that was read
+		return n + w1 * h1 * (aRd ? 8 : 4);		// the 1x texture, and the read-back renderbuffer of a shadow that was read
+		}
+
+	inline TInt ShadowBytes(const TShadow& aS)
+		{
+		return ShadowBytes(aS.iW, aS.iH, aS.iS, aS.iRbDs != 0, aS.iRbRd != 0);
 		}
 
 	TInt ShadowBytesInUse(TAny* aExcept)
@@ -526,7 +534,7 @@ namespace
 		TInt n = 0;
 		for (TInt i = 0; i < KMaxShadows; i++)
 			if (gSh[i].iCookie && gSh[i].iCookie != aExcept && gSh[i].iS)
-				n += ShadowBytes(gSh[i].iW, gSh[i].iH, gSh[i].iS);
+				n += ShadowBytes(gSh[i]);
 		return n;
 		}
 
@@ -1611,7 +1619,7 @@ namespace
 					{
 					n++;
 					ahead += gSh[i].iState == 2;
-					bytes += gSh[i].iS ? ShadowBytes(gSh[i].iW, gSh[i].iH, gSh[i].iS) : 0;
+					bytes += gSh[i].iS ? ShadowBytes(gSh[i]) : 0;
 					}
 			RDebug::Printf("PH: vg2 phvg shadows: %d of %d slots (%d GPU-ahead), %d KB; refused size %u budget %u table %u",
 				n, KMaxShadows, ahead, bytes >> 10, gRefuse[0], gRefuse[1], gRefuse[2]);
@@ -1899,7 +1907,7 @@ extern "C"
 				gRefuse[0]++;
 				return -1;
 				}
-			const TInt need = ShadowBytes(aW, aH, sc);
+			const TInt need = ShadowBytes(aW, aH, sc, EFalse, EFalse);	// what a new shadow starts with: colour only
 			TInt used = ShadowBytesInUse(NULL);
 			while (used + need > KShadowBudget)
 				{
@@ -1913,7 +1921,7 @@ extern "C"
 					gStat[4]++;
 					return -1;
 					}
-				used -= ShadowBytes(gSh[lru].iW, gSh[lru].iH, gSh[lru].iS);
+				used -= ShadowBytes(gSh[lru]);
 				PhvgForget(gSh[lru].iCookie);
 				}
 			}
