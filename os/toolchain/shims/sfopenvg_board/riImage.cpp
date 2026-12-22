@@ -55,6 +55,7 @@ void PhvgImageCpuAccess(const Image* aImg, bool aWrite);
 bool PhvgTryClear(Surface* aS, const Color& aColor, int aX, int aY, int aW, int aH);
 bool PhvgTryClearImage(Image* aImg, const Color& aColor, int aX, int aY, int aW, int aH);
 void PhvgImageOverwritten(const Image* aImg);
+bool PhvgTryCopySurface(const Surface* aS, Image* aDst);
 bool PhvgTryColorMatrix(Image* aDst, const Image& aSrc, const RIfloat* aMatrix, bool aLinear, bool aPremultiplied, unsigned aMask);
 bool PhvgTryClearRects(Surface* aS, const Color& aColor, int aX, int aY, int aW, int aH, const Array<Rectangle>& aScissors);
 bool PhvgTryBlitOut(const Surface* aS, Image* aDst, int aSx, int aSy, int aDx, int aDy, int aW, int aH);
@@ -878,6 +879,10 @@ void Image::blit(const Surface* src, int sx, int sy, int dx, int dy, int w, int 
 	computeBlitRegion(sx, sy, dx, dy, w, h, src->getWidth(), src->getHeight(), m_width, m_height);
 	if(w <= 0 || h <= 0)
 		return;	//zero area
+	//OURS (O7): the whole surface into an image of its size: copied on the GPU when the surface is current there
+	if(sx == 0 && sy == 0 && dx == 0 && dy == 0 && w == m_width && h == m_height && w == src->getWidth() && h == src->getHeight() &&
+	   PhvgTryCopySurface(src, this))
+		return;
 	//OURS (O5): a CPU write into this image. When the copy replaces all of it, its GPU copy is not read back first.
 	if(dx == 0 && dy == 0 && w == m_width && h == m_height)
 		PhvgImageOverwritten(this);

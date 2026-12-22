@@ -785,6 +785,35 @@ bool PhvgTryColorMatrix(Image* aDst, const Image& aSrc, const RIfloat* aMatrix, 
 	return true;
 	}
 
+// O7 -- vgGetPixels of a WHOLE surface into an image of the same size (ALF copies the screen into an image for its
+// canvas and effect render buffers, several times in one scroll of a list). On the CPU that was a read-back of the
+// surface (360x640: ~52 ms on the phone) and, at the next draw of the image, an upload of the same pixels again
+// (~900 KB of texture each time). When the surface is current on the GPU, one GPU pass copies it into the image's
+// shadow: the colour-matrix pass with the identity. True = done; the image is then GPU-ahead.
+bool PhvgTryCopySurface(const Surface* aS, Image* aDst)
+	{
+	if (!WantGpu(ETrue) || !gT.ColorMatrix || !aS->m_image)
+		return false;
+	const Image& src = *aS->m_image;
+	if (aDst == &src || aDst->m_parent || src.m_parent || !aDst->m_ownsData)
+		return false;
+	const Color::Descriptor& dd = aDst->m_desc;
+	const Color::Descriptor& sd = src.m_desc;
+	if (dd.isLuminance() || !dd.isNonlinear() || sd.isLuminance() || !sd.isNonlinear())
+		return false;
+	// a destination without alpha must not take the surface's alpha (the read-back path writes none for it)
+	if ((dd.alphaBits != 0) != (sd.alphaBits != 0))
+		return false;
+	if (aDst->m_width != src.m_width || aDst->m_height != src.m_height || !PhvgImageResident(&src))
+		return false;
+	static const TReal32 KIdentity[20] = { 1, 0, 0, 0,  0, 1, 0, 0,  0, 0, 1, 0,  0, 0, 0, 1,  0, 0, 0, 0 };
+	if (gT.ColorMatrix((TAny*)aDst, (TAny*)&src, aDst->m_width, aDst->m_height, KIdentity, 1) != 1)
+		return false;
+	PhvgImgWritten(aDst);
+	aDst->m_mipmapsValid = false;
+	return true;
+	}
+
 // ---- O4: strokes ----------------------------------------------------------------------------------------------------
 // The RI draws a stroke as the UNION of many small pieces (a quad per segment, joins, caps; Path::stroke), each rasterised
 // by Rasterizer::fill() into a per-sample coverage buffer, and only then paints the buffer pixel by pixel (renderStroke).
