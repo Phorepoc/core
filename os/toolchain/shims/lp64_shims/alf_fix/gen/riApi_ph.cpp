@@ -3139,7 +3139,11 @@ void RI_APIENTRY vgImageSubData(VGImage image, const void * data, VGint dataStri
 	RI_GET_CONTEXT(RI_NO_RETVAL);
 	RI_IF_ERROR(!context->isValidImage(image), VG_BAD_HANDLE_ERROR, RI_NO_RETVAL);
 	Image* img = (Image*)PHE_WSP(image);
-	RI_IF_ERROR(eglvgIsInUse(img), VG_IMAGE_IN_USE_ERROR, RI_NO_RETVAL);
+	//OURS (2026-12-22): no VG_IMAGE_IN_USE_ERROR here. The specification refuses pixel transfers on an image that is a
+	//render target (a pbuffer made from it is current); the phone's driver allowed them, and ALFRED depends on it: its
+	//app-icon path (CHuiVg10Texture::CreateRenderedImage / ApplyMargin) reads back and refills the image it is drawing
+	//into (its own source says the read fails only on the emulator). Refused, the icon cache held empty bitmaps and
+	//every re-created app icon came out blank. The image and the surface share one pixel store, so both are plain copies.
 	RI_IF_ERROR(!isValidImageFormat(dataFormat), VG_UNSUPPORTED_IMAGE_FORMAT_ERROR, RI_NO_RETVAL);
 	RI_IF_ERROR(!data || !isAligned(data, dataFormat) || width <= 0 || height <= 0, VG_ILLEGAL_ARGUMENT_ERROR, RI_NO_RETVAL);
 	{
@@ -3173,7 +3177,11 @@ void RI_APIENTRY vgGetImageSubData(VGImage image, void * data, VGint dataStride,
 	RI_GET_CONTEXT(RI_NO_RETVAL);
 	RI_IF_ERROR(!context->isValidImage(image), VG_BAD_HANDLE_ERROR, RI_NO_RETVAL);
 	Image* img = (Image*)PHE_WSP(image);
-	RI_IF_ERROR(eglvgIsInUse(img), VG_IMAGE_IN_USE_ERROR, RI_NO_RETVAL);
+	//OURS (2026-12-22): no VG_IMAGE_IN_USE_ERROR here. The specification refuses pixel transfers on an image that is a
+	//render target (a pbuffer made from it is current); the phone's driver allowed them, and ALFRED depends on it: its
+	//app-icon path (CHuiVg10Texture::CreateRenderedImage / ApplyMargin) reads back and refills the image it is drawing
+	//into (its own source says the read fails only on the emulator). Refused, the icon cache held empty bitmaps and
+	//every re-created app icon came out blank. The image and the surface share one pixel store, so both are plain copies.
 	RI_IF_ERROR(!isValidImageFormat(dataFormat), VG_UNSUPPORTED_IMAGE_FORMAT_ERROR, RI_NO_RETVAL);
 	RI_IF_ERROR(!data || !isAligned(data, dataFormat) || width <= 0 || height <= 0, VG_ILLEGAL_ARGUMENT_ERROR, RI_NO_RETVAL);
 	{
