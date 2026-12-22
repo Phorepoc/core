@@ -72,6 +72,7 @@ namespace
 		GLuint	iTexR, iFboR;				// 1x resolve + upload staging
 		GLuint	iRbRd, iFboRd;				// 1x RENDERBUFFER the resolve passes write and glReadPixels reads (a texture may be tiled by the GPU; a renderbuffer is linear = direct rows)
 		TUint	iUse;						// O5: last-use stamp (LRU eviction)
+		TInt	iNoStencil;					// the depth-stencil buffer could not be made (EnsureStencil)
 		TInt	iReadTried;					// the read-back renderbuffer was asked for once (FboRead)
 		};
 	TUint			gUseClock = 0;
@@ -578,6 +579,7 @@ namespace
 		if (aS.iRbDs) glDeleteRenderbuffers(1, &aS.iRbDs);
 		aS.iFboRd = aS.iRbRd = 0;
 		aS.iReadTried = 0;
+		aS.iNoStencil = 0;
 		aS.iFbo0 = aS.iFboM = aS.iFboR = aS.iTex0 = aS.iTexM = aS.iTexR = aS.iRbDs = 0;
 		}
 
@@ -630,28 +632,8 @@ namespace
 				gFbTexMs(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, aS.iTex0, 0, KMsaaSamples);
 			else
 				glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, aS.iTex0, 0);
-			glGenRenderbuffers(1, &aS.iRbDs);
-			glBindRenderbuffer(GL_RENDERBUFFER, aS.iRbDs);
-			if (gPacked)
-				{
-				if (ms)
-					gRbStorageMs(GL_RENDERBUFFER, KMsaaSamples, GL_DEPTH24_STENCIL8_OES, w, h);
-				else
-					glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8_OES, w, h);
-				glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, aS.iRbDs);
-				glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_RENDERBUFFER, aS.iRbDs);
-				complete = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
-				}
-			if (!complete)
-				{
-				glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, 0);
-				if (ms)
-					gRbStorageMs(GL_RENDERBUFFER, KMsaaSamples, GL_STENCIL_INDEX8, w, h);
-				else
-					glRenderbufferStorage(GL_RENDERBUFFER, GL_STENCIL_INDEX8, w, h);
-				glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_RENDERBUFFER, aS.iRbDs);
-				complete = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
-				}
+			// colour only: the depth-stencil buffer is made by EnsureStencil, on the first path fill into this shadow
+			complete = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
 			complete = complete && glGetError() == GL_NO_ERROR;
 			if (complete || !ms)
 				break;
@@ -665,10 +647,6 @@ namespace
 			FreeGl(aS);
 			return EFalse;
 			}
-		glClearStencil(0);
-		glStencilMask(0xFF);
-		glDisable(GL_SCISSOR_TEST);
-		glClear(GL_STENCIL_BUFFER_BIT);
 		if (aS.iS == 4)
 			{
 			aS.iTexM = MakeTex(aS.iW * 2, aS.iH * 2, GL_LINEAR);
@@ -677,6 +655,60 @@ namespace
 		aS.iTexR = MakeTex(aS.iW, aS.iH, GL_NEAREST);
 		aS.iFboR = MakeFbo(aS.iTexR);
 		// (the read-back renderbuffer is made by FboRead, on the first read)
+		return ETrue;
+		}
+
+	// The depth-stencil buffer of a shadow, for the stencil-then-cover path fills -- the only user of it. It is 4 bytes a
+	// sample (16 a pixel in a 4x multisampled shadow) and was made with every shadow; measured on the phone, 87 % of
+	// the shadow pixels never get a path fill (every window-size image among them: they take image draws, clears and
+	// colour-matrix passes). Now made on the first fill. EFalse = this machine cannot make it for this shadow: the
+	// fill is declined and the reference implementation draws it.
+	TBool EnsureStencil(TShadow& aS)
+		{
+		if (aS.iRbDs)
+			return ETrue;
+		if (aS.iNoStencil || !aS.iFbo0)
+			return EFalse;
+		const TInt w = aS.iW * aS.iS, h = aS.iH * aS.iS;
+		const TBool ms = aS.iS == 1;
+		TBool complete = EFalse;
+		glBindFramebuffer(GL_FRAMEBUFFER, aS.iFbo0);
+		glGenRenderbuffers(1, &aS.iRbDs);
+		glBindRenderbuffer(GL_RENDERBUFFER, aS.iRbDs);
+		if (gPacked)
+			{
+			if (ms)
+				gRbStorageMs(GL_RENDERBUFFER, KMsaaSamples, GL_DEPTH24_STENCIL8_OES, w, h);
+			else
+				glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8_OES, w, h);
+			glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, aS.iRbDs);
+			glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_RENDERBUFFER, aS.iRbDs);
+			complete = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+			}
+		if (!complete)
+			{
+			glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, 0);
+			if (ms)
+				gRbStorageMs(GL_RENDERBUFFER, KMsaaSamples, GL_STENCIL_INDEX8, w, h);
+			else
+				glRenderbufferStorage(GL_RENDERBUFFER, GL_STENCIL_INDEX8, w, h);
+			glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_RENDERBUFFER, aS.iRbDs);
+			complete = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+			}
+		if (!complete || glGetError() != GL_NO_ERROR)
+			{
+			Log("no depth-stencil buffer for this shadow: its path fills stay on the CPU", w, h);
+			glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, 0);
+			glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_RENDERBUFFER, 0);
+			glDeleteRenderbuffers(1, &aS.iRbDs);
+			aS.iRbDs = 0;
+			aS.iNoStencil = 1;
+			return EFalse;
+			}
+		glClearStencil(0);
+		glStencilMask(0xFF);
+		glDisable(GL_SCISSOR_TEST);
+		glClear(GL_STENCIL_BUFFER_BIT);
 		return ETrue;
 		}
 
@@ -953,6 +985,8 @@ namespace
 		{
 		TShadow* s = Get(f.iCookie, f.iW, f.iH, EFalse);
 		if (!s || !s->iFbo0 || s->iState == 0)
+			return 0;
+		if (!EnsureStencil(*s))
 			return 0;
 		if (f.iPaintType != 0 && (!f.iRamp || (f.iPaintType == 1 && !gProgLin) || (f.iPaintType == 2 && !gProgRad)))
 			return 0;
