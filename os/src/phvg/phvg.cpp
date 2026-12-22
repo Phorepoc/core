@@ -72,6 +72,7 @@ namespace
 		GLuint	iTexR, iFboR;				// 1x resolve + upload staging
 		GLuint	iRbRd, iFboRd;				// 1x RENDERBUFFER the resolve passes write and glReadPixels reads (a texture may be tiled by the GPU; a renderbuffer is linear = direct rows)
 		TUint	iUse;						// O5: last-use stamp (LRU eviction)
+		TInt	iReadTried;					// the read-back renderbuffer was asked for once (FboRead)
 		};
 	TUint			gUseClock = 0;
 
@@ -516,7 +517,7 @@ namespace
 		TInt n = big * 4 + (aS == 1 ? big * 16 : big * 4);					// colour + depth-stencil
 		if (aS == 4)
 			n += ((aW * 2 + 15) & ~15) * ((aH * 2 + 15) & ~15) * 4;
-		return n + w1 * h1 * 8;
+		return n + w1 * h1 * 4;		// the 1x texture; the read-back renderbuffer (4 more) exists only in a shadow that was read
 		}
 
 	TInt ShadowBytesInUse(TAny* aExcept)
@@ -576,6 +577,7 @@ namespace
 		if (aS.iTexR) glDeleteTextures(1, &aS.iTexR);
 		if (aS.iRbDs) glDeleteRenderbuffers(1, &aS.iRbDs);
 		aS.iFboRd = aS.iRbRd = 0;
+		aS.iReadTried = 0;
 		aS.iFbo0 = aS.iFboM = aS.iFboR = aS.iTex0 = aS.iTexM = aS.iTexR = aS.iRbDs = 0;
 		}
 
@@ -674,24 +676,37 @@ namespace
 			}
 		aS.iTexR = MakeTex(aS.iW, aS.iH, GL_NEAREST);
 		aS.iFboR = MakeFbo(aS.iTexR);
-		// the read-back target: an RGBA8 renderbuffer (falls back to the texture when this machine cannot make one)
-		glGenRenderbuffers(1, &aS.iRbRd);
-		glBindRenderbuffer(GL_RENDERBUFFER, aS.iRbRd);
-		glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8_OES, aS.iW, aS.iH);
-		glGenFramebuffers(1, &aS.iFboRd);
-		glBindFramebuffer(GL_FRAMEBUFFER, aS.iFboRd);
-		glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, aS.iRbRd);
-		if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE || glGetError() != GL_NO_ERROR)
-			{
-			Log("renderbuffer read-back target unavailable, reading the texture", aS.iW, aS.iH);
-			glDeleteFramebuffers(1, &aS.iFboRd);
-			glDeleteRenderbuffers(1, &aS.iRbRd);
-			aS.iFboRd = aS.iRbRd = 0;
-			}
+		// (the read-back renderbuffer is made by FboRead, on the first read)
 		return ETrue;
 		}
 
-	GLuint FboRead(const TShadow& aS) { return aS.iFboRd ? aS.iFboRd : aS.iFboR; }
+	// The read-back target: an RGBA8 renderbuffer (a texture may be tiled by the GPU, a renderbuffer is linear = direct
+	// rows), else the 1x texture when this machine cannot make one. Made on the FIRST read of a shadow, not with it: since
+	// the clears, whole-image copies and the colour matrix stay on the GPU, most shadows are never read back, and the
+	// buffer was 4 bytes a pixel in every one of them.
+	GLuint FboRead(const TShadow& aConstS)
+		{
+		TShadow& aS = const_cast<TShadow&>(aConstS);
+		if (!aS.iFboRd && !aS.iReadTried)
+			{
+			aS.iReadTried = 1;
+			aS.iResolved = 0;		// what was resolved so far is in the 1x texture, not in the new read target
+			glGenRenderbuffers(1, &aS.iRbRd);
+			glBindRenderbuffer(GL_RENDERBUFFER, aS.iRbRd);
+			glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8_OES, aS.iW, aS.iH);
+			glGenFramebuffers(1, &aS.iFboRd);
+			glBindFramebuffer(GL_FRAMEBUFFER, aS.iFboRd);
+			glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, aS.iRbRd);
+			if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE || glGetError() != GL_NO_ERROR)
+				{
+				Log("renderbuffer read-back target unavailable, reading the texture", aS.iW, aS.iH);
+				glDeleteFramebuffers(1, &aS.iFboRd);
+				glDeleteRenderbuffers(1, &aS.iRbRd);
+				aS.iFboRd = aS.iRbRd = 0;
+				}
+			}
+		return aS.iFboRd ? aS.iFboRd : aS.iFboR;
+		}
 
 	// find or create the record of a cookie; a size change drops the GL objects
 	TShadow* Get(TAny* aCookie, TInt aW, TInt aH, TBool aCreate)
@@ -1124,6 +1139,7 @@ namespace
 	// shadow (S x S) -> iTexR (1x), by GPU bilinear halving; skipped while iTexR is current
 	void Resolve(TShadow& aS)
 		{
+		(void)FboRead(aS);		// makes the read target on the first read (and then nothing is resolved yet)
 		if (aS.iResolved)
 			return;
 		SetNoTests();
