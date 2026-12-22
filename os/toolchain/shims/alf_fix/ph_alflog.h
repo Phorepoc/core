@@ -32,6 +32,10 @@ inline TBool PhAlfAllow(const char* aSite)
 
 inline void PhAlfLog(const char* aFmt, ...)
 	{
+#ifdef PH_ALF_QUIET
+	(void)aFmt;
+	return;
+#else
 	if (!PhAlfAllow(aFmt)) return;
 	TBuf8<200> b;
 	VA_LIST l;
@@ -39,6 +43,7 @@ inline void PhAlfLog(const char* aFmt, ...)
 	b.AppendFormatList(TPtrC8((const TUint8*)aFmt), l);
 	VA_END(l);
 	RDebug::Printf("PH: alf: %s", (const char*)b.PtrZ());
+#endif
 	}
 
 #define __ALFLOGSTRING(C) PhAlfLog(C);
@@ -57,7 +62,9 @@ inline void PhAlfFxLog(const char* aFmt, ...)
 	VA_START(l, aFmt);
 	b.AppendFormatList(TPtrC8((const TUint8*)aFmt), l);
 	VA_END(l);
+#ifndef PH_ALF_QUIET
 	RDebug::Printf("PH: alf: [%u ms] %s", User::NTickCount(), (const char*)b.PtrZ());
+#endif
 	}
 #undef __ALFFXLOGSTRING
 #undef __ALFFXLOGSTRING1
@@ -69,4 +76,17 @@ inline void PhAlfFxLog(const char* aFmt, ...)
 #define __ALFFXLOGSTRING2(C, X, Y) PhAlfFxLog(C, X, Y);
 #define __ALFFXLOGSTRING3(C, X, Y, Z) PhAlfFxLog(C, X, Y, Z);
 #define __ALFFXLOGSTRING4(C, X, Y, Z, W) PhAlfFxLog(C, X, Y, Z, W);
+#endif
+
+// PH_ALF_QUIET (registry ALF_QUIET=1): the SAME sources as the traced build -- the *_ph.cpp files are the code that ships,
+// they carry the fixes as well as the log lines -- with every RDebug line of these units compiled out: no formatting, no
+// debug-port write per frame. (A build with ALF_TRACE=0 swaps the sources themselves and does not start.)
+#ifdef PH_ALF_QUIET
+struct TPhAlfQuiet
+	{
+	static inline void Printf(const char*, ...) {}
+	static inline TInt Print(TRefByValue<const TDesC>, ...) { return 0; }
+	static inline void RawPrint(const TDesC&) {}
+	};
+#define RDebug TPhAlfQuiet
 #endif

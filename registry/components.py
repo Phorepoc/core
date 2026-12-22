@@ -114,7 +114,11 @@ _ALFRC = os.environ.get("ALF_RC", "c")
 _ALFTRACE = os.environ.get("ALF_TRACE") != "0"
 _AG = "toolchain/shims/alf_fix/gen/"
 _SWISEC = dict(drop=["securityinfo.cpp"], extra=["src/phorepoc/swi/oss.FCL.sf.mw.appinstall-group/securityinfo.cpp"])   # a VFPv3 CPU takes VFPv2 executables (mkswi.py)
+# ALF_QUIET=1 (with ALF_TRACE on, the default): the same *_ph sources, their RDebug lines compiled out (ph_alflog.h PH_ALF_QUIET)
+_ALFQUIET = _ALFTRACE and os.environ.get("ALF_QUIET") == "1"
 _ALFT_FLAGS = ["-include", os.path.join(OS_ROOT, "toolchain/shims/alf_fix/ph_alflog.h")] if _ALFTRACE else []
+if _ALFQUIET:
+    _ALFT_FLAGS = _ALFT_FLAGS + ["-DPH_ALF_QUIET"]
 # the transition-effect chain with its __ALFFXLOGSTRING lines as "PH: alf:" (ALF_TRACE)
 _ALFFX = dict(flags=_ALFT_FLAGS, defs=["PH_ALFFXLOG"], allow_wsd=True) if _ALFTRACE else {}
 # (audio U5) the messaging ringing-tone BIO control's Smart Messaging parser, compiled into the tone HW device
@@ -3244,5 +3248,7 @@ if _ALFTRACE:
     if os.environ.get("ALF_TIMING") == "1":   # time every vgDrawImage/vgDrawPath/vgClear ("RI time inside the calls"; off: ~5% of the compositor)
         _riw["defs"] = list(_riw["defs"]) + ["PH_RI_TIMING"]
     _riw["libs"] = list(_riw.get("libs", [])) + ["hal.lib"]   # ri_fastblit.cpp: HAL::Get(EFastCounterFrequency)
+    if _ALFQUIET:   # its RI counters / slow-call lines too
+        _riw["flags"] = list(_riw.get("flags") or []) + _ALFT_FLAGS
     _riw.update(alf=2, rom="sflibopenvgrefimpl_alf.dll", rom_as="sflibopenvgrefimpl.dll")
     COMPONENTS["sflibopenvgrefimpl_alf"] = _riw
