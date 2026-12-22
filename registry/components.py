@@ -1412,7 +1412,7 @@ COMPONENTS = {
                        **{"def": "oss.FCL.sf.os.graphics/egl/eglinterface/eabi/libegl14U.def"}),
     "alfopenwfrs": dict(mmp=_ALF + "plugins/openwfcrs/group/alfopenwfrs.mmp", alf=1, nga=True, allow_wsd=_ALFTRACE,
                         # as wsstdplugin_nga: elementwrapper.cpp checks a rotated (landscape) DSA viewport only with this, else KErrArgument -> WSERV 76
-                        defs=["SYMBIAN_ROTATION_MODE_CHANGES"], libs=["alfdecoderserverclient.lib"],
+                        defs=["SYMBIAN_ROTATION_MODE_CHANGES"] + (["PH_ALF_TRACE"] if _ALFTRACE else []), libs=["alfdecoderserverclient.lib"],
                         # screencaptureutil.cpp: also EColor16MA/MAP capture bitmaps (the task switcher's previews were white)
                         drop=["openwfcwrapper.cpp", "elementwrapper.cpp", "screencaptureutil.cpp"] + (["displayrenderstage.cpp", "displayrenderstagefactory.cpp"] if _ALFTRACE else []),
                         extra=["toolchain/shims/alfopenwfrs_board/openwfcwrapper.cpp", "toolchain/shims/alfopenwfrs_board/elementwrapper.cpp",

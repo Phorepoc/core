@@ -385,6 +385,7 @@ void COpenWfcWrapper::Compose(TRequestStatus* aCompleted)
 			}
 		}
 	}
+#ifdef PH_ALF_TRACE	// the scene dump (and its two statics: writable static data) only in ALF_TRACE builds
 	{
 	static TInt phN;
 	static TUint32 phSig;	// the scene's elements + surfaces: print again whenever it changes
@@ -413,6 +414,7 @@ void COpenWfcWrapper::Compose(TRequestStatus* aCompleted)
 			}
 		}
 	}
+#endif
 	STD_ASSERT_DEBUG(CompositionDue(), EPluginPanicCompositionSequenceError);
 
 	OPENWFC_ASSERT_DEBUG(iJobManager, EPanicWfcThreadManagerNotInitialised);
