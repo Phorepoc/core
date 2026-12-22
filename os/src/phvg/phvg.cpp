@@ -1495,6 +1495,7 @@ namespace
 	TDirEnt			gDir[KMaxTex];		// caller side (under gLockH)
 	TInt			gDirBytes;
 	TUint			gDirClock;
+	TUint			gDirGone;		// textures released because their image was destroyed
 	GLuint			gTexGl[KMaxTex];	// worker side
 	TQEnt			gQ[KQ];
 	volatile TUint	gQHead, gQTail;
@@ -1631,8 +1632,8 @@ namespace
 		gStat[11]++;
 		gImgPerf[4] += User::FastCounter() - t0;
 		if ((++gImgPerf[0] & 255) == 0)
-			RDebug::Printf("PH: vg2 phvg images: draws %u cache hits %u misses %u resident %u uploaded %u KB; worker ticks %u (texture upload ticks %u); shadows live %d",
-				gImgPerf[0], gImgPerf[1], gImgPerf[2], gImgPerf[6], gImgPerf[3] / 1024, gImgPerf[4], gImgPerf[5], gLive);
+			RDebug::Printf("PH: vg2 phvg images: draws %u cache hits %u misses %u resident %u uploaded %u KB; directory %d KB (%u released with their image); worker ticks %u (texture upload ticks %u); shadows live %d",
+				gImgPerf[0], gImgPerf[1], gImgPerf[2], gImgPerf[6], gImgPerf[3] / 1024, gDirBytes >> 10, gDirGone, gImgPerf[4], gImgPerf[5], gLive);
 		if ((gImgPerf[0] & 255) == 0)
 			{
 			TInt n = 0, ahead = 0, bytes = 0;
@@ -2077,6 +2078,25 @@ extern "C"
 
 	EXPORT_C void PhvgForget(TAny* aCookie)
 		{
+		// the textures the directory holds of this image (the key of an image draw is the image): a destroyed image is
+		// never drawn again, and without this only the LRU rule of a FULL directory released them -- it filled to its
+		// whole budget with textures of dead images (2026-12-22: 55 MB of live GPU buffers after 15 min of scrolling,
+		// 22 MB of them shadows)
+		if (gUp == 1 && gDirBytes)
+			{
+			RMutex lock;
+			lock.SetHandle(gLockH);
+			lock.Wait();
+			for (TInt i = 0; i < KMaxTex; i++)
+				if (gDir[i].iUsed && gDir[i].iKey == aCookie)
+					{
+					gDirBytes -= gDir[i].iW * gDir[i].iH * 4;
+					gDir[i].iUsed = EFalse;
+					QDrop(i);
+					gDirGone++;
+					}
+			lock.Signal();
+			}
 		if (!Find(aCookie))
 			return;
 		TCmd c;
