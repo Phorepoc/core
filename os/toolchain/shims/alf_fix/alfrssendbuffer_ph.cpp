@@ -16,4 +16,10 @@ struct TPhAlfStarter
 		}
 	};
 #define AlfServerStarter TPhAlfStarter
+#ifdef __LP64__
+// the LP64 copy: its WriteIntsL family reads the variable arguments with VA_LIST (the original walks the 32-bit
+// ARM stack layout). By relative path: this include root is a system one, outside the LP64 source views.
+#include "../lp64_src/symbian-2010/oss.FCL.sf.mw.uiaccelerator/uiacceltk/hitchcock/AlfRenderStage/src/alfrssendbuffer.cpp"
+#else
 #include <symbian-2010/oss.FCL.sf.mw.uiaccelerator/uiacceltk/hitchcock/AlfRenderStage/src/alfrssendbuffer.cpp>
+#endif
