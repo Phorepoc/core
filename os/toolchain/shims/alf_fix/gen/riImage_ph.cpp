@@ -56,6 +56,8 @@ void PhvgForget(const Surface* aS);
 void PhvgForgetImage(const Image* aImg);			// O5 (riPhvg.cpp)
 void PhvgImageCpuAccess(const Image* aImg, bool aWrite);
 bool PhvgTryClear(Surface* aS, const Color& aColor, int aX, int aY, int aW, int aH);
+bool PhvgTryClearImage(Image* aImg, const Color& aColor, int aX, int aY, int aW, int aH);
+void PhvgImageOverwritten(const Image* aImg);
 bool PhvgTryClearRects(Surface* aS, const Color& aColor, int aX, int aY, int aW, int aH, const Array<Rectangle>& aScissors);
 bool PhvgTryBlitOut(const Surface* aS, Image* aDst, int aSx, int aSy, int aDx, int aDy, int aW, int aH);
 
@@ -686,6 +688,11 @@ bool Image::overlaps(const Image* src) const
 
 void Image::clear(const Color& clearColor, int x, int y, int w, int h)
 {
+	if(PhvgTryClearImage(this, clearColor, x, y, w, h))	//OURS: the GPU did it, the image stays there (no readback)
+	{
+		m_mipmapsValid = false;
+		return;
+	}
 	PhvgImageCpuAccess(this, true);	//OURS (O5)
 	PhvgImgWritten(this);	//OURS
 	RI_ASSERT(m_data);
@@ -956,14 +963,18 @@ void Image::blit(const Image& src, int sx, int sy, int dx, int dy, int w, int h,
 
 void Image::blit(const Surface* src, int sx, int sy, int dx, int dy, int w, int h)
 {
-	PhvgImageCpuAccess(this, true);	//OURS (O5)
-	PhvgImgWritten(this);	//OURS
 	//fb=>img: vgGetPixels
 	//fb=>user: vgReadPixels
 	RI_ASSERT(!src->isInUse(this));
 	computeBlitRegion(sx, sy, dx, dy, w, h, src->getWidth(), src->getHeight(), m_width, m_height);
 	if(w <= 0 || h <= 0)
 		return;	//zero area
+	//OURS (O5): a CPU write into this image. When the copy replaces all of it, its GPU copy is not read back first.
+	if(dx == 0 && dy == 0 && w == m_width && h == m_height)
+		PhvgImageOverwritten(this);
+	else
+		PhvgImageCpuAccess(this, true);
+	PhvgImgWritten(this);	//OURS
 	if(PhvgTryBlitOut(src, this, sx, sy, dx, dy, w, h))	//OURS (O3): straight from the GPU shadow, the surface stays resident
 		return;
 	PhvgCpuAccess(src, false);	//OURS (O2)

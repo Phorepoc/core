@@ -683,6 +683,21 @@ void PhvgImageCpuAccess(const Image* aImg, bool aWrite)
 		gT.Invalidate(ck);
 	}
 
+// A write that replaces EVERY pixel of an image (vgGetPixels of a whole window into an image: ALF takes the picture of
+// a window for a transition). The old pixels are not needed, so a GPU-ahead image is not read back first (360x640 =
+// ~59 ms on the phone); its shadow is dropped and the CPU pixels are the truth again.
+void PhvgImageOverwritten(const Image* aImg)
+	{
+	if (!aImg || aImg->m_parent)
+		{
+		PhvgImageCpuAccess(aImg, true);		// a child shares its root's pixels: the whole root is not replaced
+		return;
+		}
+	PhvgImgWritten(aImg);
+	if (gPhvgLive && *gPhvgLive)
+		gT.Invalidate((TAny*)aImg);
+	}
+
 // O5: the GPU holds the current content of this image (a shadow in state 1 or 2): a draw of it can sample the shadow.
 bool PhvgImageResident(const Image* aImg)
 	{
@@ -715,6 +730,32 @@ bool PhvgTryClear(Surface* aS, const Color& aColor, int aX, int aY, int aW, int 
 		res = gT.Clear(Ck(aS), sw, sh, r.x, r.y, r.width, r.height, rgba);
 		}
 	return res == 1;
+	}
+
+// Image::clear (vgClearImage). ALF clears a window's whole content image before it draws the window into it again. On
+// the CPU that first read the GPU-ahead image back (a write access: 360x640 = ~55 ms, ten times while the menu opens
+// and scrolls on the phone) and then dropped its shadow, so the next draw uploaded it again. An image whose shadow
+// is current is cleared by the GPU instead and stays there; any other image takes the CPU path, which then has
+// nothing to read back. True = the GPU did it (or there was nothing to do).
+bool PhvgTryClearImage(Image* aImg, const Color& aColor, int aX, int aY, int aW, int aH)
+	{
+	if (!WantGpu(ETrue) || aImg->m_parent || !aImg->m_ownsData)
+		return false;
+	const Color::Descriptor& d = aImg->m_desc;
+	if (d.isLuminance() || !d.isNonlinear())
+		return false;
+	const int iw = aImg->m_width, ih = aImg->m_height;
+	Rectangle r(0, 0, iw, ih);
+	r.intersect(Rectangle(aX, aY, aW, aH));
+	if (!r.width || !r.height)
+		return true;
+	if (!PhvgImageResident(aImg))
+		return false;
+	Color c = aColor;
+	c.clamp();
+	c.convert(Color::sRGBA_PRE);
+	const TReal32 rgba[4] = { c.r, c.g, c.b, c.a };
+	return gT.Clear((TAny*)aImg, iw, ih, r.x, r.y, r.width, r.height, rgba) == 1;
 	}
 
 // ---- O4: strokes ----------------------------------------------------------------------------------------------------
