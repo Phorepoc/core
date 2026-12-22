@@ -510,8 +510,8 @@ namespace
 	// tiles (tiled GPUs); colour S x S (with MSAA, S = 1, the samples live in tile memory: the driver resolves them on write-back, no
 	// extra colour buffer) and a depth-stencil at S x S (4 samples = 16 bytes a pixel when MSAA); the 2x stage of S = 4; the
 	// 1x resolve texture and the read-back renderbuffer
-	// aDs / aRd: with the depth-stencil buffer / the read-back renderbuffer (both are made on demand: EnsureStencil, FboRead)
-	TInt ShadowBytes(TInt aW, TInt aH, TInt aS, TBool aDs, TBool aRd)
+	// aDs / aRd / aTr: with the depth-stencil buffer / the read-back renderbuffer / the 1x resolve texture (EnsureStencil, FboRead, EnsureTexR)
+	TInt ShadowBytes(TInt aW, TInt aH, TInt aS, TBool aDs, TBool aRd, TBool aTr)
 		{
 		const TInt w = (aW * aS + 15) & ~15, h = (aH * aS + 15) & ~15;		// the S x S buffers
 		const TInt w1 = (aW + 15) & ~15, h1 = (aH + 15) & ~15;				// the 1x ones
@@ -521,12 +521,12 @@ namespace
 			n += aS == 1 ? big * 16 : big * 4;		// depth-stencil (4 samples when MSAA)
 		if (aS == 4)
 			n += ((aW * 2 + 15) & ~15) * ((aH * 2 + 15) & ~15) * 4;
-		return n + w1 * h1 * (aRd ? 8 : 4);		// the 1x texture, and the read-back renderbuffer of a shadow that was read
+		return n + w1 * h1 * 4 * ((aRd ? 1 : 0) + (aTr ? 1 : 0));		// the read-back renderbuffer of a shadow that was read; the 1x resolve texture
 		}
 
 	inline TInt ShadowBytes(const TShadow& aS)
 		{
-		return ShadowBytes(aS.iW, aS.iH, aS.iS, aS.iRbDs != 0, aS.iRbRd != 0);
+		return ShadowBytes(aS.iW, aS.iH, aS.iS, aS.iRbDs != 0, aS.iRbRd != 0, aS.iTexR != 0);
 		}
 
 	TInt ShadowBytesInUse(TAny* aExcept)
@@ -623,6 +623,14 @@ namespace
 		return f;
 		}
 
+	void EnsureTexR(TShadow& aS)
+		{
+		if (aS.iFboR)
+			return;
+		aS.iTexR = MakeTex(aS.iW, aS.iH, GL_NEAREST);
+		aS.iFboR = MakeFbo(aS.iTexR);
+		}
+
 	// the GL objects of a shadow (lazily; EFalse = this machine cannot do it -> the surface stays in the RI)
 	TBool EnsureGl(TShadow& aS)
 		{
@@ -660,8 +668,10 @@ namespace
 			aS.iTexM = MakeTex(aS.iW * 2, aS.iH * 2, GL_LINEAR);
 			aS.iFboM = MakeFbo(aS.iTexM);
 			}
-		aS.iTexR = MakeTex(aS.iW, aS.iH, GL_NEAREST);
-		aS.iFboR = MakeFbo(aS.iTexR);
+		// the 1x resolve texture: the resolve passes of a supersampled shadow write it. A 1x multisampled shadow has its
+		// 1x image in iTex0 already (EnsureTexR makes this one for the machine without a read-back renderbuffer)
+		if (aS.iS != 1)
+			EnsureTexR(aS);
 		// (the read-back renderbuffer is made by FboRead, on the first read)
 		return ETrue;
 		}
@@ -745,7 +755,10 @@ namespace
 				aS.iFboRd = aS.iRbRd = 0;
 				}
 			}
-		return aS.iFboRd ? aS.iFboRd : aS.iFboR;
+		if (aS.iFboRd)
+			return aS.iFboRd;
+		EnsureTexR(aS);
+		return aS.iFboR;
 		}
 
 	// find or create the record of a cookie; a size change drops the GL objects
@@ -845,13 +858,22 @@ namespace
 		TShadow* s = Get(c.iCookie, c.iW, c.iH, ETrue);
 		if (!s || !EnsureGl(*s))
 			return 0;
-		glBindTexture(GL_TEXTURE_2D, s->iTexR);
 		glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-		glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, s->iW, s->iH, 0, GL_RGBA, GL_UNSIGNED_BYTE, c.iIn);
-		glBindFramebuffer(GL_FRAMEBUFFER, s->iFbo0);
-		SetNoTests();
-		BlitTex(s->iTexR, s->iW * s->iS, s->iH * s->iS, GL_NEAREST);
-		s->iResolved = s->iFboRd ? 0 : 1;	// iTexR is the (identical) 1x image; the read target is the renderbuffer when there is one
+		if (s->iS == 1)
+			{	// a 1x shadow: its own texture is the 1x image, the pixels go straight into it (no staging copy, no pass)
+			glBindTexture(GL_TEXTURE_2D, s->iTex0);
+			glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, s->iW, s->iH, GL_RGBA, GL_UNSIGNED_BYTE, c.iIn);
+			s->iResolved = 0;
+			}
+		else
+			{
+			glBindTexture(GL_TEXTURE_2D, s->iTexR);
+			glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, s->iW, s->iH, 0, GL_RGBA, GL_UNSIGNED_BYTE, c.iIn);
+			glBindFramebuffer(GL_FRAMEBUFFER, s->iFbo0);
+			SetNoTests();
+			BlitTex(s->iTexR, s->iW * s->iS, s->iH * s->iS, GL_NEAREST);
+			s->iResolved = s->iFboRd ? 0 : 1;	// iTexR is the (identical) 1x image; the read target is the renderbuffer when there is one
+			}
 		SetState(*s, 1);
 		gStat[2]++;
 		return 1;
@@ -1265,7 +1287,7 @@ namespace
 		gStat[8]++;
 		{	// one-off probe: the same 128x16 block read from the texture-backed FBO and from the renderbuffer-backed FBO (is the slow read the tiled texture?)
 		static TInt probed;
-		if (!probed && s->iFboRd && s->iW >= 128 && s->iH >= 16)
+		if (!probed && s->iFboRd && s->iFboR && s->iW >= 128 && s->iH >= 16)
 			{
 			probed = 1;
 			static TUint8 buf[128 * 16 * 4];
@@ -1907,7 +1929,7 @@ extern "C"
 				gRefuse[0]++;
 				return -1;
 				}
-			const TInt need = ShadowBytes(aW, aH, sc, EFalse, EFalse);	// what a new shadow starts with: colour only
+			const TInt need = ShadowBytes(aW, aH, sc, EFalse, EFalse, sc != 1);	// what a new shadow starts with
 			TInt used = ShadowBytesInUse(NULL);
 			while (used + need > KShadowBudget)
 				{
