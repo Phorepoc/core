@@ -121,31 +121,68 @@ namespace
 		TInt iThreshold;		//   ... and EGL_PROF_MEMORY_USAGE_THRESHOLD_NOK
 		};
 	const TUint32 KSyncMagic = 0x53594e43;
-	const TInt KMaxSyncs = 64;
+	const TInt KMaxSyncs = 256;
 	TSync* gSyncs[KMaxSyncs];
 	RMutex gSyncLock;
-	TBool gSyncLockMade;
+	volatile TUint32 gSyncLockHandle;		// 0 until the lock exists
 
+	// The lock of the table and of every iRefs. Made on first use by whichever thread comes first: the handle is published
+	// with one compare-and-swap, a thread that lost the race closes its own mutex and uses the winner's.
 	TBool SyncLock()
 		{
-		if (!gSyncLockMade)
+		if (!gSyncLockHandle)
 			{
 			RMutex m;
 			if (m.CreateLocal() != KErrNone)
 				return EFalse;
-			// (two threads racing here would make two; the loser's is leaked -- the window server makes its first
-			// sync from one thread)
-			gSyncLock = m;
-			gSyncLockMade = ETrue;
+			TUint32 none = 0;
+			if (!__e32_atomic_cas_ord32(&gSyncLockHandle, &none, (TUint32)m.Handle()))
+				m.Close();
 			}
+		RMutex lock;
+		lock.SetHandle((TInt)gSyncLockHandle);
+		gSyncLock = lock;
 		gSyncLock.Wait();
 		return ETrue;
 		}
 
-	TSync* SyncOf(EGLSyncKHR aSync)
+	// Every sync of ours is in the table from its creation to its eglDestroySyncKHR, and a caller works on one only
+	// through a reference taken here, under the table lock. Before, the handle was checked (by a magic number in the
+	// object) and the reference taken in two steps: a sync destroyed by its creator in between was used after its
+	// mutex had been closed -- akncapserver's graphics memory monitor does exactly that when a threshold is met at
+	// once, and its waiting thread died with KERN-EXEC 0; without akncapserver there is no home screen (the PC
+	// release boot test, 2026-12-22).
+	TSync* SyncAcquire(EGLSyncKHR aSync)
 		{
 		TSync* s = (TSync*)aSync;
-		return s && !((TUint32)s & 1) && s->iMagic == KSyncMagic ? s : NULL;
+		TSync* got = NULL;
+		if (!s || ((TUint32)s & 1) || !SyncLock())
+			return NULL;
+		for (TInt i = 0; i < KMaxSyncs; ++i)
+			if (gSyncs[i] == s)
+				{
+				++s->iRefs;
+				got = s;
+				break;
+				}
+		gSyncLock.Signal();
+		return got;
+		}
+
+	// a new sync into the table (its creator's reference is already counted); EFalse = the table is full
+	TBool SyncRegister(TSync* aSync)
+		{
+		TBool in = EFalse;
+		if (!SyncLock())
+			return EFalse;
+		for (TInt i = 0; i < KMaxSyncs && !in; ++i)
+			if (!gSyncs[i])
+				{
+				gSyncs[i] = aSync;
+				in = ETrue;
+				}
+		gSyncLock.Signal();
+		return in;
 		}
 
 	// ---- EGL_NOK_resource_profiling over phgmem.h (the real GOOM monitor's only source of numbers) ----
@@ -272,6 +309,14 @@ namespace
 		s->iRefs = 1;
 		s->iCondition = condition;
 		s->iThreshold = threshold;
+		if (!SyncRegister(s))
+			{
+			s->iCond.Close();
+			s->iMutex.Close();
+			delete s;
+			gError = EGL_BAD_ALLOC;
+			return EGL_NO_SYNC_KHR;
+			}
 		RDebug::Printf("PH: gmem sync %s free %dKB", condition == EGL_PROF_TOTAL_MEMORY_USAGE_GT_NOK ? "low below" : "good above",
 		               (32 * 1024 * 1024 - threshold) >> 10);
 		return (EGLSyncKHR)s;
@@ -367,15 +412,13 @@ namespace
 			gError = EGL_BAD_ALLOC;
 			return EGL_NO_SYNC_KHR;
 			}
-		if (SyncLock())
+		if (!SyncRegister(s))
 			{
-			for (TInt i = 0; i < KMaxSyncs; ++i)
-				if (!gSyncs[i])
-					{
-					gSyncs[i] = s;
-					break;
-					}
-			gSyncLock.Signal();
+			s->iCond.Close();
+			s->iMutex.Close();
+			delete s;
+			gError = EGL_BAD_ALLOC;
+			return EGL_NO_SYNC_KHR;
 			}
 		static TInt made;
 		if (made++ < 3)
@@ -385,9 +428,12 @@ namespace
 
 	void SyncRelease(TSync* aSync)
 		{
-		aSync->iMutex.Wait();
-		const TBool last = --aSync->iRefs == 0;
-		aSync->iMutex.Signal();
+		TBool last = EFalse;
+		if (SyncLock())
+			{
+			last = --aSync->iRefs == 0;
+			gSyncLock.Signal();
+			}
 		if (last)
 			{
 			aSync->iMagic = 0;
@@ -408,18 +454,28 @@ namespace
 			TDestroy destroy = d != EGL_NO_DISPLAY && getProc ? (TDestroy)getProc("eglDestroySyncKHR") : NULL;
 			return destroy ? destroy(d, (EGLSyncKHR)((TUint32)aSync & ~1u)) : EGL_FALSE;
 			}
-		TSync* s = SyncOf(aSync);
-		if (aDpy != KFrontDisplay || !s)
+		if (aDpy != KFrontDisplay)
 			{
-			gError = s ? EGL_BAD_DISPLAY : EGL_BAD_PARAMETER;
+			gError = EGL_BAD_DISPLAY;
 			return EGL_FALSE;
 			}
-		if (SyncLock())
+		// out of the table first: no new reference can be taken, and only one of two destroyers finds it
+		TSync* s = NULL;
+		if (aSync && !((TUint32)aSync & 1) && SyncLock())
 			{
 			for (TInt i = 0; i < KMaxSyncs; ++i)
-				if (gSyncs[i] == s)
+				if (gSyncs[i] == (TSync*)aSync)
+					{
 					gSyncs[i] = NULL;
+					s = (TSync*)aSync;
+					break;
+					}
 			gSyncLock.Signal();
+			}
+		if (!s)
+			{
+			gError = EGL_BAD_PARAMETER;
+			return EGL_FALSE;
 			}
 		// unblock every waiter, then drop the creator's reference (waiters hold their own)
 		s->iMutex.Wait();
@@ -441,24 +497,25 @@ namespace
 			TWait wait = d != EGL_NO_DISPLAY && getProc ? (TWait)getProc("eglClientWaitSyncKHR") : NULL;
 			return wait ? wait(d, (EGLSyncKHR)((TUint32)aSync & ~1u), aFlags, aTimeout) : EGL_FALSE;
 			}
-		TSync* s = SyncOf(aSync);
-		if (aDpy != KFrontDisplay || !s)
+		if (aDpy != KFrontDisplay)
 			{
-			gError = s ? EGL_BAD_DISPLAY : EGL_BAD_PARAMETER;
+			gError = EGL_BAD_DISPLAY;
+			return EGL_FALSE;
+			}
+		TSync* s = SyncAcquire(aSync);
+		if (!s)
+			{
+			gError = EGL_BAD_PARAMETER;
 			return EGL_FALSE;
 			}
 		(void)aFlags;	// EGL_SYNC_FLUSH_COMMANDS_BIT_KHR: no GL context of ours to flush
 		if (s->iType == EGL_SYNC_RESOURCE_PROFILING_NOK)
 			{
-			s->iMutex.Wait();
-			++s->iRefs;
-			s->iMutex.Signal();
 			const EGLint r = WaitProfilingSync(s, aTimeout);
 			SyncRelease(s);
 			return r;
 			}
 		s->iMutex.Wait();
-		++s->iRefs;
 		EGLint ret = EGL_CONDITION_SATISFIED_KHR;
 		if (s->iStatus != EGL_SIGNALED_KHR)
 			{
@@ -491,14 +548,20 @@ namespace
 
 	EGLBoolean SignalSyncKHR(EGLDisplay aDpy, EGLSyncKHR aSync, EGLenum aMode)
 		{
-		TSync* s = SyncOf(aSync);
-		if (aDpy != KFrontDisplay || !s)
+		if (aDpy != KFrontDisplay)
 			{
-			gError = s ? EGL_BAD_DISPLAY : EGL_BAD_PARAMETER;
+			gError = EGL_BAD_DISPLAY;
+			return EGL_FALSE;
+			}
+		TSync* s = SyncAcquire(aSync);
+		if (!s)
+			{
+			gError = EGL_BAD_PARAMETER;
 			return EGL_FALSE;
 			}
 		if (aMode != EGL_SIGNALED_KHR && aMode != EGL_UNSIGNALED_KHR)
 			{
+			SyncRelease(s);
 			gError = EGL_BAD_PARAMETER;
 			return EGL_FALSE;
 			}
@@ -507,6 +570,7 @@ namespace
 		if (aMode == EGL_SIGNALED_KHR)
 			s->iCond.Broadcast();
 		s->iMutex.Signal();
+		SyncRelease(s);
 		return EGL_TRUE;
 		}
 
@@ -529,18 +593,26 @@ namespace
 			TGet get = d != EGL_NO_DISPLAY && getProc ? (TGet)getProc("eglGetSyncAttribKHR") : NULL;
 			return get ? get(d, (EGLSyncKHR)((TUint32)aSync & ~1u), aAttribute, aValue) : EGL_FALSE;
 			}
-		TSync* s = SyncOf(aSync);
-		if (aDpy != KFrontDisplay || !s || !aValue)
+		if (aDpy != KFrontDisplay || !aValue)
 			{
-			gError = s ? (aValue ? EGL_BAD_DISPLAY : EGL_BAD_PARAMETER) : EGL_BAD_PARAMETER;
+			gError = aValue ? EGL_BAD_DISPLAY : EGL_BAD_PARAMETER;
 			return EGL_FALSE;
 			}
+		TSync* s = SyncAcquire(aSync);
+		if (!s)
+			{
+			gError = EGL_BAD_PARAMETER;
+			return EGL_FALSE;
+			}
+		EGLBoolean ok = EGL_TRUE;
 		switch (aAttribute)
 			{
-			case EGL_SYNC_TYPE_KHR: *aValue = (EGLint)s->iType; return EGL_TRUE;
-			case EGL_SYNC_STATUS_KHR: *aValue = s->iStatus; return EGL_TRUE;
-			default: gError = EGL_BAD_ATTRIBUTE; return EGL_FALSE;
+			case EGL_SYNC_TYPE_KHR: *aValue = (EGLint)s->iType; break;
+			case EGL_SYNC_STATUS_KHR: *aValue = s->iStatus; break;
+			default: gError = EGL_BAD_ATTRIBUTE; ok = EGL_FALSE; break;
 			}
+		SyncRelease(s);
+		return ok;
 		}
 
 	// GPU plan G6: EGLImages are Mesa's (egl_symbian.c: EGL_LINUX_DMA_BUF_EXT with RChunk handles as the plane fds);
