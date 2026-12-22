@@ -74,7 +74,9 @@ enum TPhvgOrdinal
 	EPhvgPresent,			// TInt (cookie, TUint8* base, TInt stride, w, h): the whole shadow resolved by the GPU STRAIGHT INTO memory
 							// (a 32-bit premultiplied BGRA buffer the GPU can import -- a window's surface buffer -- rows from the
 							// surface's TOP (VG y = h-1) at base, stride > 0); no readback, the shadow stays ahead. 1 done, 0 declined
-	EPhvgHas				// TInt (cookie, w, h): the shadow's state if one of that size exists (0 none / stale), never creates, never waits (O5)
+	EPhvgHas,				// TInt (cookie, w, h): the shadow's state if one of that size exists (0 none / stale), never creates, never waits (O5)
+	EPhvgColorMatrix		// TInt (dst cookie, src cookie, w, h, const TReal32 m[20], TInt premultiplied): vgColorMatrix on the GPU, src shadow ->
+							// dst shadow (O6). 1 done, 0 declined. Optional: an engine without it leaves the filter on the CPU
 	};
 
 // the process switch (RProperty, TInt): 1 = GPU engine, 0 / undefined = the reference implementation. Read in the

@@ -82,7 +82,7 @@ namespace
 	TInt			gUp = 0;				// 0 not started, 1 up, -1 failed
 
 	// ---- the worker thread ---------------------------------------------------------------------------------------
-	enum { EOpInit, EOpUpload, EOpFill, EOpClear, EOpReadback, EOpForget, EOpReadDirect, EOpImage, EOpNop, EOpPresent };
+	enum { EOpInit, EOpUpload, EOpFill, EOpClear, EOpReadback, EOpForget, EOpReadDirect, EOpImage, EOpNop, EOpPresent, EOpColorMatrix };
 	struct TCmd
 		{
 		TInt			iOp;
@@ -94,6 +94,9 @@ namespace
 		const TReal32*	iCol;
 		const TInt*		iRect;
 		const TPhvgImage* iImg;
+		TAny*			iSrc;			// O6: the source image
+		const TReal32*	iMat;			// O6: 20 floats, OpenVG order
+		TInt			iFlag;
 		TInt			iResult;
 		};
 	TCmd			gCmd;
@@ -107,6 +110,8 @@ namespace
 	GLint			gFlatScale, gFlatColor, gTexScale, gTexInv, gTexSampler;
 	GLuint			gProgFlip;											// the present pass: a texture copied upside down
 	GLint			gFlipSampler;
+	GLuint			gProgCm;											// O6: vgColorMatrix
+	GLint			gCmScale, gCmInv, gCmSampler, gCmM, gCmOff, gCmPre;
 	GLint			gLinScale, gLinG, gLinRamp;							// O4: linear gradient program
 	GLint			gRadScale, gRadM0, gRadM1, gRadFocal, gRadD, gRadRamp;	// O4: radial gradient program
 	GLuint			gRampTex;											// KPhvgRamp x 1 colour ramp
@@ -140,6 +145,22 @@ namespace
 		"uniform sampler2D u_tex;\n"
 		"varying vec2 v_uv;\n"
 		"void main() { gl_FragColor = texture2D(u_tex, v_uv); }\n";
+	// vgColorMatrix (O6): the texel through a 4x4 matrix + offset. The shadows hold PREMULTIPLIED sRGB; the filter works on
+	// non-premultiplied values unless u_pre is 1 (VG_FILTER_FORMAT_PREMULTIPLIED), and its result is clamped as the
+	// reference does (a premultiplied colour never above its alpha).
+	const char* const KFsCm =
+		"precision mediump float;\n"
+		"uniform sampler2D u_tex;\n"
+		"uniform mat4 u_m;\n"
+		"uniform vec4 u_off;\n"
+		"uniform float u_pre;\n"
+		"varying vec2 v_uv;\n"
+		"void main() {\n"
+		"  vec4 c = texture2D(u_tex, v_uv);\n"
+		"  if (u_pre < 0.5) c.rgb = c.a > 0.0 ? c.rgb / c.a : vec3(0.0);\n"
+		"  vec4 r = clamp(u_m * c + u_off, 0.0, 1.0);\n"
+		"  if (u_pre < 0.5) r.rgb *= r.a; else r.rgb = min(r.rgb, vec3(r.a));\n"
+		"  gl_FragColor = r; }\n";
 	// the present pass: a unit quad over the whole target, the texture sampled upside down (memory row 0 of the target is
 	// the surface's TOP row; GL's y = 0 is memory row 0 of a render target, the shadow's y = 0 is the surface's bottom)
 	const char* const KVsFlip =
@@ -409,6 +430,16 @@ namespace
 		gProgFlip = Link(KVsFlip, KFsTex);		// optional: without it a present is declined (the readback path)
 		if (gProgFlip)
 			gFlipSampler = glGetUniformLocation(gProgFlip, "u_tex");
+		gProgCm = Link(KVsTex, KFsCm);		// optional: without it vgColorMatrix stays on the CPU
+		if (gProgCm)
+			{
+			gCmScale = glGetUniformLocation(gProgCm, "u_scale");
+			gCmInv = glGetUniformLocation(gProgCm, "u_inv");
+			gCmSampler = glGetUniformLocation(gProgCm, "u_tex");
+			gCmM = glGetUniformLocation(gProgCm, "u_m");
+			gCmOff = glGetUniformLocation(gProgCm, "u_off");
+			gCmPre = glGetUniformLocation(gProgCm, "u_pre");
+			}
 		// the gradient programs are optional: a machine that cannot compile them just declines gradient fills
 		gProgLin = Link(KVsLin, KFsLin);
 		gProgRad = Link(KVsRad, KFsRad);
@@ -1047,6 +1078,49 @@ namespace
 		return 1;
 		}
 
+	// O6: vgColorMatrix. Destination := matrix(source), both whole and of one size, the source's shadow current. The
+	// destination is written in full, so a stale shadow needs no upload (as a full clear).
+	TInt DoColorMatrix(const TCmd& c)
+		{
+		if (!gProgCm)
+			return 0;
+		TShadow* src = Find(c.iSrc);
+		if (!src || src->iState == 0 || !src->iFbo0 || src->iW != c.iW || src->iH != c.iH || c.iSrc == c.iCookie)
+			return 0;
+		const TInt srcS = src->iS;
+		const GLuint srcTex = src->iTex0;
+		TShadow* s = Get(c.iCookie, c.iW, c.iH, ETrue);		// may evict: src is not used after this
+		if (!s || !EnsureGl(*s))
+			return 0;
+		src = Find(c.iSrc);
+		if (!src || src->iState == 0 || src->iTex0 != srcTex || s->iS != srcS)
+			return 0;
+		const TInt dw = s->iW * s->iS, dh = s->iH * s->iS;
+		glBindFramebuffer(GL_FRAMEBUFFER, s->iFbo0);
+		SetNoTests();
+		TReal32 v[12];
+		QuadVerts(v, 0, 0, (TReal32)dw, (TReal32)dh);
+		glViewport(0, 0, dw, dh);
+		glUseProgram(gProgCm);
+		glUniform2f(gCmScale, 2.0f / dw, 2.0f / dh);
+		glUniform2f(gCmInv, 1.0f / dw, 1.0f / dh);
+		glUniform1i(gCmSampler, 0);
+		glUniformMatrix4fv(gCmM, 1, GL_FALSE, c.iMat);			// OpenVG's matrix is column-major too: m[0..3] = the R column
+		glUniform4f(gCmOff, c.iMat[16], c.iMat[17], c.iMat[18], c.iMat[19]);
+		glUniform1f(gCmPre, c.iFlag ? 1.0f : 0.0f);
+		glActiveTexture(GL_TEXTURE0);
+		glBindTexture(GL_TEXTURE_2D, srcTex);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+		glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 0, v);
+		glDrawArrays(GL_TRIANGLES, 0, 6), Drew(6);
+		if (s->iState == 0)
+			SetState(*s, 1);
+		DirtyAdd(*s, 0, 0, s->iW, s->iH);
+		s->iResolved = 0;
+		return 1;
+		}
+
 	// shadow (S x S) -> iTexR (1x), by GPU bilinear halving; skipped while iTexR is current
 	void Resolve(TShadow& aS)
 		{
@@ -1552,6 +1626,7 @@ namespace
 				case EOpForget:		gCmd.iResult = DoForget(gCmd); break;
 				case EOpReadDirect:	gCmd.iResult = DoReadDirect(gCmd); break;
 				case EOpPresent:	gCmd.iResult = DoPresent(gCmd); break;
+				case EOpColorMatrix:	gCmd.iResult = DoColorMatrix(gCmd); break;
 				case EOpNop:		gCmd.iResult = 1; break;
 				default:			gCmd.iResult = 0; break;
 				}
@@ -1901,6 +1976,15 @@ extern "C"
 		if (res == 0)
 			gStat[4]++;
 		return res;
+		}
+
+	// O6: 1 done; 0 declined (no program, the source not current on the GPU, sizes or sampling differ)
+	EXPORT_C TInt PhvgColorMatrix(TAny* aDst, TAny* aSrc, TInt aW, TInt aH, const TReal32* aMatrix, TInt aPremultiplied)
+		{
+		TCmd c;
+		Mem::FillZ(&c, sizeof(c));
+		c.iOp = EOpColorMatrix; c.iCookie = aDst; c.iSrc = aSrc; c.iW = aW; c.iH = aH; c.iMat = aMatrix; c.iFlag = aPremultiplied;
+		return Call(c);
 		}
 
 	EXPORT_C void PhvgInvalidate(TAny* aCookie)

@@ -55,6 +55,7 @@ void PhvgImageCpuAccess(const Image* aImg, bool aWrite);
 bool PhvgTryClear(Surface* aS, const Color& aColor, int aX, int aY, int aW, int aH);
 bool PhvgTryClearImage(Image* aImg, const Color& aColor, int aX, int aY, int aW, int aH);
 void PhvgImageOverwritten(const Image* aImg);
+bool PhvgTryColorMatrix(Image* aDst, const Image& aSrc, const RIfloat* aMatrix, bool aLinear, bool aPremultiplied, unsigned aMask);
 bool PhvgTryClearRects(Surface* aS, const Color& aColor, int aX, int aY, int aW, int aH, const Array<Rectangle>& aScissors);
 bool PhvgTryBlitOut(const Surface* aS, Image* aDst, int aSx, int aSy, int aDx, int aDy, int aW, int aH);
 
@@ -1593,6 +1594,11 @@ void Image::makeMipMaps()
 
 void Image::colorMatrix(const Image& src, const RIfloat* matrix, bool filterFormatLinear, bool filterFormatPremultiplied, VGbitfield channelMask)
 {
+	if(PhvgTryColorMatrix(this, src, matrix, filterFormatLinear, filterFormatPremultiplied, (unsigned)channelMask))	//OURS (O6): one GPU pass
+	{
+		m_mipmapsValid = false;
+		return;
+	}
 	PhvgImageCpuAccess(&src, false); PhvgImageCpuAccess(this, true);	//OURS (O5)
 	RI_ASSERT(src.m_data);	//source exists
 	RI_ASSERT(m_data);	//destination exists

@@ -91,6 +91,7 @@ namespace
 		TInt (*DrawImage)(const TPhvgImage*);
 		TInt (*Present)(TAny*, TUint8*, TInt, TInt, TInt);	// optional (an older engine has none: the readback path)
 		TInt (*Has)(TAny*, TInt, TInt);						// O5: optional (none = no resident sources)
+		TInt (*ColorMatrix)(TAny*, TAny*, TInt, TInt, const TReal32*, TInt);	// O6: optional (none = the filter stays on the CPU)
 		};
 	TTable	gT;
 	TInt	gLoad = 0;					// 0 not tried, 1 engine up, -1 unavailable
@@ -124,6 +125,7 @@ namespace
 		gT.DrawImage = (TInt (*)(const TPhvgImage*))lib.Lookup(EPhvgDrawImage);
 		gT.Present = (TInt (*)(TAny*, TUint8*, TInt, TInt, TInt))lib.Lookup(EPhvgPresent);
 		gT.Has = (TInt (*)(TAny*, TInt, TInt))lib.Lookup(EPhvgHas);
+		gT.ColorMatrix = (TInt (*)(TAny*, TAny*, TInt, TInt, const TReal32*, TInt))lib.Lookup(EPhvgColorMatrix);
 		if (!gT.Init || !gT.LivePtr || !gT.State || !gT.Upload || !gT.Fill || !gT.Clear || !gT.Dirty || !gT.Readback ||
 		    !gT.Invalidate || !gT.Forget)
 			{
@@ -756,6 +758,31 @@ bool PhvgTryClearImage(Image* aImg, const Color& aColor, int aX, int aY, int aW,
 	c.convert(Color::sRGBA_PRE);
 	const TReal32 rgba[4] = { c.r, c.g, c.b, c.a };
 	return gT.Clear((TAny*)aImg, iw, ih, r.x, r.y, r.width, r.height, rgba) == 1;
+	}
+
+// O6 -- vgColorMatrix (ALF: the fade and colour effects over a whole window, icon tints). On the CPU it read the source
+// back from the GPU and the destination too (360x640: ~60 ms each on the phone, five of them in one view change).
+// When the source is current on the GPU and both images are whole, of one size and in the GPU's own arithmetic, one
+// GPU pass does it and both stay there. True = done.
+bool PhvgTryColorMatrix(Image* aDst, const Image& aSrc, const RIfloat* aMatrix, bool aLinear, bool aPremultiplied, unsigned aMask)
+	{
+	if (!WantGpu(ETrue) || !gT.ColorMatrix || aLinear || (aMask & 15) != 15)
+		return false;
+	if (aDst == &aSrc || aDst->m_parent || aSrc.m_parent || !aDst->m_ownsData || !aSrc.m_ownsData)
+		return false;
+	const Color::Descriptor& dd = aDst->m_desc;
+	const Color::Descriptor& sd = aSrc.m_desc;
+	if (dd.isLuminance() || !dd.isNonlinear() || sd.isLuminance() || !sd.isNonlinear())
+		return false;
+	if (aDst->m_width != aSrc.m_width || aDst->m_height != aSrc.m_height || !PhvgImageResident(&aSrc))
+		return false;
+	TReal32 m[20];
+	for (TInt i = 0; i < 20; i++)
+		m[i] = aMatrix[i];
+	if (gT.ColorMatrix((TAny*)aDst, (TAny*)&aSrc, aDst->m_width, aDst->m_height, m, aPremultiplied ? 1 : 0) != 1)
+		return false;
+	PhvgImgWritten(aDst);
+	return true;
 	}
 
 // ---- O4: strokes ----------------------------------------------------------------------------------------------------
