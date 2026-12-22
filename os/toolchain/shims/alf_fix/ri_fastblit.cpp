@@ -836,11 +836,14 @@ static bool PhRiFastDrawImageImpl(VGContext* c, Image* img, const Matrix3x3& m)
 	TUint8 eR[256], eG[256], eB[256], eA[256], eL[256];
 	if (bpp != 32)
 		{
-		for (TUint v = 0; v <= rmax; v++) eR[v] = (TUint8)((v * 255 + rmax / 2) / rmax);
-		for (TUint v = 0; v <= gmax; v++) eG[v] = (TUint8)((v * 255 + gmax / 2) / gmax);
-		for (TUint v = 0; v <= bmax; v++) eB[v] = (TUint8)((v * 255 + bmax / 2) / bmax);
-		for (TUint v = 0; v <= amax; v++) eA[v] = (TUint8)((v * 255 + amax / 2) / amax);
-		for (TUint v = 0; v <= lmax; v++) eL[v] = (TUint8)((v * 255 + lmax / 2) / lmax);
+		// a channel the format does not have (max 0: the alpha and luminance of 5:6:5) gets the one entry 0 without a
+		// division: "/ 0" is a silent 0 on ARM but a divide exception on x86 (the window server's thread: a system crash)
+		eR[0] = eG[0] = eB[0] = eA[0] = eL[0] = 0;
+		for (TUint v = 0; rmax && v <= rmax; v++) eR[v] = (TUint8)((v * 255 + rmax / 2) / rmax);
+		for (TUint v = 0; gmax && v <= gmax; v++) eG[v] = (TUint8)((v * 255 + gmax / 2) / gmax);
+		for (TUint v = 0; bmax && v <= bmax; v++) eB[v] = (TUint8)((v * 255 + bmax / 2) / bmax);
+		for (TUint v = 0; amax && v <= amax; v++) eA[v] = (TUint8)((v * 255 + amax / 2) / amax);
+		for (TUint v = 0; lmax && v <= lmax; v++) eL[v] = (TUint8)((v * 255 + lmax / 2) / lmax);
 		}
 	int sp[KMaxClips][2];
 	// (perf 2026-10-26) the common case -- a 32-bit premultiplied (or opaque) source in the destination's channel order,
