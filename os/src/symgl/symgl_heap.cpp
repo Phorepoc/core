@@ -22,6 +22,11 @@
 // The first GL caller's own heap, shared the way EKA2 shares a heap between threads (RAllocator::Open; a thread heap is
 // created thread-safe with process-relative chunk and lock handles), is the fallback when the chunk cannot be made.
 //
+// Alignment: the x86-64 ABIs (LP64 and x32) promise 16 bytes from malloc, and GCC uses it: ralloc_size clears its header
+// with movaps. A Symbian heap cell is on 8. On these targets a cell is asked for 16 bytes larger and the caller gets the
+// next 16-byte boundary at least 8 bytes in; the word before it holds the distance back to the cell (8 or 16). The first
+// x64 image with Mesa died in eglInitialize without it (#GP in ralloc_size, 2026-12-23). ARM keeps the plain cells.
+//
 // free/delete/realloc of a pointer outside the shared heap's chunk go to the original allocator: CBase objects come
 // from User::AllocZ inline in e32base.inl and may be deleted through the global delete here.
 #include <e32std.h>
@@ -137,6 +142,22 @@ namespace
 			(unsigned)aSize, (TInt)__e32_atomic_load_acq32(&gHeld) >> 10, gHeap->Size() >> 10, (TInt)(gEnd - gBase) >> 10);
 		}
 
+#ifdef __x86_64__					// (LP64 and x32)
+	const TInt KPad = 16;
+	inline TUint32& Back(TAny* aPtr)			{ return ((TUint32*)aPtr)[-1]; }
+	inline TAny* Cell(TAny* aPtr)				{ return (TUint8*)aPtr - Back(aPtr); }
+	inline TAny* FromCell(TAny* aCell)
+		{
+		TAny* p = (TAny*)(((TLinAddr)aCell + KPad) & ~(TLinAddr)(KPad - 1));	// (a cell is on 8: 8 or 16 further)
+		Back(p) = (TUint32)((TUint8*)p - (TUint8*)aCell);
+		return p;
+		}
+#else
+	const TInt KPad = 0;
+	inline TAny* Cell(TAny* aPtr)				{ return aPtr; }
+	inline TAny* FromCell(TAny* aCell)			{ return aCell; }
+#endif
+
 	TAny* Alloc(size_t aSize)
 		{
 		if (aSize >= (size_t)(KMaxTInt / 2))
@@ -144,21 +165,22 @@ namespace
 			errno = ENOMEM;
 			return NULL;
 			}
-		TAny* p = Heap()->Alloc(aSize);
-		if (!p)
+		TAny* cell = Heap()->Alloc(aSize + KPad);
+		if (!cell)
 			{
 			Failed(aSize);
 			errno = ENOMEM;
+			return NULL;
 			}
-		else
-			Held(gHeap->AllocLen(p));
-		return p;
+		Held(gHeap->AllocLen(cell));
+		return FromCell(cell);
 		}
 
 	void Free(TAny* aPtr)
 		{
-		Held(-gHeap->AllocLen(aPtr));
-		gHeap->Free(aPtr);
+		TAny* cell = Cell(aPtr);
+		Held(-gHeap->AllocLen(cell));
+		gHeap->Free(cell);
 		}
 	}
 
@@ -211,16 +233,21 @@ void* __wrap_realloc(void* aPtr, size_t aSize)
 		errno = ENOMEM;
 		return NULL;
 		}
-	const TInt before = gHeap->AllocLen(aPtr);
-	TAny* p = gHeap->ReAlloc(aPtr, aSize);
-	if (!p)
+	TAny* const old = Cell(aPtr);
+	const TInt before = gHeap->AllocLen(old);
+	const TInt back = (TUint8*)aPtr - (TUint8*)old;
+	TAny* cell = gHeap->ReAlloc(old, aSize + KPad);
+	if (!cell)
 		{
 		Failed(aSize);
 		errno = ENOMEM;
+		return NULL;
 		}
-	else
-		Held(gHeap->AllocLen(p) - before);
-	return p;
+	Held(gHeap->AllocLen(cell) - before);
+	const TInt now = (((TLinAddr)cell + KPad) & ~(TLinAddr)(KPad ? KPad - 1 : 0)) - (TLinAddr)cell;
+	if (now != back)			// the cell moved to the other half of a 16-byte step: move the contents along
+		memmove((TUint8*)cell + now, (TUint8*)cell + back, Min((TInt)aSize, before - back));
+	return FromCell(cell);
 	}
 
 char* __wrap_strdup(const char* aStr)
