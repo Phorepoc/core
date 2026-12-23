@@ -1012,7 +1012,9 @@ COMPONENTS = {
     "unitconverterrfsplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.appsupport/coreapplicationuis/rfsplugins/UnitconverterRFSPlugin/group/UnitconverterRFSPlugin.mmp"),
     "msgcentrerfsplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.appsupport/coreapplicationuis/rfsplugins/msgcentrerfsplugin/group/msgcentrerfsplugin.mmp"),
     "mmkeybearer": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.appsupport/mediakeys/MMKeyBearer/group/MMKeyBearer.mmp"),
-    "splashscreen": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.appsupport/startupservices/SplashScreen/group/splashscreen.mmp"),
+    # splashscreen_ph: the window around the picture is cleared in the picture's background colour, not white
+    "splashscreen": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.appsupport/startupservices/SplashScreen/group/splashscreen.mmp",
+                         drop=["splashscreen.cpp"], extra=["toolchain/shims/splashscreen/splashscreen_ph.cpp"]),
     "sanimsvgplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.appsupport/startupservices/startupanimation/sanimsvgplugin/group/sanimsvgplugin.mmp"),
     "oodmonitor": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.appsupport/sysresmonitoring/oodmonitor/group/OODMonitor.mmp"),
     "gsaccessoryplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.appsupport/systemsettings/GSAccessoryPlugin/group/GSAccessoryPlugin.mmp"),
@@ -2107,7 +2109,9 @@ COMPONENTS = {
     "swtlstokentypeplugin": dict(mmp="oss.FCL.sf.os.networkingsrv/networksecurity/tlsprovider/group/swtlstokentypeplugin.mmp"),   # the software TLS token (ECOM)
     "sysap": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.appsupport/coreapplicationuis/SysAp/Group/SysAp.mmp", defs=UNRELEASED_FEATURES,
                   # GCC delta (a case body declaring a variable without a scope): toolchain/shims/sysap_gcc
-                  drop=["sysapdefaultkeyhandler.cpp", "SysApLightsController.cpp", "SysApAppUi.cpp"], extra=["toolchain/shims/sysap_gcc/sysapdefaultkeyhandler.cpp", "toolchain/shims/sysap_gcc/SysApLightsController.cpp", "toolchain/shims/sysap_gcc/SysApAppUi.cpp"],   # + the lights controller with TRACES on (backlight hunt)
+                  drop=["sysapdefaultkeyhandler.cpp", "SysApLightsController.cpp", "SysApAppUi.cpp", "SysApShutdownImage.cpp"],
+                  extra=["toolchain/shims/sysap_gcc/sysapdefaultkeyhandler.cpp", "toolchain/shims/sysap_gcc/SysApLightsController.cpp", "toolchain/shims/sysap_gcc/SysApAppUi.cpp",
+                         "toolchain/shims/sysap_gcc/sysapshutdownimage_ph.cpp"],   # + the lights controller with TRACES on (backlight hunt)
                   flags=["-iquote", os.path.join(SYMBIAN, "symbian-rcl3/oss.FCL.sf.mw.appsupport/coreapplicationuis/SysAp/Src")]),   # the root
     "accclient": dict(mmp="oss.FCL.sf.os.devicesrv/accessoryservices/accessoryserver/group/AccClient.mmp"),   # <- SysAp.mmp
     "accpolicy": dict(mmp="oss.FCL.sf.os.devicesrv/accessoryservices/accessoryserver/group/AccPolicy.mmp"),   # <- accclient
