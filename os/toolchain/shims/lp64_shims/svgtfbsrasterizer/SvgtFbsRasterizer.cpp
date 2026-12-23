@@ -546,8 +546,45 @@ void CSvgtFbsRasterizer::RenderL( const TBitmapDesc& aBitmapDesc, CSvgtRegistere
         {
         iGraphicsInterface = CSvgtGraphicsInterface::CreateImplementationL();
         }
-    
-    iGraphicsInterface->InitializeL(aBitmapDesc.iSizeInPixels);
+
+    // OURS: VGI makes its context current at its first use in a thread and never gives the old one back; later calls draw in
+    // whatever context is current. In the ALFRED server's thread that is the window's: the icon went into the window's surface,
+    // the matrix mode and matrices stayed changed (the next frames were drawn without the display's rotation), and the bitmap
+    // was copied from VGI's own, untouched pixmap. So: draw in VGI's context, then make the thread's own current again.
+    const EGLDisplay display = eglGetCurrentDisplay();
+    const EGLContext context = eglGetCurrentContext();
+    const EGLSurface drawSurface = eglGetCurrentSurface(EGL_DRAW);
+    const EGLSurface readSurface = eglGetCurrentSurface(EGL_READ);
+    const TBool switchContext = context != EGL_NO_CONTEXT && context != iVgiContext;
+    if (switchContext)
+        {
+        eglMakeCurrent(display, iVgiSurface, iVgiSurface, iVgiContext);     // the first time: none, VGI sets its own
+        }
+    TRAPD(err, iGraphicsInterface->InitializeL(aBitmapDesc.iSizeInPixels));
+    if (iVgiContext == EGL_NO_CONTEXT)
+        {
+        iVgiContext = eglGetCurrentContext();
+        iVgiSurface = eglGetCurrentSurface(EGL_DRAW);
+        if (iVgiContext == EGL_NO_CONTEXT && switchContext)
+            {
+            // VGI was already in use in this thread, by somebody else: its context is not known here
+            eglMakeCurrent(display, drawSurface, readSurface, context);
+            }
+        }
+    if (err == KErrNone)
+        {
+        TRAP(err, DrawIconL(aBitmapDesc, aBitmap));
+        iMatricesUpdated = EFalse;      // (after a leave: they belong to VGI's context, not to the one below)
+        }
+    if (switchContext)
+        {
+        eglMakeCurrent(display, drawSurface, readSurface, context);
+        }
+    User::LeaveIfError(err);
+    }
+
+void CSvgtFbsRasterizer::DrawIconL( const TBitmapDesc& aBitmapDesc, CSvgtRegisteredBitmap& aBitmap  )
+    {
     iIsRasterizerValidState  = ETrue;
 
     TPtr8 bmpDataPtr8((TUint8*)aBitmapDesc.iData, aBitmapDesc.iDataSize);
@@ -973,7 +1010,7 @@ void CSvgtFbsRasterizer::ClearAlphaCache()
 // checksummed (header and payload); a mismatch deletes it. Total bounded at KDiskMaxBytes, oldest (by use) evicted first.
 // C: has FileCacheWrite ON, so the create+write costs a memcpy; the real flush happens in the background.
 static const TUint32 KDiskMagic = 0x43494850u;      // 'PHIC'
-static const TUint32 KDiskVersion = 2;              // bump when the pixel pipeline / file layout changes (2: LP64 estlib floor fixed -- version 1 entries of a 64-bit build are blank)
+static const TUint32 KDiskVersion = 3;              // bump when the pixel pipeline / file layout changes (3: icons drawn in the ALFRED server's context; 2: the LP64 estlib floor fix)
 static const TInt KDiskMaxBytes = 4 * 1024 * 1024;
 static const TInt KDiskMaxFile = 256 * 1024;
 static const TInt KDiskHdrWords = 12;

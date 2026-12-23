@@ -229,7 +229,7 @@ COMPONENTS = {
                           rom="fbsrasterizer.dll", defs=["__declspec(x)="] + (["PHOREPOC_RASTER_GPU"] if os.environ.get("RASTER_GPU") == "1" else []),
                           # OURS bridge: the frozen ordinal 1 CFbsRasterizer::New -> CSvgtFbsRasterizer::New
                           # (+ the release source as a board copy: missing-pieces.md "Open", the colour-icon fill)
-                          drop=["svgtfbsrasterizer.cpp"], libs=["efsrv.lib"],   # efsrv: the persistent icon cache
+                          drop=["svgtfbsrasterizer.cpp"], libs=["efsrv.lib", "libegl_sw.lib"],   # the persistent icon cache; VGI's EGL (RenderL)
                           extra=["toolchain/shims/svgtfbsrasterizer/factory.cpp",
                                  "toolchain/shims/svgtfbsrasterizer/SvgtFbsRasterizer.cpp"],
                           # every NVG icon + skin item then drew as nothing. Now the real one, as ARM.

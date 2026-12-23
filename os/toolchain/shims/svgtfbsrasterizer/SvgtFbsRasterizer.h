@@ -32,6 +32,7 @@
 #include <e32base.h>
 #include <f32file.h>
 #include <VG/openvg.h>
+#include <EGL/egl.h>
 
 const TUid KUidNvgProprietaryFormat = { 968435518 };
 const TInt KMaxRecentBmpCacheSize = 0x40000;
@@ -79,6 +80,8 @@ private:
      * RenderL retrieves data from the Extended Bitmap and passes the data to nvgdecoder  
      */
     void RenderL( const TBitmapDesc& aBitmapDesc, CSvgtRegisteredBitmap& aBitmap  );
+    // OURS: the OpenVG part of RenderL, run with VGI's own context current (see RenderL)
+    void DrawIconL( const TBitmapDesc& aBitmapDesc, CSvgtRegisteredBitmap& aBitmap  );
     /*
      * Rendering of Bitmap
      */
@@ -134,6 +137,9 @@ private: //Data members
     
     CSvgtGraphicsInterface * iGraphicsInterface;
     CSvgtRasterizerOOMPropertyMonitor* iMonitor;
+    // OURS: VGI's context and surface of this thread, known after the first render (EGL_NO_CONTEXT before it)
+    EGLContext iVgiContext;
+    EGLSurface iVgiSurface;
          
     TBool iIsRasterizerValidState;
     TBool iMatricesUpdated;
