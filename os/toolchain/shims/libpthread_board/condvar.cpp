@@ -282,7 +282,19 @@ int _internalCondWait(pthread_cond_t *cond, pthread_mutex_t *mutex,const struct 
         retval = sem_timedwait(&newNode->iSemaphore,abstime);   
         if(retval != 0)
         {
-            _QueueRemove(&cond->iQueue,newNode);
+            const int waitErr = errno;
+            if(_QueueRemove(&cond->iQueue,newNode))
+            {
+                errno = waitErr;
+            }
+            else
+            {
+                // Phorepoc (OURS): the node is not in the queue any more, so a pthread_cond_signal took it off just as
+                // this wait timed out, and its sem_post on this node is still to come (it posts after it has released
+                // the queue lock). Freeing the node here, as the 2010 code did, let that post write to freed memory.
+                // The post is certain: take it, and report the wait as signalled -- the signal was spent on this thread.
+                retval = sem_wait(&newNode->iSemaphore);
+            }
         }//timed_wait timedout
     }
     else
