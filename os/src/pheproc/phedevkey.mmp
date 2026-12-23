@@ -1,0 +1,23 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
+
+// phedevkey.mmp -- the developer menu's settings from the shell (OURS, ./phedevkey.cpp) on the P.I.P.S. libc.
+TARGET			phedevkey.exe
+TARGETTYPE		exe
+UID				0x1000007a 0xE701711D
+CAPABILITY		ReadUserData WriteUserData ReadDeviceData WriteDeviceData
+VENDORID		0
+EPOCHEAPSIZE	0x10000 0x100000
+EPOCSTACKSIZE	0x8000
+
+OS_LAYER_SYSTEMINCLUDE_SYMBIAN
+OS_LAYER_LIBC_SYSTEMINCLUDE
+USERINCLUDE		.
+
+SOURCEPATH		.
+SOURCE			phedevkey.cpp
+
+STATICLIBRARY	libcrt0.lib
+LIBRARY			libc.lib euser.lib centralrepository.lib
+
+SMPSAFE

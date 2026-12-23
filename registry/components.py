@@ -1867,6 +1867,7 @@ COMPONENTS = {
     "pheproc_free": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/free.mmp"), rom="free.exe", defs=["__SOFTFP="], cdriver=True),
     "pheproc_uptime": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/uptime.mmp"), rom="uptime.exe", defs=["__SOFTFP="], cdriver=True),
     "pheproc_settime": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/settime.mmp"), rom="settime.exe", defs=["__SOFTFP="], cdriver=True),
+    "pheproc_phedevkey": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/phedevkey.mmp"), rom="phedevkey.exe", defs=["__SOFTFP="], cdriver=True),
     "pheproc_reboot": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/reboot.mmp"), rom="reboot.exe", defs=["__SOFTFP="], cdriver=True),
     "pheproc_base64": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/base64.mmp"), rom="base64.exe", defs=["__SOFTFP="], cdriver=True),
     "pheproc_hexdump": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/hexdump.mmp"), rom="hexdump.exe", defs=["__SOFTFP="], cdriver=True),

@@ -1,4 +1,4 @@
-# pheproc -- ps, kill, uname, hostname, clear, printenv, df, free, uptime, settime, reboot, base64, hexdump, stat, more, gzip, diff
+# pheproc -- ps, kill, uname, hostname, clear, printenv, df, free, uptime, settime, phedevkey, reboot, base64, hexdump, stat, more, gzip, diff
 
 `ps [word]` lists the running processes (PID = the kernel's process id, what P.I.P.S. `getpid()` returns; threads,
 priority, full name). `kill [-SIGNAL | -s SIGNAL] pid|name...` ends processes by id or by a part of the name
@@ -12,6 +12,9 @@ Unix mount point (C: = `/`, others `/mnt/<x>`). `free [-k|-m|-h]` gives the phon
 free). `uptime [-p|-s]` is the time since boot from the nanokernel tick count.
 `settime SECONDS` sets the clock (UTC since 1970; WriteDeviceData): without a network the phone has no time source,
 so PhoneLab's `settime` op runs it with the host's time.
+`phedevkey [KEY [VALUE]]` lists, reads or sets the developer menu's integer settings (4 = UI renderer, 8 = GPU acceleration of the
+Alfred renderer, 9 = GPU composition; src/phedevmenu/phedevmenu.h): for a script that measures one image in several
+configurations. Most are read at boot.
 `reboot` restarts the phone as the power menu's Restart does (marked deliberate: a slot B trial image boots again);
 the starter call is phessmreset.exe (SSM imports kept out of reboot.exe); without it (golden) the kernel's restart (Power::PowerDown, EPwRestart). Needs PowerMgmt.
 `base64 [-d] [-w COLS]`, `hexdump [-C] [-n LEN] [-s SKIP]` (canonical layout), `stat [-c FORMAT]` and `more` (a screen
