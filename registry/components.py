@@ -1392,8 +1392,10 @@ COMPONENTS = {
                              defs=_ALFLOG.get("defs", []) + (["PH_ALFFXLOG"] if _ALFTRACE else []),
                              # alfstreamerbridge_ph: the bridge thread's RunL reads the message array + var-data buffer under
                              # the queue lock too (a writer's realloc tore them: data abort in HandleSetTransparencyAlphaChannelL)
-                             drop=["alfstreamerserver.cpp", "alfstreamerbridge.cpp"] + (["alfappui.cpp", "alfbridge.cpp", "alfscreen.cpp"] if _ALFTRACE else []),
-                             extra=["toolchain/shims/alf_fix/gen/alfstreamerserver_ph.cpp", "toolchain/shims/alf_fix/gen/alfstreamerbridge_ph.cpp"] + ([_AG + "alfappui_ph.cpp", _AG + "alfbridge_ph.cpp", _AG + "alfscreen_ph.cpp"] if _ALFTRACE else []) + [
+                             # alfhierarchymodel_ph: the end-of-frame hand-over between the two alf threads is one atomic word (a
+                             # request stored and a frame committed at the same moment were never matched: the window server waited for ever)
+                             drop=["alfstreamerserver.cpp", "alfstreamerbridge.cpp", "alfhierarchymodel.cpp"] + (["alfappui.cpp", "alfbridge.cpp", "alfscreen.cpp"] if _ALFTRACE else []),
+                             extra=["toolchain/shims/alf_fix/gen/alfstreamerserver_ph.cpp", "toolchain/shims/alf_fix/gen/alfstreamerbridge_ph.cpp", "toolchain/shims/alf_fix/gen/alfhierarchymodel_ph.cpp"] + ([_AG + "alfappui_ph.cpp", _AG + "alfbridge_ph.cpp", _AG + "alfscreen_ph.cpp"] if _ALFTRACE else []) + [
                                                     "toolchain/shims/alf_fix/huitexturehandle_local.cpp"]),
     "inlinetext": dict(mmp="oss.FCL.sf.os.textandloc/textandlocutils/inlinetext/group/InlineText.mmp", alf=2),   # (alfclient.mmp links it)
     # the WSERV render stage (ECOM 200184B5/200184B6, wsini [alf]) -> streams the window draw commands to the alf server
