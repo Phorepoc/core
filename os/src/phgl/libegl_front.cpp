@@ -128,22 +128,27 @@ namespace
 
 	// The lock of the table and of every iRefs. Made on first use by whichever thread comes first: the handle is published
 	// with one compare-and-swap, a thread that lost the race closes its own mutex and uses the winner's.
-	TBool SyncLock()
+	TBool WaitLock(volatile TUint32& aHandle, RMutex& aLock)
 		{
-		if (!gSyncLockHandle)
+		if (!aHandle)
 			{
 			RMutex m;
 			if (m.CreateLocal() != KErrNone)
 				return EFalse;
 			TUint32 none = 0;
-			if (!__e32_atomic_cas_ord32(&gSyncLockHandle, &none, (TUint32)m.Handle()))
+			if (!__e32_atomic_cas_ord32(&aHandle, &none, (TUint32)m.Handle()))
 				m.Close();
 			}
 		RMutex lock;
-		lock.SetHandle((TInt)gSyncLockHandle);
-		gSyncLock = lock;
-		gSyncLock.Wait();
+		lock.SetHandle((TInt)aHandle);
+		aLock = lock;
+		aLock.Wait();
 		return ETrue;
+		}
+
+	TBool SyncLock()
+		{
+		return WaitLock(gSyncLockHandle, gSyncLock);
 		}
 
 	// Every sync of ours is in the table from its creation to its eglDestroySyncKHR, and a caller works on one only
@@ -189,6 +194,51 @@ namespace
 	// Nokia's driver reported its fixed GPU pool; ours reports what is physically left: "total" = used + free, free =
 	// min(system free RAM, headroom of the heap holding the most graphics memory) -- see PhGMem::Snapshot.
 
+	// The snapshot of the table (1.3 KB) for as long as this object lives: one per process, under a lock, NOT on the caller's
+	// stack. The caller is the GOOM monitor's thread, which has 8 KB in all (goommonitor.cpp): the snapshot and the answer
+	// built beside it took 3.1 KB of them, and a query from deep inside a focus change ran off the end of the stack
+	// (GOOM FW, KERN-EXEC 3). Not on the heap either: the monitor asks when memory is short.
+	class TSnapshotHold
+		{
+	public:
+		TSnapshotHold() : iHeld(WaitLock(gHandle, iLock))
+			{
+			if (iHeld)
+				PhGMem::Snapshot(gSnap);
+			}
+		~TSnapshotHold()
+			{
+			if (iHeld)
+				iLock.Signal();
+			}
+		const PhGMem::TSnapshot* Get() const { return iHeld ? &gSnap : NULL; }
+	private:
+		RMutex iLock;
+		TBool iHeld;
+		static volatile TUint32 gHandle;		// 0 until the lock exists
+		static PhGMem::TSnapshot gSnap;
+		};
+	volatile TUint32 TSnapshotHold::gHandle;
+	PhGMem::TSnapshot TSnapshotHold::gSnap;
+
+	// writes the profiling answer into the caller's buffer as far as it goes, and counts all of it
+	class TProfilingAnswer
+		{
+	public:
+		TProfilingAnswer(EGLint* aData, EGLint aSize) : iData(aData), iSize(aSize), iCount(0) {}
+		void Put(EGLint aValue)
+			{
+			if (iData && iCount < iSize)
+				iData[iCount] = aValue;
+			++iCount;
+			}
+		EGLint Count() const { return iData && iCount > iSize ? iSize : iCount; }
+	private:
+		EGLint* iData;
+		EGLint iSize;
+		EGLint iCount;
+		};
+
 	// one summary line: totals and the three biggest holders
 	void LogGMem(const char* aWhy, const PhGMem::TSnapshot& aSnap)
 		{
@@ -221,47 +271,46 @@ namespace
 			gError = aDpy != KFrontDisplay ? EGL_BAD_DISPLAY : EGL_BAD_PARAMETER;
 			return EGL_FALSE;
 			}
-		PhGMem::TSnapshot snap;
-		PhGMem::Snapshot(snap);
-		EGLint buf[4 + PhGMem::KSlots * 7];
-		TInt n = 0;
+		const TSnapshotHold hold;
+		const PhGMem::TSnapshot* snap = hold.Get();
+		if (!snap)
+			{
+			*aCount = 0;
+			gError = EGL_BAD_ALLOC;
+			return EGL_FALSE;
+			}
+		TProfilingAnswer out(aData, aSize);
 		if (aBits & EGL_PROF_QUERY_MEMORY_USAGE_BIT_NOK)
 			{
-			buf[n++] = EGL_PROF_TOTAL_MEMORY_NOK;
-			buf[n++] = snap.iUsed + snap.iFree;
-			buf[n++] = EGL_PROF_USED_MEMORY_NOK;
-			buf[n++] = snap.iUsed;
+			out.Put(EGL_PROF_TOTAL_MEMORY_NOK);
+			out.Put(snap->iUsed + snap->iFree);
+			out.Put(EGL_PROF_USED_MEMORY_NOK);
+			out.Put(snap->iUsed);
 			}
 		const TUint32 me = (TUint32)RProcess().Id().Id();
-		for (TInt i = 0; i < snap.iCount; ++i)
+		for (TInt i = 0; i < snap->iCount; ++i)
 			{
-			const PhGMem::TSlot& s = snap.iSlots[i];
+			const PhGMem::TSlot& s = snap->iSlots[i];
 			if (!(aBits & EGL_PROF_QUERY_GLOBAL_BIT_NOK) && s.iPid != me)
 				continue;
-			buf[n++] = EGL_PROF_PROCESS_ID_NOK;	// EGLNativeProcessIdTypeNOK is a TUint64: low word first
-			buf[n++] = (EGLint)s.iPid;
-			buf[n++] = 0;
-			buf[n++] = EGL_PROF_PROCESS_USED_PRIVATE_MEMORY_NOK;
-			buf[n++] = s.iBytes;
-			buf[n++] = EGL_PROF_PROCESS_USED_SHARED_MEMORY_NOK;
-			buf[n++] = 0;
+			out.Put(EGL_PROF_PROCESS_ID_NOK);	// EGLNativeProcessIdTypeNOK is a TUint64: low word first
+			out.Put((EGLint)s.iPid);
+			out.Put(0);
+			out.Put(EGL_PROF_PROCESS_USED_PRIVATE_MEMORY_NOK);
+			out.Put(s.iBytes);
+			out.Put(EGL_PROF_PROCESS_USED_SHARED_MEMORY_NOK);
+			out.Put(0);
 			}
+		*aCount = out.Count();
 		if (!aData)
-			{
-			*aCount = n;
 			return EGL_TRUE;
-			}
-		const TInt copy = n < aSize ? n : aSize;
-		for (TInt i = 0; i < copy; ++i)
-			aData[i] = buf[i];
-		*aCount = copy;
 		// GOOM queries in bursts (each check, each app list refresh): one line per 2 s at most
 		static TUint32 lastLog;
 		const TUint32 now = User::NTickCount();
 		if (lastLog == 0 || now - lastLog >= 2000)
 			{
 			lastLog = now ? now : 1;
-			LogGMem("query", snap);
+			LogGMem("query", *snap);
 			}
 		return EGL_TRUE;
 		}
@@ -334,24 +383,29 @@ namespace
 		EGLint ret = EGL_TIMEOUT_EXPIRED_KHR;
 		for (;;)
 			{
-			PhGMem::TSnapshot snap;
-			PhGMem::Snapshot(snap);
-			const TUint32 now = User::NTickCount();
-			const TInt delta = lastUsed < 0 ? KMaxTInt : Abs(snap.iUsed - lastUsed);
-			if (now - lastLog >= 300000 || (now - lastLog >= 30000 && delta >= 256 * 1024))
-				{
-				lastLog = now;
-				lastUsed = snap.iUsed;
-				LogGMem("trend", snap);
-				}
 			if (aSync->iStatus == EGL_SIGNALED_KHR)
 				{
 				ret = EGL_CONDITION_SATISFIED_KHR;
 				break;
 				}
-			if (ProfilingConditionMet(*aSync, snap))
+			TBool met = EFalse;
 				{
-				LogGMem(aSync->iCondition == EGL_PROF_TOTAL_MEMORY_USAGE_GT_NOK ? "LOW (goom acts)" : "GOOD again", snap);
+				const TSnapshotHold hold;		// given back before the wait below
+				const PhGMem::TSnapshot* snap = hold.Get();
+				const TUint32 now = User::NTickCount();
+				const TInt delta = !snap ? 0 : lastUsed < 0 ? KMaxTInt : Abs(snap->iUsed - lastUsed);
+				if (snap && (now - lastLog >= 300000 || (now - lastLog >= 30000 && delta >= 256 * 1024)))
+					{
+					lastLog = now;
+					lastUsed = snap->iUsed;
+					LogGMem("trend", *snap);
+					}
+				met = snap && ProfilingConditionMet(*aSync, *snap);
+				if (met)
+					LogGMem(aSync->iCondition == EGL_PROF_TOTAL_MEMORY_USAGE_GT_NOK ? "LOW (goom acts)" : "GOOD again", *snap);
+				}
+			if (met)
+				{
 				aSync->iStatus = EGL_SIGNALED_KHR;
 				ret = EGL_CONDITION_SATISFIED_KHR;
 				break;
