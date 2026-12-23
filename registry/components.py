@@ -2772,8 +2772,8 @@ COMPONENTS = {
     "mcesettingsgsplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/messagingappbase/mcesettings/mcesettingsgsplugin/group/MceSettingsGSPlugin.mmp"),
     "calengsplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.organizer/calendarui/settings/GsPlugin/group/calengsplugin.mmp"),
     "logsplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.contacts/logsui/group/LogsPlugin.mmp"),
-    # Clock's city and zone lists (resource/timezonelocalization/), read by timezonelocalization
-    "tzlocalizationrscfactory": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.appsupport/tzservices/tzlocrscfactory/group/TzLocalizationRscFactory.mmp", rsc_only=True),
+    # Not tzlocalizationrscfactory (tzservices' sample city list): it writes the same files as clockapp, resource/timezonelocalization/
+    # timezones.rsc and timezonegroups.rsc, with other zone ids than Clock's tzdb.dbz (zone 2800: London there, Antananarivo here)
     "ctsecdialogimpl": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.securitysrv/pkiutilities/CTSecurityDialogs/Group/CTSecDialogImpl.mmp",
                             allow_wsd=True),   # 12 B: a block-scope _LIT GCC puts in .data (the DLL lives in eiksrv only)
     "ctsecdlgnotifier": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.securitysrv/pkiutilities/CTSecurityDialogs/Group/CTSecDlgNotifier.mmp"),

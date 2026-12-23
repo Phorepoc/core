@@ -1,4 +1,5 @@
-// tzlocalizationdb.cpp -- the RCL_3 file + a cut-short localization database is rebuilt, not fatal to the server
+// tzlocalizationdb.cpp -- the RCL_3 file + a cut-short localization database is rebuilt, not fatal to the server;
+// names cached from Symbian's sample city list are read again
 // Copyright (c) 2008-2010 Nokia Corporation and/or its subsidiary(-ies).
 // All rights reserved.
 // This component and the accompanying materials are made available
@@ -21,6 +22,7 @@
 
 #include <centralrepository.h>				// For CRepository.
 #ifdef SYMBIAN_ENABLE_SPLIT_HEADERS
+#include <e32debug.h>
 #include <tzusernames.h>//new file added for CTzUserNames which is publishedPartner
 #endif
 #include <tzlocalizedcityrecord.h>
@@ -115,6 +117,66 @@ void CTzLocalizationDb::ConstructL()
 	iServer.UserTimeZoneDb().AddObserverL(this);
 	}
 
+/**
+Phorepoc: images from 2026-11-13 to 2026-12-23 carried Symbian's sample city list, whose zone ids are not those of the
+time zone database (Clock's): the zone of London was cached as "Indian/Antananarivo". Only the sample list has zone names
+of that form; Clock's list leaves them empty.
+*/
+static TBool HasSampleNamesL(RDbView& aZoneView)
+	{
+	for (TBool row = aZoneView.FirstL(); row; row = aZoneView.NextL())
+		{
+		aZoneView.GetL();
+		if (aZoneView.ColDes(ETzZoneStdName).Locate('/') != KErrNotFound || aZoneView.ColDes(ETzZoneDSTName).Locate('/') != KErrNotFound)
+			{
+			return ETrue;
+			}
+		}
+	return EFalse;
+	}
+
+/**
+Phorepoc: the system does not start without this server, so a refresh that fails must not end it: the database is made
+new then, as when it is missing (the stored zones and user cities start again from the defaults).
+*/
+static void RefreshOrRebuildL(CTzLocalizationDb& aDb, void (CTzLocalizationDb::*aRefreshL)(), void (CTzLocalizationDb::*aRebuildL)())
+	{
+	TRAPD(err, (aDb.*aRefreshL)());
+	if (err == KErrNoMemory)
+		{
+		User::Leave(err);
+		}
+	if (err != KErrNone)
+		{
+		RDebug::Printf("PH: tzserver: refreshing the localized time zones failed (%d): the database is made new", err);
+		(aDb.*aRebuildL)();
+		}
+	}
+
+/**
+Phorepoc: the zone to store for a frequently used zone: aTzId when the city list has it, else the configured default, else the
+list's own default. A zone that is in the time zone database but not in the city list ended the refresh with KErrNotFound.
+*/
+static TInt ListedZoneIdL(TInt aTzId, TInt aDefaultTzId, TInt aListDefaultTzId, CTzSystemDataDb& aSystemDataDb)
+	{
+	const TInt candidates[] = { aTzId, aDefaultTzId };
+	for (TInt i = 0; i < 2; ++i)
+		{
+		CTzLocalizedTimeZoneRecord* zone = NULL;
+		TRAPD(err, zone = aSystemDataDb.ReadTimeZoneL(candidates[i]));
+		delete zone;
+		if (err == KErrNone)
+			{
+			return candidates[i];
+			}
+		if (err != KErrNotFound)
+			{
+			User::Leave(err);
+			}
+		}
+	return aListDefaultTzId;
+	}
+
 void CTzLocalizationDb::OpenDbL()
 	{
 	if (iZoneMutex.OpenGlobal(KTzMutexName) != KErrNone)
@@ -144,11 +206,23 @@ void CTzLocalizationDb::OpenDbL()
 		// and the city table because it may contain the time zone id that
 		// is not existing in the Tz database. Or the the details of a tz rule
 		// has been changed.
-		RestoreDbL();
+		RefreshOrRebuildL(*this, &CTzLocalizationDb::RestoreDbL, &CTzLocalizationDb::RecreateBlankDatabaseL);
 		}
 	else if (error != KErrNone)
 		{
 		User::Leave(error);
+		}
+	else
+		{
+		RDbView zoneView;
+		CleanupClosePushL(zoneView);
+		PrepareZoneViewL(zoneView);
+		const TBool sampleNames = HasSampleNamesL(zoneView);
+		CleanupStack::PopAndDestroy(&zoneView);
+		if (sampleNames)
+			{
+			RefreshOrRebuildL(*this, &CTzLocalizationDb::RestoreDbL, &CTzLocalizationDb::RecreateBlankDatabaseL);
+			}
 		}
 	}
 
@@ -1237,6 +1311,11 @@ void CTzLocalizationDb::RestoreDbL()
 			}
 		else
 			{
+			// (the current zone has no default of its own: the home zone's)
+			const CTzLocalizedTimeZone::TTzFrequentlyUsedZone defaultZone =
+				freqUsedZone == CTzLocalizedTimeZone::ECurrentZone ? CTzLocalizedTimeZone::EHomeZone : freqUsedZone;
+			tzid = ListedZoneIdL(tzid, GetFrequentlyUsedDefaultZoneIdL(defaultZone, *systemDataDb),
+				systemDataDb->ReadFrequentlyUsedZoneIdL(defaultZone), *systemDataDb);
 			UpdateTimeZoneAndCityRecordForSystemDataL(frequentlyUsedZones, cachedCities, tzid, *systemDataDb);
 			}
 
