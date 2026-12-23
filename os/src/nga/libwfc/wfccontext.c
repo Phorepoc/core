@@ -252,8 +252,13 @@ void WFC_CONTEXT_Dtor(void* self)
         context->scratchBuffer[ii] = 0;
     }
 
+    if (context->displayContext)
+        {
+        /* OURS: the rendezvous semaphore, if WFC_Context_Shutdown did not run first (the call does nothing twice) */
+        OWF_ComposerThread_RendezvousDestroy(context->displayContext);
+        }
     OWF_DisplayContext_Destroy(context->screenNumber, context->displayContext);
-    context->displayContext = NULL;    
+    context->displayContext = NULL;
 
     OWF_Pool_Destroy(context->scenePool);
     OWF_Pool_Destroy(context->elementPool);
@@ -281,8 +286,13 @@ WFC_Context_Shutdown(WFC_CONTEXT* context)
         OWF_Thread_Join(context->composerThread, NULL);
         OWF_Thread_Destroy(context->composerThread);
         }
-    
+
     context->composerThread = NULL;
+    if (context->displayContext)
+        {
+        /* OURS: here, not in the composer thread (see WFC_Context_ComposerThread) */
+        OWF_ComposerThread_RendezvousDestroy(context->displayContext);
+        }
 
     if (context->device)
     {
@@ -2119,7 +2129,11 @@ WFC_Context_ComposerThread(void* data)
     
     OWF_ComposerThread_Rendezvous(context->displayContext);
 
-    OWF_ComposerThread_RendezvousDestroy(context->displayContext);
+    /* OURS: the rendezvous semaphore is NOT destroyed here (the 2010 code did, right after the post). The thread that
+       created the context may not have reached its wait yet -- with a second CPU this thread wins that race now and
+       then -- and it then waited on a destroyed semaphore: "Thread EWSRV.EXE::Wserv Panic KERN-EXEC 0" in sem_wait
+       under WFC_Context_Create, when the window server made an off-screen context (seen once in seven boots of the
+       2-CPU PC image under ALFRED, 2026-12-23). WFC_Context_Shutdown destroys it, after this thread has been joined. */
 
     /* OURS: the AUTO_COMPOSE_DELAY poll backs off while nothing changes (15 -> 30 -> 60 -> 100 ms) and drops back to
        15 ms after a composition. A content update wakes the thread at once (owfSymWakeComposer, owfnotifications.cpp),
