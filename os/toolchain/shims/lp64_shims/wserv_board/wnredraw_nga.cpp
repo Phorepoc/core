@@ -756,7 +756,13 @@ void CWsWindowRedraw::SetBackgroundSurfaceL(const TSurfaceConfiguration& aConfig
 	cliWin->SetOriginalDestElementRect(newExtent);
 	
 	MWsWindowTreeObserver* windowTreeObserver = Screen()->WindowTreeObserver();
-	if (windowTreeObserver && mustRegister)
+	// OURS: an element that is already registered is reported again when its extent changes. A DSA client's first
+	// request can come while its window is still empty (MicroPool): the element was added with an empty extent, the
+	// renderer was told so and opened no hole for it, and nothing reported the real extent set by the next request --
+	// the game ran under an opaque UI layer. The render stage's ElementAdded only sends the element's extent again.
+	TRect phNowExtent;
+	element.GetDestinationRectangle(phNowExtent);
+	if (windowTreeObserver && (mustRegister || phNowExtent != oldExtent))
 		{
 		windowTreeObserver->ElementAdded(*iWsWin, element);
 		}

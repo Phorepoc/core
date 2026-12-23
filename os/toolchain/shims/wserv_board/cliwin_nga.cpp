@@ -1562,8 +1562,27 @@ void CWsClientWindow::UpdateElementExtent(const TPoint* aOffset)
 	{
 	if (Redraw()->HasElement())
 		{
-		Screen()->WindowElements().UpdateElementExtent(*this, aOffset);
+		// OURS: the element's extent follows the window here, and nothing told the renderer. A window that had no size
+		// when its element was added (a DSA client asking before its window is laid out: MicroPool) was reported with an
+		// empty extent, the renderer opened no hole for it, and the game ran under an opaque UI layer for good. The
+		// render stage's ElementAdded only sends the element's extent again.
+		CWindowElementSet& phSet = Screen()->WindowElements();
+		const TBackgroundAttributes* phBg = NULL;
+		const RArray<TPlacedAttributes>* phPlaced = NULL;
+		MWsElement* phElement = (phSet.FindElements(*this, phBg, phPlaced) == KErrNone && phBg) ? phBg->iElement : NULL;
+		TRect phBefore;
+		if (phElement)
+			phElement->GetDestinationRectangle(phBefore);
+		phSet.UpdateElementExtent(*this, aOffset);
 		PhApplyFixedNativeRotation(*this);	// OURS: FixNativeOrientation (above)
+		MWsWindowTreeObserver* phObserver = Screen()->WindowTreeObserver();
+		if (phElement && phObserver)
+			{
+			TRect phNow;
+			phElement->GetDestinationRectangle(phNow);
+			if (phNow != phBefore)
+				phObserver->ElementAdded(*this, *phElement);
+			}
 		}
 	}
 
