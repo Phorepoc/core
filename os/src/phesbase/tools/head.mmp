@@ -15,7 +15,7 @@ OS_LAYER_LIBC_SYSTEMINCLUDE
 USERINCLUDE		../port
 USERINCLUDE		../sbase
 
-SOURCEPATH		../sbase
+SOURCEPATH		../port
 SOURCE			head.c
 
 STATICLIBRARY	phesbase.lib libcrt0.lib

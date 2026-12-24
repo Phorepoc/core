@@ -8,6 +8,7 @@ TOOLS="ls cat head tail cp mv rm mkdir rmdir wc grep sort uniq cut tr touch du t
 i=0
 for t in $TOOLS; do
 	u=$(printf "0xE7017%03X" $i)
+	dir=sbase; [ -f port/$t.c ] && dir=port   # our version of a tool
 	cat > tools/$t.mmp <<MMP
 // Copyright The Phorepoc Authors
 // SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
@@ -26,7 +27,7 @@ OS_LAYER_LIBC_SYSTEMINCLUDE
 USERINCLUDE		../port
 USERINCLUDE		../sbase
 
-SOURCEPATH		../sbase
+SOURCEPATH		../$dir
 SOURCE			$t.c
 
 STATICLIBRARY	phesbase.lib libcrt0.lib
