@@ -9,7 +9,6 @@
 // Then the faults that must end one thread and nothing else (each in a thread of its own): a stack overflow, a kernel call with
 // an address of the thread that is not mapped, and a message to a server with such a descriptor.
 #include <e32std.h>
-#include <e32hal.h>
 #include <e32debug.h>
 #include <f32file.h>
 
@@ -36,8 +35,7 @@ static TInt Overflow(TAny*)
 
 static TInt BadCall(TAny* aBad)
 	{
-	TPtr8 p((TUint8*)aBad, 256);
-	return UserHal::MachineInfo(p);
+	return RThread().StackInfo(*(TThreadStackInfo*)aBad);		// the kernel itself writes to the address
 	}
 
 static TInt BadMessage(TAny* aBad)
@@ -103,10 +101,11 @@ GLDEF_C TInt E32Main()
 	TVolumeInfo v;
 	const TInt after = fs.Connect() == KErrNone ? fs.Volume(v, EDriveZ) : KErrDied;
 	fs.Close();
-	if (sw == EExcUserInterrupt && hw == EExcPageFault && r == KErrAbort && sum == 4950 * (EExcPageFault + 1) && faults == 3
-			&& after == KErrNone)
+	const TBool pass = sw == EExcUserInterrupt && hw == EExcPageFault && r == KErrAbort && sum == 4950 * (EExcPageFault + 1)
+			&& faults == 3 && after == KErrNone;
+	if (pass)
 		RDebug::Printf("PHEEXCTEST PASS: raised %d, fault %d, left %d, threads %d", sw, hw, r, faults);
 	else
 		RDebug::Printf("PHEEXCTEST FAIL: raised %d, fault %d, left %d, sum %d, threads %d, after %d", sw, hw, r, sum, faults, after);
-	return KErrNone;
+	return pass ? KErrNone : KErrGeneral;		// also in the kernel's exit record
 	}
