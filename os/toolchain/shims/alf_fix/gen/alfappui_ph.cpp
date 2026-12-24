@@ -491,7 +491,7 @@ RDebug::Printf("PH: alf: EventFetcher: RWindowGroup::Construct done");
 RDebug::Printf("PH: alf: EventFetcher: event window Activate done");
         iWindow->SetVisible(ETrue);            
         iWindow->SetTransparencyAlphaChannel();
-        iWindow->SetBackgroundColor(~0);
+        iWindow->SetBackgroundColor(TRgb(0xff000000));   // OURS: was ~0, transparent white (a white frame whenever nothing else is drawn)
         
         iBridge->iEventCatcher = new (ELeave) CAlfEventCatcher(iWsSession, iWindowGroup, iWindow, iScreenDevice);   
         iBridge->Trigger(iWindowGroup.Identifier()); // let appui know our wgid
@@ -523,7 +523,7 @@ RDebug::Printf("PH: alf: EventFetcher: CreateWindowAndStartL done");
                     {
                     iWindowGc->Activate(*iWindow);
                     iWindow->BeginRedraw();
-                    iWindowGc->SetBrushColor(0xffffffff);
+                    iWindowGc->SetBrushColor(TRgb(0xff000000));   // OURS: was 0xffffffff, as above
                     iWindowGc->Clear();
                     iWindow->EndRedraw();
                     iWindowGc->Deactivate();
