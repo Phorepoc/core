@@ -1415,7 +1415,11 @@ TInt CFileDesc::Fcntl(TUint anArg, TUint aCmd)
 			}
 		case F_GETLK:
 			{
-			lock = (struct flock*)anArg;				
+#if defined(__SYMBIAN_LP64__)
+			lock = (struct flock*)PHE_WSP(anArg);
+#else
+			lock = (struct flock*)anArg;
+#endif
 		    retVal=ProcessLockParams(pos, lock_len, lock_type, lock);
 		    if(retVal)
 		    return retVal;
@@ -1440,7 +1444,11 @@ TInt CFileDesc::Fcntl(TUint anArg, TUint aCmd)
 			}	 
 		case F_SETLK:
 			{
+#if defined(__SYMBIAN_LP64__)
+			lock = (struct flock*)PHE_WSP(anArg);
+#else
 			lock = (struct flock*)anArg;
+#endif
 			retVal=ProcessLockParams(pos, lock_len, lock_type, lock);
 			if(retVal)
 			return retVal;

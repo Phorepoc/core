@@ -357,8 +357,12 @@ void CActiveSelectConnectionPlugin::AddSearchForWLanItemL()
             {
             CleanupClosePushL( cmConnMethodExt );
 
-            CGulIcon* wlanIcon = ( CGulIcon* )
-                            cmConnMethodExt.GetIntAttributeL( ECmBearerIcon );
+            const TUint32 iconAdr = cmConnMethodExt.GetIntAttributeL( ECmBearerIcon );
+#if defined(__SYMBIAN_LP64__)
+            CGulIcon* wlanIcon = ( CGulIcon* )PHE_WSP(iconAdr);
+#else
+            CGulIcon* wlanIcon = ( CGulIcon* )iconAdr;
+#endif
             CleanupStack::PopAndDestroy();  // cmConnMethodExt
 
             if ( wlanIcon )

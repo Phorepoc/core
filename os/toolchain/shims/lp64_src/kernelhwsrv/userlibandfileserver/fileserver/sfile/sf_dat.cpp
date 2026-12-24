@@ -78,7 +78,7 @@ TInt ObjectCount;   // number of CFsObjects
 #endif
 
 TBool F32Properties::iInitialised = 0;
-TInt  F32Properties::iRomAddress  = 0;
+TIntPtr F32Properties::iRomAddress = 0;
 TInt  F32Properties::iRomLength   = 0;
 
 EXPORT_C TBusLocalDrive& GetLocalDrive(TInt aDrive)

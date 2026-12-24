@@ -2032,7 +2032,7 @@ EXPORT_C void CSvgEngineInterfaceImpl::UpdatePath(TInt hPath, CSvgElementImpl* h
 {
     if ((hElement != NULL) && (hElement->ElemID() == KSvgPathElement))
     {
-        TRAPD(error,hElement->SetAttributePathL(KAtrData, (CGfxGeneralPath*)hPath ));
+        TRAPD(error,hElement->SetAttributePathL(KAtrData, (CGfxGeneralPath*)PHE_WSP(hPath) ));
         if ( error != KErrNone )
            {
             // Error Processing

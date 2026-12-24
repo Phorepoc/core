@@ -4309,7 +4309,11 @@ void CAlfBridge::HandleLayerUsesAlphaFlagChanged( TAlfBridgerData& aData )
 void CAlfBridge::HandleGetNativeWindowDataL( TAlfBridgerData& aData )
 	{
 	// Get the data from original Render Stage message
+#if defined(__SYMBIAN_LP64__)
+	RMessage2* rsMessage = (RMessage2*)PHE_WSP(aData.iInt1);
+#else
 	RMessage2* rsMessage = (RMessage2*)aData.iInt1;
+#endif
 	TAlfNativeWindowData winData;
 	TPckg<TAlfNativeWindowData> winDataPckg(winData);
 	rsMessage->Read(0, winDataPckg);

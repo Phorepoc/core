@@ -4013,7 +4013,7 @@ void CAknFepPluginManager::SyncIndicatorWithPluginRangeL()
             case ELangJapanese:
                 {
                 newMode = defaultInputMode;
-                iCurrentPluginInputFepUI->HandleCommandL(ECmdPenInputJapaneseGetModeOfSubRange, (TInt)(&newMode));
+                iCurrentPluginInputFepUI->HandleCommandL(ECmdPenInputJapaneseGetModeOfSubRange, (TIntPtr)(&newMode));
                 }
                 break;
             case ELangHindi:
@@ -4643,7 +4643,7 @@ void CAknFepPluginManager::RepositionDataQuery(TBool aForce)
         //ctrl->SetExtent( ctrlRect.iTl, ctrl->Size() );
         }
 
-    TRAP_IGNORE(iCurrentPluginInputFepUI->HandleCommandL(ECmdPenInputSetWindowPos, (TInt)&param));
+    TRAP_IGNORE(iCurrentPluginInputFepUI->HandleCommandL(ECmdPenInputSetWindowPos, (TIntPtr)&param));
     iDataQueryAlreadyShow = ETrue;
     }    
 

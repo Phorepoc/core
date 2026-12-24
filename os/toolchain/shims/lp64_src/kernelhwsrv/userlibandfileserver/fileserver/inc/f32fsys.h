@@ -2208,7 +2208,7 @@ public:
 	inline void InitHandle();
 	inline void SetFunction(TInt aFunction);
 	inline void SetArgs(TIpcArgs& aArgs);
-	inline TInt Arg(TInt aIndex) const;
+	inline TIntPtr Arg(TInt aIndex) const;	// LP64: descriptors are passed by address
 	};
 
 
@@ -3611,7 +3611,7 @@ public:
  
 private:
 	static TBool iInitialised;
-	static TInt iRomAddress;
+	static TIntPtr iRomAddress;
 	static TInt iRomLength;
 	};
 

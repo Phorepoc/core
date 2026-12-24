@@ -441,7 +441,7 @@ namespace
 			EGLSyncKHR s = create ? create(d, aType, aAttribs) : EGL_NO_SYNC_KHR;
 			if (s == EGL_NO_SYNC_KHR)
 				gError = EGL_BAD_ATTRIBUTE;
-			return s == EGL_NO_SYNC_KHR ? EGL_NO_SYNC_KHR : (EGLSyncKHR)((TUint32)s | 1);
+			return s == EGL_NO_SYNC_KHR ? EGL_NO_SYNC_KHR : (EGLSyncKHR)((unsigned long)s | 1);
 			}
 		if (aAttribs && aAttribs[0] != EGL_NONE)
 			{
@@ -506,7 +506,7 @@ namespace
 			typedef void (*(*TGetProc)(const char*))();
 			TGetProc getProc = (TGetProc)Fn(EOrdGetProcAddress);
 			TDestroy destroy = d != EGL_NO_DISPLAY && getProc ? (TDestroy)getProc("eglDestroySyncKHR") : NULL;
-			return destroy ? destroy(d, (EGLSyncKHR)((TUint32)aSync & ~1u)) : EGL_FALSE;
+			return destroy ? destroy(d, (EGLSyncKHR)((unsigned long)aSync & ~1ul)) : EGL_FALSE;
 			}
 		if (aDpy != KFrontDisplay)
 			{
@@ -549,7 +549,7 @@ namespace
 			typedef void (*(*TGetProc)(const char*))();
 			TGetProc getProc = (TGetProc)Fn(EOrdGetProcAddress);
 			TWait wait = d != EGL_NO_DISPLAY && getProc ? (TWait)getProc("eglClientWaitSyncKHR") : NULL;
-			return wait ? wait(d, (EGLSyncKHR)((TUint32)aSync & ~1u), aFlags, aTimeout) : EGL_FALSE;
+			return wait ? wait(d, (EGLSyncKHR)((unsigned long)aSync & ~1ul), aFlags, aTimeout) : EGL_FALSE;
 			}
 		if (aDpy != KFrontDisplay)
 			{
@@ -645,7 +645,7 @@ namespace
 			typedef void (*(*TGetProc)(const char*))();
 			TGetProc getProc = (TGetProc)Fn(EOrdGetProcAddress);
 			TGet get = d != EGL_NO_DISPLAY && getProc ? (TGet)getProc("eglGetSyncAttribKHR") : NULL;
-			return get ? get(d, (EGLSyncKHR)((TUint32)aSync & ~1u), aAttribute, aValue) : EGL_FALSE;
+			return get ? get(d, (EGLSyncKHR)((unsigned long)aSync & ~1ul), aAttribute, aValue) : EGL_FALSE;
 			}
 		if (aDpy != KFrontDisplay || !aValue)
 			{

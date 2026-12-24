@@ -4978,14 +4978,14 @@ void *chunkMoreCore(int size)
             }
         }
 
-        watermark = (void*)((int)watermark + size);
+        watermark = (void*)((char*)watermark + size);
         MEM_LOGF( _L8("chunk size: %d"), rchunk.Size());
 
         return oldmark;
     } else if (size < 0) {
         // this means we are going to uncommit some memory from the top
         rchunk.Decommit((int)watermark + size - (int)rchunk.Base(), -size);
-        watermark = (void*)((int)watermark + size);
+        watermark = (void*)((char*)watermark + size);
         return watermark;
     }
 
@@ -5040,7 +5040,7 @@ void* symbian_mmap(size_t size)
 
     void* oldmark = watermark;
     if (addr == (size_t)watermark)
-        watermark = (void*)((int)watermark + size);
+        watermark = (void*)((char*)watermark + size);
     else
         oldmark = (void*)addr;
 
@@ -5055,7 +5055,7 @@ int symbian_munmap(void* ptr, size_t size)
     rchunk.Decommit(offset, size);
 
     if ((int)ptr + size == (int)watermark) {
-        watermark = (void*)((int)watermark - size);
+        watermark = (void*)((char*)watermark - size);
     } else {
         // add the free cell to list
         FreeCell* cell = (FreeCell*)calloc(sizeof(FreeCell), 1);
@@ -5190,7 +5190,7 @@ void *chunkMoreCore(int size)
         if( (size_t)safetop >= (size_t)watermark + size )
         {
             // chunk is already expanded by last pre-check
-            watermark = (void*)((int)watermark + size);
+            watermark = (void*)((char*)watermark + size);
             return oldmark;
         }
 
@@ -5206,7 +5206,7 @@ void *chunkMoreCore(int size)
 
         if (err==KErrNone)
         {
-            watermark = (void*)((int)watermark + size);
+            watermark = (void*)((char*)watermark + size);
             safetop = watermark;
             MEM_LOGF( _L8("chunk size: %d"), rchunk.Size());
 /*
@@ -5236,7 +5236,7 @@ void *chunkMoreCore(int size)
             // allocate from the rescue buffer
             if( rescue_size >= size )
             {
-                watermark = (void*)((int)watermark + size);
+                watermark = (void*)((char*)watermark + size);
                 safetop = watermark;
 
                 // notify the memory manager that rescue buffer is used in this allocation
@@ -5260,7 +5260,7 @@ void *chunkMoreCore(int size)
         TInt err = rchunk.Adjust(rchunk.Size()+size);
         if (err==KErrNone)
         {
-            watermark = (void*)((int)watermark + size);
+            watermark = (void*)((char*)watermark + size);
             safetop = (void*)((int)safetop + size);
 
             return watermark;

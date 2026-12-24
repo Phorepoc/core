@@ -29,6 +29,8 @@ inline int PheArrayFind(const A& aArray, const T& aEntry, F aRel)
 // group its CCoeEnv). The handles stay 32-bit on the wire (w32std.h TUint32). The 64-bit kernels place a process's
 // data, heaps, stacks and local chunks in [0x1_0000_0000, 0x1_8000_0000), so the low 32 bits name the object and the
 // window base adds back: PHE_WSH(p) = the handle, PHE_WSP(h) = the address; a handle of 0 stays NULL.
+// The ROM lies in [0x1_8000_0000, 0x1_9000_0000), so an address inside a ROM library (a constant table) comes back the same way.
+// PHE_WSP uses its argument twice: a call that creates an object goes through a variable first.
 #define PHE_USER_WINDOW		0x100000000ULL
 #define PHE_WSH(p)			((TUint32)(unsigned long)(p))
 #define PHE_WSP(h)			((h) ? (void*)(PHE_USER_WINDOW | (unsigned long)(TUint32)(h)) : (void*)0)

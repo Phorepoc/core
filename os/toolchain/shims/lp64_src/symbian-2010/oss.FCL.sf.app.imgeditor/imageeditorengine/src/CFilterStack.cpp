@@ -113,8 +113,9 @@ void CFilterStack::ConstructL()
 		User::LeaveIfError( error );
 
 		MImageFilter*& filter = f->iFilter;
-#if defined(__SYMBIAN_LP64__)	// LP64: the entry returns a pointer; TLibraryFunction's TInt would truncate it
-		filter = (MImageFilter*)(((TAny* (*)())f->iLibrary.Lookup( 1 ))());
+#if defined(__SYMBIAN_LP64__)	// LP64
+		const TInt phe = (f->iLibrary.Lookup( 1 ))();	// (the filters return TInt: the address without its upper half)
+		filter = (MImageFilter*)PHE_WSP(phe);
 #else
 		filter = (MImageFilter*)(f->iLibrary.Lookup( 1 )());
 #endif
@@ -187,8 +188,9 @@ void CFilterStack::AddFilterL( const TDesC& aName, TInt aPosition )
 	MImageFilter*& filter = f->iFilter;
 
 	LOG ( KMIAWrapperLogFile, "CFilterStack::AddFilterL: Lookup" );
-#if defined(__SYMBIAN_LP64__)	// LP64: the entry returns a pointer; TLibraryFunction's TInt would truncate it
-	filter = (MImageFilter*)(((TAny* (*)())f->iLibrary.Lookup( 1 ))());
+#if defined(__SYMBIAN_LP64__)	// LP64
+	const TInt phe = (f->iLibrary.Lookup( 1 ))();	// (the filters return TInt: the address without its upper half)
+	filter = (MImageFilter*)PHE_WSP(phe);
 #else
 	filter = (MImageFilter*)(f->iLibrary.Lookup( 1 )());
 #endif
