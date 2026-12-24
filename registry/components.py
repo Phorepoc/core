@@ -801,7 +801,10 @@ COMPONENTS = {
                     drop=["estart.cpp"], extra=["toolchain/shims/estart_board/estart.cpp"],
                     flags=["-iquote", os.path.join(SYMBIAN, "symbian-2010/oss.FCL.sf.os.kernelhwsrv/userlibandfileserver/fileserver/estart")]),
     "sysstatemgr": dict(mmp=f"{_SSM}/systemstatemgr/ssm/group/ssmserver.mmp", ssm=True),
-    "ssmcmd": dict(mmp=f"{_SSM}/systemstatemgr/cmd/group/ssmcmd.mmp", rtti=True, ssm=True),   # dynamic_cast (command factory)
+    "ssmcmd": dict(mmp=f"{_SSM}/systemstatemgr/cmd/group/ssmcmd.mmp", rtti=True, ssm=True,   # dynamic_cast (command factory)
+                   # the two property commands called the state manager synchronously and could deadlock with it (ph_ssm_call.h)
+                   drop=["cmdcreateswp.cpp", "cmdreqswpchange.cpp"],
+                   extra=["toolchain/shims/ssmcmd/cmdcreateswp_ph.cpp", "toolchain/shims/ssmcmd/cmdreqswpchange_ph.cpp"]),
     "ssmclecli": dict(mmp=f"{_SSM}/systemstatemgr/cle/group/clecli.mmp", ssm=True),   # static libs of sysstatemgr
     "ssmclesrv": dict(mmp=f"{_SSM}/systemstatemgr/cle/group/clesrv.mmp", ssm=True),
     "ssmmapperutility": dict(mmp=f"{_SSM}/ssmmapperutility/group/ssmmapperutility.mmp"),   # shared (syslangutil, ssmuiproviderdll): every ROM
