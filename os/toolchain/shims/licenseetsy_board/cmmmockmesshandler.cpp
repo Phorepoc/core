@@ -519,7 +519,8 @@ private:
             // usable): the scripted one would be a false answer, and CTSY keeps what it is first given. Ask again every second
             // (up to a minute) while it may still come; an empty slot (IMSI) or no answer by then is KErrNotFound.
             const TInt ipc = aImsi ? EMobilePhoneGetSubscriberId : EMobilePhoneGetPhoneId;
-            const TBool mayCome = aImsi ? iAt->Sim() != EPheSimAbsent : ETrue;
+            // A locked card gives its IMSI only after the code: waiting for it held the start-up list, and the splash screen, for a minute.
+            const TBool mayCome = aImsi ? ( iAt->Sim() == EPheSimUnknown || iAt->Sim() == EPheSimReady ) : ETrue;
             if ( mayCome && aTries < 60 )
                 {
                 Post( EFmIdent, 10, aImsi, aTries + 1 );
