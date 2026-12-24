@@ -1968,6 +1968,19 @@ COMPONENTS = {
                               libs=["frametable.lib"], flags=["-ULOGLEVEL_LOW", "-DLOGLEVEL_NONE"]),
     "arimp3decwrapper": dict(mmp=os.path.join(OS_ROOT, "src/codecs/arimp3decwrapper/group/arimp3decwrapper.mmp")),   # OURS (minimp3)
     "mp3hwdevice": dict(mmp=os.path.join(OS_ROOT, "src/codecs/mp3hwdevice/group/mp3hwdevice.mmp")),   # OURS
+    # --- AMR (audio.md "Codec policy"): Voice Recorder writes .amr, .amr files play. The S60 AMR controllers with their software
+    # codec classes (as the MP3 one: DevSound carries PCM) -> the release's Aricent AMR plug-ins -> OUR libraries (opencore-amr,
+    # Apache 2.0). amrrecord_fix: the bit rate and the silence detection flag reach the encoder
+    "amraudiocontrollerutility": dict(mmp="oss.FCL.sf.mw.mmmw/mmfenh/advancedaudiocontroller/audiocontrollerpluginsvariant/AdvancedAudioControllerUtility/Group/AMRAudioControllerUtility.mmp"),
+    "devsoundaudioinput": dict(mmp="oss.FCL.sf.mw.mmmw/mmfenh/advancedaudiocontroller/audiocontrollerpluginsvariant/DevSoundAudioInput/Group/DevSoundAudioInput.mmp"),
+    "amraudiorecordcontrollerplugin": dict(mmp="oss.FCL.sf.mw.mmmw/mmfenh/advancedaudiocontroller/audiocontrollerpluginsvariant/amraudiorecordcontroller/Group/AMRAudioRecordControllerPlugin.mmp",
+                                           drop=["amraudiorecordcontrollerswencoder.cpp"],
+                                           extra=["toolchain/shims/amrrecord_fix/AMRAudioRecordControllerSwEncoder.cpp"]),
+    "amraudioplaycontrollerplugin": dict(mmp="oss.FCL.sf.mw.mmmw/mmfenh/advancedaudiocontroller/audiocontrollerpluginsvariant/amraudioplaycontroller/Group/AMRAudioPlayControllerPlugin.mmp"),
+    "ariamrnbencmmfcodec": dict(mmp="oss.FCL.sf.adapt.codecs.aricent/amrnb_enc/ariamrnbencmmfcodec/group/ariamrnbencmmfcodec.mmp", flags=["-ULOGLEVEL_LOW", "-DLOGLEVEL_NONE"]),
+    "ariamrnbdecmmfcodec": dict(mmp="oss.FCL.sf.adapt.codecs.aricent/amrnb_dec/ariamrnbdecmmfcodec/group/ariamrnbdecmmfcodec.mmp", flags=["-ULOGLEVEL_LOW", "-DLOGLEVEL_NONE"]),
+    "ariamrnbencwrapper": dict(mmp=os.path.join(OS_ROOT, "src/codecs/ariamrnbencwrapper/group/ariamrnbencwrapper.mmp"), flags=["-Dshr=amr_shr"]),   # OURS (opencore-amr); shr: an operator of the x86 assembler
+    "ariamrnbdecwrapper": dict(mmp=os.path.join(OS_ROOT, "src/codecs/ariamrnbdecwrapper/group/ariamrnbdecwrapper.mmp"), flags=["-Dshr=amr_shr"]),   # OURS (opencore-amr); shr: an operator of the x86 assembler
     "starterclient": dict(mmp="oss.FCL.sf.os.devicesrv/sysstatemgmt/systemstatereferenceplugins/clayer/group/starterclient.mmp"),   # <- clkdatetimeview
     # ssmuiproviderdll.dll) -- the implib mmp registered here before built an image with NO exports (0/31 real):
     # every CSsmUiSpecific call (SysAp's starter client, SSM, the policies) was an unimpl stub

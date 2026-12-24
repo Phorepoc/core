@@ -1,0 +1,51 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
+
+// ariamrnbencwrapper -- OURS (audio): the AMR narrow-band encoder library of the release's Aricent plug-in, over opencore-amr
+
+TARGET			ariamrnbencwrapper.dll
+TARGETTYPE		dll
+UID				0x1000008d 0xE7015720
+CAPABILITY		ALL -Tcb
+VENDORID		0
+
+MACRO			DISABLE_AMRNB_DECODER
+SOURCEPATH		../src
+SOURCE			ariamrnbencwrapper.cpp
+SOURCEPATH		../../../../third_party/opencore-amr/amrnb
+SOURCE			wrapper.cpp
+SOURCEPATH		../../../../third_party/opencore-amr/opencore/codecs_v2/audio/gsm_amr/amr_nb/enc/src
+SOURCE			amrencode.cpp autocorr.cpp c1035pf.cpp c2_11pf.cpp c2_9pf.cpp c3_14pf.cpp
+SOURCE			c4_17pf.cpp c8_31pf.cpp calc_cor.cpp calc_en.cpp cbsearch.cpp cl_ltp.cpp
+SOURCE			cod_amr.cpp convolve.cpp cor_h.cpp cor_h_x.cpp cor_h_x2.cpp corrwght_tab.cpp
+SOURCE			div_32.cpp dtx_enc.cpp enc_lag3.cpp enc_lag6.cpp enc_output_format_tab.cpp ets_to_if2.cpp
+SOURCE			ets_to_wmf.cpp g_adapt.cpp g_code.cpp g_pitch.cpp gain_q.cpp hp_max.cpp
+SOURCE			inter_36.cpp inter_36_tab.cpp l_abs.cpp l_comp.cpp l_extract.cpp l_negate.cpp
+SOURCE			lag_wind.cpp lag_wind_tab.cpp levinson.cpp lflg_upd.cpp lpc.cpp ol_ltp.cpp
+SOURCE			p_ol_wgh.cpp pitch_fr.cpp pitch_ol.cpp pre_big.cpp pre_proc.cpp prm2bits.cpp
+SOURCE			q_gain_c.cpp q_gain_p.cpp qgain475.cpp qgain795.cpp qua_gain.cpp s10_8pf.cpp
+SOURCE			set_sign.cpp sid_sync.cpp sp_enc.cpp spreproc.cpp spstproc.cpp ton_stab.cpp
+SOURCE			vad1.cpp
+SOURCEPATH		../../../../third_party/opencore-amr/opencore/codecs_v2/audio/gsm_amr/amr_nb/common/src
+SOURCE			add.cpp az_lsp.cpp bitno_tab.cpp bitreorder_tab.cpp c2_9pf_tab.cpp div_s.cpp
+SOURCE			extract_h.cpp extract_l.cpp gains_tbl.cpp gc_pred.cpp get_const_tbls.cpp gmed_n.cpp
+SOURCE			gray_tbl.cpp grid_tbl.cpp int_lpc.cpp inv_sqrt.cpp inv_sqrt_tbl.cpp l_deposit_h.cpp
+SOURCE			l_deposit_l.cpp l_shr_r.cpp log2.cpp log2_norm.cpp log2_tbl.cpp lsfwt.cpp
+SOURCE			lsp.cpp lsp_az.cpp lsp_lsf.cpp lsp_lsf_tbl.cpp lsp_tab.cpp mult_r.cpp
+SOURCE			negate.cpp norm_l.cpp norm_s.cpp overflow_tbl.cpp ph_disp_tab.cpp pow2.cpp
+SOURCE			pow2_tbl.cpp pred_lt.cpp q_plsf.cpp q_plsf_3.cpp q_plsf_3_tbl.cpp q_plsf_5.cpp
+SOURCE			q_plsf_5_tbl.cpp qua_gain_tbl.cpp reorder.cpp residu.cpp round.cpp set_zero.cpp
+SOURCE			shr.cpp shr_r.cpp sqrt_l.cpp sqrt_l_tbl.cpp sub.cpp syn_filt.cpp
+SOURCE			weight_a.cpp window_tab.cpp
+
+USERINCLUDE		../../../../baseline/symbian-2010/oss.FCL.sf.adapt.codecs.aricent/amrnb_enc/ariamrnbencwrapper/export_hdr
+USERINCLUDE		../../../../third_party/opencore-amr/amrnb
+USERINCLUDE		../../../../third_party/opencore-amr/oscl
+USERINCLUDE		../../../../third_party/opencore-amr/opencore/codecs_v2/audio/gsm_amr/amr_nb/enc/src
+USERINCLUDE		../../../../third_party/opencore-amr/opencore/codecs_v2/audio/gsm_amr/amr_nb/common/include
+USERINCLUDE		../../../../third_party/opencore-amr/opencore/codecs_v2/audio/gsm_amr/amr_nb/dec/src
+USERINCLUDE		../../../../third_party/opencore-amr/opencore/codecs_v2/audio/gsm_amr/amr_nb/dec/include
+USERINCLUDE		../../../../third_party/opencore-amr/opencore/codecs_v2/audio/gsm_amr/common/dec/include
+OS_LAYER_SYSTEMINCLUDE
+OS_LAYER_LIBC_SYSTEMINCLUDE			// <stdint.h>, <string.h> (memcpy / memset come from euser)
+LIBRARY			euser.lib
