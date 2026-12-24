@@ -1,0 +1,87 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
+
+// ssh.mmp -- written by gen_mmp.sh: the dropbear client (MIT, ./dropbear, unmodified) as ssh.exe.
+TARGET			ssh.exe
+TARGETTYPE			exe
+UID			0x1000007a 0xE701711D
+CAPABILITY			NetworkServices LocalServices ReadUserData WriteUserData UserEnvironment
+VENDORID			0
+EPOCHEAPSIZE			0x10000 0x1000000
+EPOCSTACKSIZE			0x14000
+
+OS_LAYER_SYSTEMINCLUDE_SYMBIAN
+OS_LAYER_LIBC_SYSTEMINCLUDE
+USERINCLUDE			port dropbear/src dropbear/libtomcrypt/src/headers dropbear/libtommath ../phetermios
+MACRO			LOCALOPTIONS_H_EXISTS DROPBEAR_CLIENT=1 DROPBEAR_SERVER=0 main=phe_tool_main
+
+SOURCEPATH			port
+SOURCE			phe_dropbear.c
+SOURCEPATH			dropbear/src
+SOURCE			dbutil.c
+SOURCE			buffer.c
+SOURCE			dbhelpers.c
+SOURCE			dss.c
+SOURCE			bignum.c
+SOURCE			signkey.c
+SOURCE			rsa.c
+SOURCE			dbrandom.c
+SOURCE			queue.c
+SOURCE			atomicio.c
+SOURCE			compat.c
+SOURCE			fake-rfc2553.c
+SOURCE			ltc_prng.c
+SOURCE			ecc.c
+SOURCE			ecdsa.c
+SOURCE			sk-ecdsa.c
+SOURCE			crypto_desc.c
+SOURCE			curve25519.c
+SOURCE			ed25519.c
+SOURCE			sk-ed25519.c
+SOURCE			dbmalloc.c
+SOURCE			dbctype.c
+SOURCE			gensignkey.c
+SOURCE			gendss.c
+SOURCE			genrsa.c
+SOURCE			gened25519.c
+SOURCE			cli-main.c
+SOURCE			cli-auth.c
+SOURCE			cli-authpasswd.c
+SOURCE			cli-kex.c
+SOURCE			cli-session.c
+SOURCE			cli-runopts.c
+SOURCE			cli-chansession.c
+SOURCE			cli-authpubkey.c
+SOURCE			cli-tcpfwd.c
+SOURCE			cli-channel.c
+SOURCE			cli-authinteract.c
+SOURCE			cli-agentfwd.c
+SOURCE			cli-readconf.c
+SOURCE			common-session.c
+SOURCE			packet.c
+SOURCE			common-algo.c
+SOURCE			common-kex.c
+SOURCE			common-channel.c
+SOURCE			common-chansession.c
+SOURCE			termcodes.c
+SOURCE			loginrec.c
+SOURCE			tcp-accept.c
+SOURCE			listener.c
+SOURCE			process-packet.c
+SOURCE			dh_groups.c
+SOURCE			common-runopts.c
+SOURCE			circbuffer.c
+SOURCE			list.c
+SOURCE			netio.c
+SOURCE			chachapoly.c
+SOURCE			gcm.c
+SOURCE			kex-x25519.c
+SOURCE			kex-dh.c
+SOURCE			kex-ecdh.c
+SOURCE			kex-pqhybrid.c
+SOURCE			mlkem768.c
+
+STATICLIBRARY			phedbpq.lib phedbtc.lib phedbtm.lib phetermios.lib libcrt0.lib
+LIBRARY			libc.lib euser.lib
+
+SMPSAFE

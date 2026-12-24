@@ -1,0 +1,13 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
+
+// phedbpq.mmp -- written by gen_mmp.sh: dropbear's sntrup761.c (public domain) on its portable C path.
+TARGET			phedbpq.lib
+TARGETTYPE			lib
+
+OS_LAYER_SYSTEMINCLUDE_SYMBIAN
+OS_LAYER_LIBC_SYSTEMINCLUDE
+USERINCLUDE			port dropbear/src dropbear/libtomcrypt/src/headers dropbear/libtommath
+MACRO			LOCALOPTIONS_H_EXISTS DROPBEAR_CLIENT=1 DROPBEAR_SERVER=0
+SOURCEPATH			dropbear/src
+SOURCE			sntrup761.c

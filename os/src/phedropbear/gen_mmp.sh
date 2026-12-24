@@ -1,0 +1,74 @@
+#!/bin/sh
+# Copyright The Phorepoc Authors
+# SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
+# gen_mmp.sh -- writes ssh.mmp: the dropbear client (dbclient) + its bundled libtomcrypt/libtommath, one exe.
+# Object lists = dropbear Makefile.in _COMMONOBJS + _CLIOBJS + _CLISVROBJS (2026.95). Run from this folder.
+set -e
+COMMON="dbutil buffer dbhelpers dss bignum signkey rsa dbrandom queue atomicio compat fake-rfc2553 ltc_prng ecc ecdsa
+sk-ecdsa crypto_desc curve25519 ed25519 sk-ed25519 dbmalloc dbctype gensignkey gendss genrsa gened25519"
+CLI="cli-main cli-auth cli-authpasswd cli-kex cli-session cli-runopts cli-chansession cli-authpubkey cli-tcpfwd
+cli-channel cli-authinteract cli-agentfwd cli-readconf"
+CLISVR="common-session packet common-algo common-kex common-channel common-chansession termcodes loginrec tcp-accept
+listener process-packet dh_groups common-runopts circbuffer list netio chachapoly gcm kex-x25519 kex-dh kex-ecdh
+kex-pqhybrid mlkem768"
+T="			"
+# default_options_guard.h = default_options.h with each #define wrapped in #ifndef (dropbear's ifndef_wrapper.sh)
+{ echo "/* written by gen_mmp.sh from dropbear's default_options.h (MIT, copyright Matt Johnston: dropbear/LICENSE) */"; sed 's/^\( *#define \([^ ][^ ]*\) .*\)/#ifndef \2\
+\1\
+#endif/' dropbear/src/default_options.h; } > port/default_options_guard.h
+# tables that another .c #includes (aes_tab.c ...) are not built on their own
+INCLUDED=$(grep -rhoE '#include "[a-z0-9_]+\.c"' dropbear/libtomcrypt | sed 's/.*"\(.*\)"/\1/' | sort -u)
+hdr() { echo "// Copyright The Phorepoc Authors"; echo "// SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later"; echo ""; echo "// $1"; }
+INC="USERINCLUDE${T}port dropbear/src dropbear/libtomcrypt/src/headers dropbear/libtommath"
+SYS="OS_LAYER_SYSTEMINCLUDE_SYMBIAN
+OS_LAYER_LIBC_SYSTEMINCLUDE"
+# LibTomMath (dropbear builds it on its own, without LTC_SOURCE)
+{
+  hdr "phedbtm.mmp -- written by gen_mmp.sh: LibTomMath as dropbear bundles it (Unlicense, unmodified)."
+  echo "TARGET${T}phedbtm.lib"; echo "TARGETTYPE${T}lib"; echo ""; echo "$SYS"; echo "$INC"
+  echo "MACRO${T}LOCALOPTIONS_H_EXISTS"
+  echo "SOURCEPATH${T}dropbear/libtommath"
+  (cd dropbear/libtommath && ls *.c) | sed "s/^/SOURCE${T}/"
+} > phedbtm.mmp
+# LibTomCrypt (LTC_SOURCE: its private headers)
+{
+  hdr "phedbtc.mmp -- written by gen_mmp.sh: LibTomCrypt as dropbear bundles it (public domain / WTFPL, unmodified)."
+  echo "TARGET${T}phedbtc.lib"; echo "TARGETTYPE${T}lib"; echo ""; echo "$SYS"; echo "$INC"
+  echo "MACRO${T}LOCALOPTIONS_H_EXISTS LTC_SOURCE LTC_NO_ASM"
+  for d in $(cd dropbear/libtomcrypt/src && find . -name "*.c" -exec dirname {} \; | sort -u); do
+    echo "SOURCEPATH${T}dropbear/libtomcrypt/src/${d#./}"
+    (cd "dropbear/libtomcrypt/src/$d" && ls *.c) | grep -vxF "$INCLUDED" | sed "s/^/SOURCE${T}/"
+  done
+} > phedbtc.mmp
+# sntrup761.c alone: its x86-64 inline asm is AT&T syntax, the x32 toolchain assembles Intel syntax -> the C path
+# (registry flags -U__x86_64__ for this lib only)
+{
+  hdr "phedbpq.mmp -- written by gen_mmp.sh: dropbear's sntrup761.c (public domain) on its portable C path."
+  echo "TARGET${T}phedbpq.lib"; echo "TARGETTYPE${T}lib"; echo ""; echo "$SYS"; echo "$INC"
+  echo "MACRO${T}LOCALOPTIONS_H_EXISTS DROPBEAR_CLIENT=1 DROPBEAR_SERVER=0"
+  echo "SOURCEPATH${T}dropbear/src"
+  echo "SOURCE${T}sntrup761.c"
+} > phedbpq.mmp
+# the client
+{
+  hdr "ssh.mmp -- written by gen_mmp.sh: the dropbear client (MIT, ./dropbear, unmodified) as ssh.exe."
+  echo "TARGET${T}ssh.exe"
+  echo "TARGETTYPE${T}exe"
+  echo "UID${T}0x1000007a 0xE701711D"
+  echo "CAPABILITY${T}NetworkServices LocalServices ReadUserData WriteUserData UserEnvironment"
+  echo "VENDORID${T}0"
+  echo "EPOCHEAPSIZE${T}0x10000 0x1000000"
+  echo "EPOCSTACKSIZE${T}0x14000"
+  echo ""; echo "$SYS"; echo "$INC ../phetermios"
+  echo "MACRO${T}LOCALOPTIONS_H_EXISTS DROPBEAR_CLIENT=1 DROPBEAR_SERVER=0 main=phe_tool_main"
+  echo ""
+  echo "SOURCEPATH${T}port"
+  echo "SOURCE${T}phe_dropbear.c"
+  echo "SOURCEPATH${T}dropbear/src"
+  for f in $COMMON $CLI $CLISVR; do echo "SOURCE${T}$f.c"; done
+  echo ""
+  echo "STATICLIBRARY${T}phedbpq.lib phedbtc.lib phedbtm.lib phetermios.lib libcrt0.lib"
+  echo "LIBRARY${T}libc.lib euser.lib"
+  echo ""
+  echo "SMPSAFE"
+} > ssh.mmp

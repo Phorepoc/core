@@ -610,7 +610,7 @@ COMPONENTS = {
     # ftable.cpp + inc/sysif.h: OURS copies -- the fd table as a flat, pre-reserved array (the segmented one's unlocked
     "backend": dict(mmp=_OENV + "backend/group/backend.mmp", cdriver=True, allow_wsd=True, static_ctors=True, defs=["__SOFTFP="],
                     incs_first=["toolchain/shims/backend_board/inc"], arm_incs_first=True,   # (ftable.cpp needs its sysif.h on ARM too)
-                    drop=["ftable.cpp", "fdesc.cpp", "upipedesc.cpp", "utilityfuns.cpp"], extra=["toolchain/shims/backend_board/ftable.cpp", "toolchain/shims/backend_board/utilityfuns.cpp", "toolchain/shims/backend_board/fdesc.cpp", "toolchain/shims/backend_board/upipedesc.cpp"]),   # (fdesc.cpp: /dev/null = the null device, whose write() reports the bytes taken)
+                    drop=["ftable.cpp", "fdesc.cpp", "upipedesc.cpp", "uredirdesc.cpp", "utilityfuns.cpp"], extra=["toolchain/shims/backend_board/ftable.cpp", "toolchain/shims/backend_board/utilityfuns.cpp", "toolchain/shims/backend_board/fdesc.cpp", "toolchain/shims/backend_board/upipedesc.cpp", "toolchain/shims/backend_board/uredirdesc.cpp"]),   # (fdesc.cpp: /dev/null = the null device, whose write() reports the bytes taken)
     # mutex.cpp + condvar.cpp: OURS copies fixing the static-initializer race (_InitOnce / _staticCondInit read the state
     "libpthread": dict(mmp=_OENV + "libpthread/group/libpthread.mmp", cdriver=True, allow_wsd=True, static_ctors=True, defs=["__SOFTFP="],
                        # + lock-free pthread_getspecific (key nodes kept on delete, inserts published with a barrier)
@@ -1897,6 +1897,17 @@ COMPONENTS = {
     "pheproc_top": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/top.mmp"), rom="top.exe", defs=["__SOFTFP="], cdriver=True),
     "pheproc_mount": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/mount.mmp"), rom="mount.exe", defs=["__SOFTFP="], cdriver=True),
     "pheproc_telnet": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/telnet.mmp"), rom="telnet.exe", defs=["__SOFTFP="], cdriver=True),
+    # ssh = the dropbear client (MIT, unmodified; os/src/phedropbear/README.md) with its bundled libtomcrypt/libtommath
+    "phedbtm": dict(mmp=os.path.join(OS_ROOT, "src/phedropbear/phedbtm.mmp"), defs=["__SOFTFP="], cdriver=True,
+                    flags=["-U__linux__", "-include", os.path.join(OS_ROOT, "src/phedropbear/port/phe_dropbear.h")]),
+    "phedbtc": dict(mmp=os.path.join(OS_ROOT, "src/phedropbear/phedbtc.mmp"), defs=["__SOFTFP="], cdriver=True,
+                    flags=["-U__linux__", "-include", os.path.join(OS_ROOT, "src/phedropbear/port/phe_dropbear.h")]),
+    "phedbpq": dict(mmp=os.path.join(OS_ROOT, "src/phedropbear/phedbpq.mmp"), defs=["__SOFTFP="], cdriver=True,
+                    flags=["-U__linux__", "-U__x86_64__", "-include",
+                           os.path.join(OS_ROOT, "src/phedropbear/port/phe_dropbear.h")]),
+    "phedropbear": dict(mmp=os.path.join(OS_ROOT, "src/phedropbear/ssh.mmp"), rom="ssh.exe", defs=["__SOFTFP="], cdriver=True,
+                        flags=["-U__linux__", "-include",
+                               os.path.join(OS_ROOT, "src/phedropbear/port/phe_dropbear.h")]),
     "pheproc_ssmreset": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/phessmreset.mmp"), rom="phessmreset.exe"),   # reboot's starter call (not on golden: no SSM)
     # sbase (suckless, MIT) for zsh: ls, cat, grep ... one exe per tool (os/src/phesbase/README.md); the shared code +
     # the POSIX 2008 shim (port/phe_sbase.h, force-included: sbase/ stays upstream) = phesbase.lib
