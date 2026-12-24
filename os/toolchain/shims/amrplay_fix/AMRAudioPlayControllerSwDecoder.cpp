@@ -168,11 +168,9 @@ TCodecProcessResult CAMRAudioPlayControllerDecoder::ProcessL(CMMFBuffer& aSrc, C
 	// still inside the codec were never played, 0.2 s of speech, but seconds of a quiet passage (a frame of silence is 1 byte).
 	// The last byte is therefore reported as used only when the codec has nothing left.
 	const TInt length = static_cast<CMMFDataBuffer&>(aSrc).Data().Length();
-	if (iByteHeld)
-		{
-		iByteHeld = EFalse;
-		aSrc.SetPosition(aSrc.Position() + 1);
-		}
+	if (iByteHeld && aSrc.LastBuffer() && TInt(aSrc.Position()) == length - 1)	// not after a seek
+		aSrc.SetPosition(length);
+	iByteHeld = EFalse;
 	TCodecProcessResult result = CAdvancedAudioDecoder::ProcessL(aSrc, aDst);
 	if (result.iStatus == TCodecProcessResult::EProcessIncomplete && aSrc.LastBuffer() && length > 0 &&
 		aSrc.Position() + TInt(result.iSrcBytesProcessed) == length)

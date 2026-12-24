@@ -112,9 +112,11 @@ CAriMp3DecMmfCodec::~CAriMp3DecMmfCodec()
 			{
 			iRenderDisabled = ETrue;
 			}
-		if ( config[6] )
+		// the table's address: low half in [6], high half in [11] (an element has 32 bits, an address of a 64-bit system 64)
+		const TUint64 table = MAKE_TUINT64( config.Count() > 11 ? config[11] : 0, config[6] );
+		if ( table )
 			{
-			iFrameTable = reinterpret_cast<CFrameTable*>( config[6] );
+			iFrameTable = reinterpret_cast<CFrameTable*>( static_cast<__UINTPTR_TYPE__>( table ) );
 			if ( config[5] > 0 && config[8] > 0 )
 				{
 				iFrameTable->InitFrameTable( config[5], config[8] );

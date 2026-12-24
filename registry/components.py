@@ -1934,7 +1934,9 @@ COMPONENTS = {
     # the C++ runtime (cxx17test) and the browser engine (jsc, phwebtest, phebrctl): the cxxrt and wpewebkit-symbian repositories (layers)
     # --- MP3 (audio.md "Codec policy"): the S60 MP3 controller (advanced audio controller family) -> DevSound " MP3"
     # -> OUR MP3 HW device -> the release's Aricent MP3 plug-in -> OUR decoder library (minimp3, CC0)
-    "mp3audioplaycontrollerplugin": dict(mmp="oss.FCL.sf.mw.mmmw/mmfenh/advancedaudiocontroller/audiocontrollerpluginsvariant/mp3audioplaycontroller/Group/MP3AudioPlayControllerPlugin.mmp"),
+    "mp3audioplaycontrollerplugin": dict(mmp="oss.FCL.sf.mw.mmmw/mmfenh/advancedaudiocontroller/audiocontrollerpluginsvariant/mp3audioplaycontroller/Group/MP3AudioPlayControllerPlugin.mmp",
+                                         drop=["mp3audioplaycontrollerswdecoder.cpp"],   # mp3play_fix: the end of a file is played
+                                         extra=["toolchain/shims/mp3play_fix/MP3AudioPlayControllerSwDecoder.cpp"]),
     "mp3audioplaycontrollerrecognizer": dict(mmp="oss.FCL.sf.mw.mmmw/mmfenh/advancedaudiocontroller/audiocontrollerpluginsvariant/mp3audioplaycontroller/Group/MP3AudioPlayControllerRecognizer.mmp"),
     "advancedaudiocontroller": dict(mmp="oss.FCL.sf.mw.mmmw/mmfenh/advancedaudiocontroller/audiocontrollerpluginsvariant/AdvancedAudioController/Group/AdvancedAudioController.mmp",
                                     x32_flags=["-Dabs(x)=__builtin_abs(x)"]),   # RVCT inlined abs()
