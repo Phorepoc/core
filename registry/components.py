@@ -2159,7 +2159,8 @@ COMPONENTS = {
     "btuiplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.btservices/bluetoothengine/btui/Ecom/group/BtuiPlugin.mmp"),   # the Settings > Connectivity > Bluetooth view
     "btui": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.btservices/bluetoothengine/btui/group/BTUI.mmp"),
     "activitymanager": dict(mmp="oss.FCL.sf.os.devicesrv/commonservices/activitymanager/group/activitymanager.mmp"),   # <- SysAp.mmp
-    "sanimctrl": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.appsupport/startupservices/startupanimation/sanimctrl/group/sanimctrl.mmp"),   # <- SysAp.mmp
+    "sanimctrl": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.appsupport/startupservices/startupanimation/sanimctrl/group/sanimctrl.mmp",
+                      drop=["sanimctrl.cpp"], extra=["toolchain/shims/splashscreen/sanimctrl_ph.cpp"]),   # <- SysAp.mmp
     "sanimengine": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.appsupport/startupservices/startupanimation/sanimengine/group/sanimengine.mmp"),   # <- sanimctrl
     "hwrmfmtxclient": dict(mmp="oss.FCL.sf.os.devicesrv/resourceinterfaces/fmtransmittercontrol/group/HWRMFmTxClient.mmp"),   # <- SysAp.mmp
     "telephonyaudiorouting": dict(mmp="oss.FCL.sf.os.mmaudio/devsoundextensions/telephonyaudiorouting/TelephonyAudioRoutingBase/group/TelephonyAudioRouting.mmp"),   # <- SysAp.mmp
