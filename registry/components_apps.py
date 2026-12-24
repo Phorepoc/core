@@ -291,7 +291,8 @@ COMPONENTS = {
          libs=["glxlistview.lib", "glxuiutilities.lib", "cone.lib"],
          flags=["-I", os.path.join(SYMBIAN, "symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/viewframework/views/listview/inc")]),
     "glxtexturemanager": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/viewframework/texturemanager/group/glxtexturemanager.mmp"),
-    "glxthumbnailcomposerplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/collectionframework/thumbnailcreator/thumbnailcomposerplugin/glxthumbnailcomposerplugin.mmp"),
+    # not here: glxthumbnailcomposerplugin. The original build leaves it out as well (thumbnailcreator/group/bld.inf: the thumbnail manager does its work).
+    # It opens the picture collection from inside the harvester while the display is off, and the collection server connects back: both wait forever
     "glxthumbnailcreator": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/collectionframework/thumbnailcreator/group/glxthumbnailcreator.mmp"),
     "glxtvout": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/viewframework/tvout/group/glxtvout.mmp"),
     "glxuiutilities": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/viewframework/uiutilities/group/glxuiutilities.mmp",
