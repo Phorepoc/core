@@ -2117,6 +2117,10 @@ COMPONENTS = {
     "logseng": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.contacts/logsui/group/LogsEng.mmp"),   # Logs.mmp
     "aocctview": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.contacts/logsui/group/AocCtView.mmp"),   # Logs.mmp
     "secui": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.securitysrv/securitydialogs/SecUi/group/SecUi.mmp"),   # aocctview; ALSO: oss.FCL.sf.mw.securitysrv/securitydialogs/S
+    # the PIN / PUK / lock-code prompt: a notifier in the application server; SSM's security event observer and SecUi ask for it by UID.
+    # The ECOM wrapper registers it, the DLL shows SecUi's code query. Without them a PIN-locked SIM card was never asked for its code.
+    "securitynotifier": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.securitysrv/securitydialogs/Securitynotifier/Group/Securitynotifier.mmp"),
+    "securitynotifierwrapper": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.securitysrv/securitydialogs/Securitynotifier/Group/Securitynotifierwrapper.mmp"),
     "rlocksettings": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.securitysrv/remotelock/RemotelockSettings/Group/RemoteLockSettings.mmp"),   # secui; ALSO: oss.FCL.sf.mw.securitysrv/remotelock/Remotelock
     "scpclient": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.remotemgmt/terminalsecurity/SCP/SCPClient/group/SCPClient.mmp"),   # secui
     # (its scptimestamppluginlang.rsg comes from the SCP timestamp plug-in's resources)
