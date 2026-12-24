@@ -61,7 +61,9 @@ COMPONENTS = {
                                   flags=["-I", os.path.join(SYMBIAN, "symbian-rcl3/oss.FCL.sf.mw.drm/commondrm/drmutility/src")]),   # DrmQueue.h includes src/DrmQueue.inl
     # --- music player (app.musicplayer RCL_3)
     "mpx": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.musicplayer/mpxmusicplayer/app/group/mpx.mmp"),
-    "mpxcommonui": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.musicplayer/mpxmusicplayer/commonui/group/mpxcommonui.mmp"),
+    "mpxcommonui": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.musicplayer/mpxmusicplayer/commonui/group/mpxcommonui.mmp",
+                        # mpxwaitnote_fix: see mpxwaitnotedialog
+                        drop=["mpxcommonuihelper.cpp"], extra=["toolchain/shims/mpxwaitnote_fix/mpxcommonuihelper.cpp"]),
     "mpxmediakeyhandler": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.musicplayer/mpxmusicplayer/mediakeyhandler/group/mpxmediakeyhandler.mmp"),
     "mpxmetadatahandler": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.musicplayer/mpxmusicplayer/metadatahandler/group/mpxmetadatahandler.mmp"),
     "mpxmainview": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.musicplayer/mpxplugins/viewplugins/views/mainview/group/mpxmainview.mmp",
@@ -81,7 +83,9 @@ COMPONENTS = {
     "mpxmetadataeditordialogplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.musicplayer/mpxplugins/viewplugins/plugins/metadataeditordialogplugin/group/mpxmetadataeditordialogplugin.mmp"),
     "mpxaudioeffectsview": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.musicplayer/mpxplugins/viewplugins/views/audioeffectsview/group/mpxaudioeffectsview.mmp"),
     "mpxaudioeffectsviewplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.musicplayer/mpxplugins/viewplugins/plugins/audioeffectsviewplugin/group/mpxaudioeffectsviewplugin.mmp"),
-    "mpxwaitnotedialog": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.musicplayer/mpxplugins/viewplugins/views/waitnotedialog/group/mpxwaitnotedialog.mmp"),
+    "mpxwaitnotedialog": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.musicplayer/mpxplugins/viewplugins/views/waitnotedialog/group/mpxwaitnotedialog.mmp",
+                              # mpxwaitnote_fix: a wait dialog that outlives its owner no longer writes into the owner's freed memory
+                              drop=["mpxwaitnotedialog.cpp"], extra=["toolchain/shims/mpxwaitnote_fix/mpxwaitnotedialog.cpp"]),
     "mpxaddtracksdialog": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.musicplayer/mpxplugins/viewplugins/views/addtracksdialog/group/mpxaddtracksdialog.mmp"),
     "mpxalbumarteditordialog": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.musicplayer/mpxplugins/viewplugins/views/albumarteditordialog/group/mpxalbumarteditordialog.mmp"),
     "mpxmainviewplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.musicplayer/mpxplugins/viewplugins/plugins/mainviewplugin/group/mpxmainviewplugin.mmp"),
