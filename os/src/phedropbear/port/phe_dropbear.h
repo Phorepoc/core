@@ -11,6 +11,8 @@
 #include <sys/select.h>   /* fd_set: Linux pulls it in through sys/types.h, P.I.P.S. does not */
 #include <signal.h>
 #include <unistd.h>
+/* P.I.P.S. does not declare it: without this a 64-bit build cuts the returned pointer to 32 bits */
+char *getpass(const char *prompt);
 /* signal() fails for the signals P.I.P.S. does not have (SIGPIPE, SIGWINCH); dropbear ends on that error. select() stands in for SIGWINCH:
  * see phe_dropbear.c */
 void (*phe_signal(int sig, void (*handler)(int)))(int);
