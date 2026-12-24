@@ -808,7 +808,9 @@ COMPONENTS = {
     "e32strt": dict(mmp="oss.FCL.sf.os.kernelhwsrv/userlibandfileserver/fileserver/estart/estart.mmp", ssm=True,
                     drop=["estart.cpp"], extra=["toolchain/shims/estart_board/estart.cpp"],
                     flags=["-iquote", os.path.join(SYMBIAN, "symbian-2010/oss.FCL.sf.os.kernelhwsrv/userlibandfileserver/fileserver/estart")]),
-    "sysstatemgr": dict(mmp=f"{_SSM}/systemstatemgr/ssm/group/ssmserver.mmp", ssm=True),
+    "sysstatemgr": dict(mmp=f"{_SSM}/systemstatemgr/ssm/group/ssmserver.mmp", ssm=True,
+                        # names the error when the start-up hierarchy is refused (a panic tells only the place)
+                        drop=["main.cpp"], extra=["toolchain/shims/ssm_main/main.cpp"]),
     "ssmcmd": dict(mmp=f"{_SSM}/systemstatemgr/cmd/group/ssmcmd.mmp", rtti=True, ssm=True,   # dynamic_cast (command factory)
                    # the two property commands called the state manager synchronously and could deadlock with it (ph_ssm_call.h)
                    drop=["cmdcreateswp.cpp", "cmdreqswpchange.cpp"],
