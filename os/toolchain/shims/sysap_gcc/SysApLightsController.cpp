@@ -980,6 +980,9 @@ void CSysApLightsController::BatteryEmptyL( TBool aEmpty )
 #endif // RD_LIGHT_CONTROL_CHANGE        
     }
 
+// PHOREPOC delta (2026-12-23): when the lights last went from off to on (SysApAppUi.cpp: the power key press that did it)
+TUint32 PhLightsOnFromOffTick = 0;
+
 // PHOREPOC delta (2026-10-18): safety net. A lights-off that is not the inactivity timeout (screensaver, keyguard,
 // explicit off) leaves the activity manager counting the user as active, so it never reports the next touch and the
 // lights stay off in use. A second, 1 s activity watcher is armed on such a lights-off; the next activity after it
@@ -1143,6 +1146,7 @@ void CSysApLightsController::SetLightsOnL( TBool aBlinking )
 
             if ( err == KErrNone )
                 {
+                if ( !iLightsCurrentlyOn ) PhLightsOnFromOffTick = User::NTickCount();	// PHOREPOC
                 iLightsCurrentlyOn = ETrue;
                 iLastLightsOnTime.HomeTime(); 
                 }
@@ -1220,7 +1224,8 @@ void CSysApLightsController::SetDisplayLightsOnWithoutResettingInactivityTimersL
             }
         else
             {
-            iLightsCurrentlyOn = ETrue;
+            if ( !iLightsCurrentlyOn ) PhLightsOnFromOffTick = User::NTickCount();	// PHOREPOC
+                iLightsCurrentlyOn = ETrue;
             iLastLightsOnTime.HomeTime(); 
             }
         }

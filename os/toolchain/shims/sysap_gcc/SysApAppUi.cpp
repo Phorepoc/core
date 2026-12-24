@@ -194,6 +194,16 @@ static TBool PhUnlockedThisPress = EFalse;		// the key-up after an unlocking pre
 // Switch off); the PMIC's own 10 s power-off stays. Timed from the press on the window server's key repeats.
 const TInt KPhPkLongUs = 2000000, KPhPkOffUs = 5000000;
 static TTime PhPressTime;
+// PHOREPOC (2026-12-23): the lights go off after their time-out, the keylock comes later (or never). A short press in between
+// switched the lights on and, being "lock", switched them off again at its release: the screen flashed and stayed dark. A press
+// that found the lights off has done its work with switching them on.
+extern TUint32 PhLightsOnFromOffTick;		// SysApLightsController.cpp
+static TUint32 PhPressTick = 0;
+const TInt KPhWokeBeforePressMs = 500;		// the lights come on just before the press reaches us
+static TBool PhPressWokeTheLights()
+    {
+    return PhLightsOnFromOffTick != 0 && TInt( PhLightsOnFromOffTick - ( PhPressTick - KPhWokeBeforePressMs ) ) >= 0;
+    }
 static TInt PhHoldStage = 0;
 static TBool PhPressSeen = EFalse;	// this press's first event reached us (2026-10-18: see the EKeyPowerOff repeat branch)		// 0 = short so far, 1 = the long action ran, 2 = switching off
 static TInt PhRestartSelection = KErrNotFound;	// the power menu's "Restart" index (PHOREPOC, 2026-10-15)
@@ -739,6 +749,7 @@ TKeyResponse CSysApAppUi::HandleKeyEventL(const TKeyEvent& aKeyEvent, TEventCode
                     if( aKeyEvent.iRepeats == 0 )
                         {
                         PhPressTime.UniversalTime();
+                        PhPressTick = User::NTickCount();
                         PhHoldStage = 0;
                         PhPressSeen = ETrue;
                         iLastPowerKeyWasShort = ETrue;
@@ -759,6 +770,7 @@ TKeyResponse CSysApAppUi::HandleKeyEventL(const TKeyEvent& aKeyEvent, TEventCode
                         if ( !PhPressSeen )
                             {
                             PhPressTime = now;
+                            PhPressTick = User::NTickCount();
                             PhHoldStage = 0;
                             PhPressSeen = ETrue;
                             iLastPowerKeyWasShort = ETrue;
@@ -841,6 +853,10 @@ TKeyResponse CSysApAppUi::HandleKeyEventL(const TKeyEvent& aKeyEvent, TEventCode
                 if ( iLastPowerKeyWasShort && !iPowerKeyPopupMenuActive && shortAction != EPhPkMenu )
                     {
                     iLastPowerKeyWasShort = EFalse;
+                    if ( PhPressWokeTheLights() )
+                        {
+                        return EKeyWasConsumed;
+                        }
                     if ( shortAction == EPhPkOff )
                         {
                         HandleLongPowerKeyPressedL();
