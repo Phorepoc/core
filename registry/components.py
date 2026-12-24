@@ -872,7 +872,8 @@ COMPONENTS = {
     "acccontrol": dict(mmp="oss.FCL.sf.os.devicesrv/accessoryservices/accessoryserver/group/AccControl.mmp", ssm=True),
     "asyproxy": dict(mmp="oss.FCL.sf.os.devicesrv/accessoryservices/accessoryserver/group/ASYProxy.mmp", ssm=True),
     "asycomms": dict(mmp="oss.FCL.sf.os.devicesrv/accessoryservices/accessoryserver/group/ASYComms.mmp", ssm=True),
-    "startup": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.appsupport/startupservices/Startup/group/startup.mmp", ssm=True),
+    "startup": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.appsupport/startupservices/Startup/group/startup.mmp", ssm=True,
+                    drop=["startupview.cpp"], extra=["toolchain/shims/startup/startupview_ph.cpp"]),
     "syserrcmd": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.appsupport/startupservices/Startup/syserrcmd/group/syserrcmd.mmp", ssm=True),
     "tsccustcmds": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.settingsuis/systemswuis/touchscreencalib/tsccustcmds/group/tsccustcmds.mmp", ssm=True),
     # the locale DLLs SSM's language selection loads (ssmlangselcmd; the S^3 split locale model): English (UK) --
@@ -2362,7 +2363,8 @@ COMPONENTS = {
     "xn3textfactory": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.homescreen/idlehomescreen/xmluirendering/renderingplugins/xntextfactory/group/xntextfactory.mmp"),   # the root
     "xn3viewfactory": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.homescreen/idlehomescreen/xmluirendering/renderingplugins/xnviewfactory/group/xnviewfactory.mmp"),   # the root
     "xn3volumecontrolfactory": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.homescreen/idlehomescreen/xmluirendering/renderingplugins/xnvolumecontrolfactory/group/xnvolumecontrolfactory.mmp"),   # the root
-    "xn3layoutengine": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.homescreen/idlehomescreen/xmluirendering/uiengine/group/xnlayoutengine.mmp"),   # the root
+    "xn3layoutengine": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.homescreen/idlehomescreen/xmluirendering/uiengine/group/xnlayoutengine.mmp",   # the root
+                            drop=["xnbackgroundmanager.cpp"], extra=["toolchain/shims/xnuiengine/xnbackgroundmanager_ph.cpp"]),
     "xn3resource": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.homescreen/idlehomescreen/xmluirendering/uiresource/group/xnresource.mmp"),   # the root
     "xn3utils": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.homescreen/idlehomescreen/xmluirendering/utils/group/xnutils.mmp"),   # the root
     "aifw": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.homescreensrv/idlefw/group/aifw.mmp",   # the root

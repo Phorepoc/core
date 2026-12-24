@@ -1278,7 +1278,15 @@ void CWsRedrawMsgWindow::DrawWindow()
 	CScreen* screen = Screen();
 	if ((screen->AutoClear() && (iFlags & EBackgroundClear)) || HasElement())
 		{
+		// Phorepoc: a window that is shown before its program has drawn anything into it was filled in the default white: a
+		// white frame between the start-up picture and the home screen. Until the first redraw ends it is filled in the
+		// start-up picture's background colour; a colour the program has set itself stays.
+		const TRgb back = iBackColor;
+		const TInt count = iRedrawSegments.Count();
+		if (back == KRgbWhite && !HasElement() && (count == 0 || (count == 1 && iRedrawSegments[0]->iRedrawSegmentType == ESegmentTypePendingRedraw)))
+			iBackColor = TRgb(0x0b, 0x0d, 0x10);
 		DrawBackgroundColor(*iRedrawRegion,(iFlags&EBackgroundClear)!=0);
+		iBackColor = back;
 		}
 	if (HasElement())
 		{
