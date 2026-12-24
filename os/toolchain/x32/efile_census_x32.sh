@@ -57,7 +57,7 @@ $FS/sfile/sf_ldr.cpp $FS/sfile/sf_main.cpp $FS/sfile/sf_nbs.cpp $FS/sfile/sf_ses
 $FS/sfile/sf_svr.cpp $FS/sfile/sf_sys.cpp $FS/sfile/sf_utl.cpp $FS/sfile/sf_mnt.cpp
 $FS/sfile/sf_raw.cpp $FS/sfile/sf_prel.cpp $FS/sfile/sf_disk.cpp
 $FS/sfile/sf_request.cpp $FS/sfile/sf_ops.cpp $FS/sfile/sf_notify.cpp
-$FS/sfile/sf_thread.cpp $FS/sfile/sf_local.cpp $FS/sfile/sf_obj.cpp
+toolchain/efile_exe/sf_thread.cpp $FS/sfile/sf_local.cpp $FS/sfile/sf_obj.cpp
 $FS/sfile/sf_ext.cpp $FS/sfile/sf_hash.cpp
 $FS/sfile/sf_plugin.cpp $FS/sfile/sf_plugin_ops.cpp $FS/sfile/sf_plugin_man.cpp
 $FS/sfile/Sf_plugin_util.cpp

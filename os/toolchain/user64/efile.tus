@@ -27,7 +27,8 @@ userlibandfileserver/fileserver/sfile/sf_disk.cpp
 userlibandfileserver/fileserver/sfile/sf_request.cpp
 userlibandfileserver/fileserver/sfile/sf_ops.cpp
 userlibandfileserver/fileserver/sfile/sf_notify.cpp
-userlibandfileserver/fileserver/sfile/sf_thread.cpp
+# the 2010 file with the request hand-over corrected
+os:toolchain/efile_exe/sf_thread.cpp
 userlibandfileserver/fileserver/sfile/sf_local.cpp
 userlibandfileserver/fileserver/sfile/sf_obj.cpp
 userlibandfileserver/fileserver/sfile/sf_ext.cpp
