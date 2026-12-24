@@ -1,0 +1,26 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
+
+// phemusicfetch.mmp -- OURS: the sound list behind MGFetch::RunL(EAudioFile), see phemusicfetch.cpp
+#include <platform_paths.hrh>
+#include <data_caging_paths.hrh>
+
+CAPABILITY          CAP_ECOM_PLUGIN
+TARGET              phemusicfetch.dll
+TARGETTYPE          PLUGIN
+UID                 0x10009D8D 0xE7015D10
+VENDORID            VID_DEFAULT
+
+SOURCEPATH          .
+SOURCE              phemusicfetch.cpp
+
+APP_LAYER_SYSTEMINCLUDE
+
+START RESOURCE      E7015D10.rss
+TARGET              phemusicfetch.rsc
+END
+
+LIBRARY   euser.lib
+LIBRARY   ecom.lib
+LIBRARY   bafl.lib              // CDesCArray
+LIBRARY   mediafilelist.lib

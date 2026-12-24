@@ -1,0 +1,29 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
+
+// E7015D10.rss -- ECOM registration of the sound selection for the media fetch library (OURS)
+#include <ecom/registryinfo.rh>
+#include <mediafetch.hrh>
+
+RESOURCE REGISTRY_INFO theInfo
+	{
+	dll_uid = 0xE7015D10;
+	interfaces =
+		{
+		INTERFACE_INFO
+			{
+			interface_uid = MEDIAFETCH_ECOM_INTERFACE;
+			implementations =
+				{
+				IMPLEMENTATION_INFO
+					{
+					implementation_uid = 0xE7015D11;
+					version_no = 1;
+					display_name = "";
+					default_data = "00000044";	// EAudioFile + EMusicFile (MediaFileTypes.hrh), hexadecimal
+					opaque_data = "";
+					}
+				};
+			}
+		};
+	}

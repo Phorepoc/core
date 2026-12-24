@@ -1995,6 +1995,8 @@ COMPONENTS = {
     "clockecomlistener": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.organizer/clock2/clockengines/utilities/clockecomlistener/group/clockecomlistener.mmp"),   # <- clkdatetimeview;
     "mediafilelist": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.gsprofilesrv/profilesservices/MediaFileList/group/MediaFileList.mmp"),   # <- clkdatetimeview
     "peninputclient": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.inputmethods/textinput/peninputarc/src/peninputclient/peninputclient.mmp"),   # <- mediafilelist;
+    # OURS: the media fetch plug-in for sounds (the list of the profile settings); the published source has the one for pictures and films
+    "phemusicfetch": dict(mmp=os.path.join(OS_ROOT, "src/phemusicfetch/phemusicfetch.mmp")),
     "mgfetch": dict(mmp="oss.FCL.sf.mw.metadatasrv/mediamanagementutilities/mediafetch/group/mediafetch.mmp"),   # <- clockapp
     "psmclient": dict(mmp="oss.FCL.sf.os.devicesrv/psmservices/psmserver/group/psmclient.mmp"),
     "psmserver": dict(mmp="oss.FCL.sf.os.devicesrv/psmservices/psmserver/group/psmserver.mmp"),   # <- clockapp
