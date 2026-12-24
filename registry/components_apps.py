@@ -141,7 +141,8 @@ COMPONENTS = {
     # the Metadata Engine server: My Videos' collection plug-in (mdeclient) opens an MDS session at start
     "mdsserver": dict(mmp="oss.FCL.sf.mw.mds/metadataengine/server/group/mdsserver.mmp", rom="!mdsserver.exe",   # KMdSServerName = "!MdSServer"
                       rom_data=[r"private\200009F3\schema.mde=baseline/symbian-2010/oss.FCL.sf.mw.mds/metadataengine/data/schema.mde",
-                                r"private\200009F3\defaultimportfile.mde=baseline/symbian-2010/oss.FCL.sf.mw.mds/metadataengine/data/defaultimportfile.mde"]),
+                                r"private\200009F3\defaultimportfile.mde=baseline/symbian-2010/oss.FCL.sf.mw.mds/metadataengine/data/defaultimportfile.mde",
+                                r"private\10202be9\200009f3.txt=baseline/symbian-2010/oss.FCL.sf.mw.mds/metadataengine/data/200009F3.txt"]),
     # the MdS harvester (mds.iby): finds new media files and writes their metadata into MdS. Photos' data source connects to
     # it at start (RHarvesterClient: -1 without the server) and shows only what it harvested. Not taken: the location
     # trail/server (the harvester links only the location manager client), the message/audio/playlist/DRM/RTP/WMV
@@ -156,9 +157,14 @@ COMPONENTS = {
     "contextplugininterface": dict(mmp="oss.FCL.sf.mw.mds/contextengine/plugins/contextplugininterface/group/contextplugininterface.mmp"),
     "contextengine": dict(mmp="oss.FCL.sf.mw.mds/contextengine/group/contextengine.mmp"),
     "locationmanager": dict(mmp="oss.FCL.sf.mw.mds/locationmanager/client/group/locationmanagerclient.mmp"),
-    "harvesterserver": dict(mmp="oss.FCL.sf.mw.mds/harvester/server/group/harvesterserver.mmp"),
+    "harvesterserver": dict(mmp="oss.FCL.sf.mw.mds/harvester/server/group/harvesterserver.mmp",
+                            # which application a file comes from (UID -> origin); files of the harvester itself are left out by it
+                            rom_data=[r"private\200009F5\mappings.db=baseline/symbian-2010/oss.FCL.sf.mw.mds/harvester/data/default_origin_mappings.db"]),
     "filemonitorplugin": dict(mmp="oss.FCL.sf.mw.mds/harvester/monitorplugins/fileplugin/group/filemonitorplugin.mmp"),
-    "mmcmonitorplugin": dict(mmp="oss.FCL.sf.mw.mds/harvester/monitorplugins/mmcplugin/group/mmcmonitorplugin.mmp"),
+    "mmcmonitorplugin": dict(mmp="oss.FCL.sf.mw.mds/harvester/monitorplugins/mmcplugin/group/mmcmonitorplugin.mmp",
+                             # the drive scanner reads its start delay from here and is not made without it: files stored while the
+                             # harvester did not run were never found
+                             rom_data=[r"private\10202be9\20007183.txt=baseline/symbian-2010/oss.FCL.sf.mw.mds/harvester/monitorplugins/mmcplugin/data/20007183.txt"]),
     "mdsfileserverplugin": dict(mmp="oss.FCL.sf.mw.mds/harvester/monitorplugins/mdsfileserverplugin/group/mdsfileserverplugin.mmp",
                                 rom="mdsfileserverplugin.pxt"),   # RFs::AddPlugin("mdsfileserverplugin") = the .pxt
     "mdsoomplugin": dict(mmp="oss.FCL.sf.mw.mds/harvester/monitorplugins/mdsoomplugin/group/mdsoomplugin.mmp"),
