@@ -610,7 +610,8 @@ COMPONENTS = {
     # ftable.cpp + inc/sysif.h: OURS copies -- the fd table as a flat, pre-reserved array (the segmented one's unlocked
     "backend": dict(mmp=_OENV + "backend/group/backend.mmp", cdriver=True, allow_wsd=True, static_ctors=True, defs=["__SOFTFP="],
                     incs_first=["toolchain/shims/backend_board/inc"], arm_incs_first=True,   # (ftable.cpp needs its sysif.h on ARM too)
-                    drop=["ftable.cpp", "fdesc.cpp", "upipedesc.cpp", "uredirdesc.cpp", "utilityfuns.cpp"], extra=["toolchain/shims/backend_board/ftable.cpp", "toolchain/shims/backend_board/utilityfuns.cpp", "toolchain/shims/backend_board/fdesc.cpp", "toolchain/shims/backend_board/upipedesc.cpp", "toolchain/shims/backend_board/uredirdesc.cpp"]),   # (fdesc.cpp: /dev/null = the null device, whose write() reports the bytes taken)
+                    drop=["ftable.cpp", "fdesc.cpp", "handlefms.cpp", "upipedesc.cpp", "uredirdesc.cpp", "usocket.cpp", "utilityfuns.cpp"], extra=["toolchain/shims/backend_board/ftable.cpp", "toolchain/shims/backend_board/utilityfuns.cpp", "toolchain/shims/backend_board/fdesc.cpp", "toolchain/shims/backend_board/upipedesc.cpp", "toolchain/shims/backend_board/uredirdesc.cpp",
+                           "toolchain/shims/backend_board/usocket.cpp", "toolchain/shims/backend_board/handlefms_ph.cpp"]),   # (fdesc.cpp: /dev/null = the null device, whose write() reports the bytes taken)
     # mutex.cpp + condvar.cpp: OURS copies fixing the static-initializer race (_InitOnce / _staticCondInit read the state
     "libpthread": dict(mmp=_OENV + "libpthread/group/libpthread.mmp", cdriver=True, allow_wsd=True, static_ctors=True, defs=["__SOFTFP="],
                        # + lock-free pthread_getspecific (key nodes kept on delete, inserts published with a barrier)
@@ -656,13 +657,15 @@ COMPONENTS = {
                  # steps, so small blocks were 4 mod 8; GLib keeps lock bits in a pointer's low three bits)
                  # ucrt0.cpp: a command line's < / > redirections count only outside quotes (2010 cut every argument
                  # holding one: `zsh -c 'wc < f'` lost its redirection, awk '$1>2' its program)
-                 drop=["getenv.c", "ualloc.cpp", "ucrt0.cpp"],
-                 extra=["toolchain/shims/libc_findenv/getenv.c", "toolchain/shims/libc_alloc8/ualloc.cpp",
+                 # getnameinfo.c: takes the short IPv4 address that getsockname() and accept() return (ssh -L, libdbus)
+                 drop=["getenv.c", "getnameinfo.c", "ualloc.cpp", "ucrt0.cpp"],
+                 extra=["toolchain/shims/libc_findenv/getenv.c", "toolchain/shims/libc_getnameinfo/getnameinfo.c", "toolchain/shims/libc_alloc8/ualloc.cpp",
                         "toolchain/shims/libc_cmdline/ucrt0.cpp"],
-                 x32_drop=["jmp_marm.cia", "vfscanf.c", "getenv.c", "ualloc.cpp", "ucrt0.cpp"],
+                 x32_drop=["jmp_marm.cia", "vfscanf.c", "getenv.c", "getnameinfo.c", "ualloc.cpp", "ucrt0.cpp"],
                  x32_extra=["toolchain/x32/x64user/xu_setjmp.cpp",
                             "toolchain/x32/x64user/libc_vfscanf_x32.c",
                             "toolchain/shims/libc_findenv/getenv.c",
+                            "toolchain/shims/libc_getnameinfo/getnameinfo.c",
                             "toolchain/shims/libc_alloc8/ualloc.cpp",
                             "toolchain/shims/libc_cmdline/ucrt0.cpp"]),
     # the comms/time client DLLs backend + libc import (thin RSessionBase clients: their servers

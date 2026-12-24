@@ -524,6 +524,8 @@ public:
 
 	int select (int maxfd, fd_set* readfds,fd_set* writefds,fd_set* exceptfds, struct timeval* tvptr, int& anErrno);
 
+	int SelectLong(int maxfd, fd_set* readfds, fd_set* writefds, fd_set* exceptfds, struct timeval* tvptr, int& anErrno);   // OURS: select with any waiting time (handlefms_ph.cpp)
+
 	int aselect(int maxfd, fd_set *readfds, fd_set *writefds,fd_set *exceptfds, struct timeval *tvptr, TRequestStatus* requeststatus,int& anErrno);
 
 	int cancelaselect(TRequestStatus* requeststatus, int& anErrno, TBool perform_cleanup = EFalse);		
