@@ -24,6 +24,7 @@
 #include <w32std.h>
 #include <apgtask.h>
 #include <hal.h>
+#include "../phedevmenu/pheshells.h"
 
 static TInt FreeKb()
 	{
@@ -87,6 +88,13 @@ static void DoWarmL()
 			{
 			ready = ETrue;
 			break;
+			}
+		// another shell's launcher is up (pheshellsel publishes its process): this start has no matrixmenu to warm
+		TInt launcher = 0;
+		if (RProperty::Get(KPheShellSelCategory, KPheShellSelKeyLauncherPid, launcher) == KErrNone && launcher)
+			{
+			RDebug::Printf("PH: [menuwarm] another shell runs (seen after %d ms) -- nothing to warm", TickMs() - t0);
+			return;
 			}
 		User::After(500000);
 		}
