@@ -133,7 +133,72 @@ public:
         m.PackData( &nitz );
         Complete( EMobilePhoneNotifyNITZInfoChange, &m );
         }
-    void PheCodeResult( TInt aErr ) { PostComplete( EMobilePhoneVerifySecurityCode, aErr ); }
+    void PheCodeResult( TInt aErr )
+        {
+        PostComplete( EMobilePhoneVerifySecurityCode, aErr );
+        // The code was right: say so now, not when the next AT+CPIN? shows it. CTSY repeats EPin1Required after a wrong code while SecUi
+        // asks again by itself; the repeated request waits in SSM's queue, which only the verified event empties (ssmsecurityeventobserver.cpp).
+        // A late event left a second code query on the screen after the right code.
+        if ( aErr == KErrNone && ( iLastSim == EPheSimPin || iLastSim == EPheSimPuk ) )
+            {
+            const TInt ev = iLastSim == EPheSimPuk ? RMobilePhone::EPuk1Verified : RMobilePhone::EPin1Verified;
+            iLastSim = EPheSimReady;
+            SecurityEvent( ev );
+            }
+        }
+    void SecurityEvent( TInt aEvent )
+        {
+        RMobilePhone::TMobilePhoneSecurityEvent ev = (RMobilePhone::TMobilePhoneSecurityEvent)aEvent;
+        CMmDataPackage pkg;
+        pkg.PackData( &ev );
+        Complete( EMobilePhoneNotifySecurityEvent, &pkg );
+        RDebug::Printf( "[pheltsy] security event %d", aEvent );
+        }
+    // GetSecurityCodeInfo: the tries left of PIN1 / PUK1 / PIN2 / PUK2. SecUi asks before it shows a code query, and shows none
+    // if the request fails (so a PIN-locked card was never asked for its code).
+    TUint iTriesAsked;                     // bit per CPheAt::TTries
+    static TInt TriesOf( RMobilePhone::TMobilePhoneSecurityCode aCode )
+        {
+        switch ( aCode )
+            {
+            case RMobilePhone::ESecurityCodePin1: return CPheAt::ETriesPin1;
+            case RMobilePhone::ESecurityCodePuk1: return CPheAt::ETriesPuk1;
+            case RMobilePhone::ESecurityCodePin2: return CPheAt::ETriesPin2;
+            case RMobilePhone::ESecurityCodePuk2: return CPheAt::ETriesPuk2;
+            default: return KErrNotSupported;
+            }
+        }
+    TInt AskTries( RMobilePhone::TMobilePhoneSecurityCode aCode )
+        {
+        const TInt t = TriesOf( aCode );
+        if ( t < 0 )
+            return t;
+        const TInt r = iTriesAsked ? KErrNone : iAt->ReadTries();      // one command answers all of them
+        if ( r == KErrNone )
+            iTriesAsked |= 1u << t;
+        return r;
+        }
+    void PheTriesRead()
+        {
+        static const RMobilePhone::TMobilePhoneSecurityCode KCodes[] = { RMobilePhone::ESecurityCodePin1, RMobilePhone::ESecurityCodePuk1,
+            RMobilePhone::ESecurityCodePin2, RMobilePhone::ESecurityCodePuk2 };
+        const TUint asked = iTriesAsked;
+        iTriesAsked = 0;
+        for ( TInt t = 0; t < CPheAt::ETriesCount; ++t )
+            {
+            if ( !( asked & ( 1u << t ) ) )
+                continue;
+            RMobilePhone::TMobilePhoneSecurityCode code = KCodes[t];
+            RMobilePhone::TMobilePhoneSecurityCodeInfoV5 info;
+            const TInt left = iAt->Tries( t );
+            RDebug::Printf( "[pheltsy] tries left of code %d: %d", (TInt)code, left );
+            // a modem without the command: the full number, for which SecUi shows its query without a count
+            info.iRemainingEntryAttempts = left >= 0 ? left : ( t == CPheAt::ETriesPin1 || t == CPheAt::ETriesPin2 ? 3 : 10 );
+            CMmDataPackage pkg;
+            pkg.PackData( &code, &info );
+            Complete( EMobilePhoneGetSecurityCodeInfo, &pkg );
+            }
+        }
     // the SIM state as the security events CTSY's CMmSecurityTsy expects (it caches them until a client listens):
     // no card -> ENoICCFound, PIN -> EPin1Required (the S60 PIN query), PUK -> EPuk1Required, READY after a code -> EPin1Verified
     // The SIM status SSM acts on (KPSUidStartup/KPSSimStatus, the simstatus SWP) follows the startup adaptation's ESimEvent
@@ -185,10 +250,7 @@ public:
             default: return;
             }
         iLastSim = iAt->Sim();
-        CMmDataPackage pkg;
-        pkg.PackData( &ev );
-        Complete( EMobilePhoneNotifySecurityEvent, &pkg );
-        RDebug::Printf( "[pheltsy] security event %d", (TInt)ev );
+        SecurityEvent( ev );
         }
     TPheSim iLastSim;
     TPheSim iSsmSim;                       // the SIM state last told to SSM (SimToSsm); EPheSimUnknown = none yet
@@ -1070,6 +1132,12 @@ OstTraceDef1(OST_TRACE_CATEGORY_DEBUG, TRACE_INTERNALS, CMMMOCKMESSHANDLER_EXTFU
     TBool complete( EFalse );
     CFakeModem* modem = static_cast<CFakeModem*>( iTimer );
 #ifdef PHE_LTSY
+    if ( aIpc == EMobilePhoneGetSecurityCodeInfo && modem && modem->iAt && aDataPackage )
+        {
+        RMobilePhone::TMobilePhoneSecurityCode code;
+        aDataPackage->UnPackData( code );
+        return modem->AskTries( code );
+        }
     // pheltsy: the PIN / PUK the S60 query collected goes to the SIM as AT+CPIN; answered from PheCodeResult
     if ( aIpc == EMobilePhoneVerifySecurityCode && modem && modem->iAt && aDataPackage )
         {

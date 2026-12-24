@@ -12,7 +12,8 @@
 //   init (after "RDY"): Zephyr's EG2x-G init (ATE0, AT+CMEE=1, AT+CREG/CGREG/CEREG=2, AT+CGSN) + the call/SMS set
 //   every 5 s: AT+CPIN?, AT+CREG?, AT+COPS=3,2 + AT+COPS? (MCC/MNC), AT+COPS=3,0 + AT+COPS? (long name), AT+CSQ,
 //              AT+QSPN (the SIM's service provider name), AT+CIMI (until the IMSI is known)
-//   one-shot, ahead of the poll: AT+CPIN="<pin>" / AT+CPIN="<puk>","<new pin>" (EnterCode, from VerifySecurityCode)
+//   one-shot, ahead of the poll: AT+CPIN="<pin>" / AT+CPIN="<puk>","<new pin>" (EnterCode, from VerifySecurityCode),
+//              AT+QPINC? (ReadTries, from GetSecurityCodeInfo: the tries left; reading them uses none)
 // Results land in TPheNet / TPheSim; the observer (CFakeModem) turns changes into the CTSY completions.
 // On destruction (TSY shutdown) AT+QPOWD=1 is sent and "POWERED DOWN" awaited (bounded) before the port closes; the
 // kernel then cuts VBAT once STATUS drops (or forces it: a64uart.cpp A64ModemRelease).
@@ -59,6 +60,7 @@ public:
 	virtual void PheNetChanged() = 0;		// operator / mode / signal / SPN changed
 	virtual void PheSimChanged() = 0;		// Sim() changed
 	virtual void PheCodeResult(TInt aErr) = 0;	// the EnterCode command finished
+	virtual void PheTriesRead() = 0;		// the ReadTries command finished: Tries()
 	// M4 calls: the first voice call of AT+CLCC (27.007 <stat>: 0 active, 1 held, 2 dialing, 3 alerting, 4 incoming,
 	// 5 waiting; -1 = no call any more), and the final result of ATD / ATA / AT+CHUP (kind = ECmdDial/Answer/HangUp)
 	virtual void PheCall(TInt aStat, TBool aMt, const TDesC8& aNumber) = 0;
@@ -98,7 +100,7 @@ public:
 	const TDesC8& Imei() const { return iImei; }
 	TBool Ready() const { return iReady; }
 
-	enum TCmdKind { ECmdPoll, ECmdCode, ECmdDial, ECmdAnswer, ECmdHangUp, ECmdClcc, ECmdCmgs, ECmdCmgr, ECmdCmgd, ECmdDiag, ECmdCeer, ECmdData };
+	enum TCmdKind { ECmdPoll, ECmdCode, ECmdDial, ECmdAnswer, ECmdHangUp, ECmdClcc, ECmdCmgs, ECmdCmgr, ECmdCmgd, ECmdDiag, ECmdCeer, ECmdData, ECmdTries };
 
 	// PIN1 (aPuk empty) or PUK1 + new PIN: queued ahead of the poll; the result comes back through PheCodeResult
 	TInt EnterCode(const TDesC& aCode, const TDesC& aPuk)
@@ -115,6 +117,15 @@ public:
 		c.Append('"');
 		return Queue(ECmdCode, c);
 		}
+	// the tries left before a code is blocked: queued ahead of the poll; the answer comes back through PheTriesRead
+	enum TTries { ETriesPin1, ETriesPuk1, ETriesPin2, ETriesPuk2, ETriesCount };
+	TInt ReadTries()
+		{
+		if (!iOpen)
+			return KErrNotReady;
+		return Queue(ECmdTries, _L8("AT+QPINC?"));
+		}
+	TInt Tries(TInt aCode) const { return iTries[aCode]; }	// -1 = the modem did not say
 	// M4 calls: ATD<number>; / ATA / AT+CHUP; progress comes from AT+CLCC polling (1 s while a call exists) + RING/NO CARRIER
 	TInt Dial(const TDesC& aNumber)
 		{
@@ -226,6 +237,7 @@ private:
 	CPheAt(MPheAtObserver& aObs) : CActive(EPriorityStandard), iObs(aObs) {}
 	void ConstructL()
 		{
+		iTries[ETriesPin1] = iTries[ETriesPuk1] = iTries[ETriesPin2] = iTries[ETriesPuk2] = -1;
 		iNet.iReg = RMobilePhone::ERegistrationUnknown;
 		iNet.iMode = RMobilePhone::ENetworkModeUnknown;
 		iNet.iAccess = RMobilePhone::ENetworkAccessUnknown;
@@ -502,6 +514,11 @@ private:
 				return;
 				}
 			case ECmdCmgd:
+				return;
+			case ECmdTries:
+				if (!aOk)
+					iTries[ETriesPin1] = iTries[ETriesPuk1] = iTries[ETriesPin2] = iTries[ETriesPuk2] = -1;
+				iObs.PheTriesRead();
 				return;
 			case ECmdDiag:
 				++iDiag;							// whatever the answer (a command this firmware lacks answers ERROR): next one
@@ -812,6 +829,8 @@ private:
 			}
 		if (aLine.Find(_L8("+CPIN: ")) == 0)
 			{ ParseCpin(aLine.Mid(7)); return; }
+		if (aLine.Find(_L8("+QPINC: ")) == 0)
+			{ ParseQpinc(aLine.Mid(8)); return; }
 		if (aLine.Find(_L8("+CREG: ")) == 0)
 			{ ParseReg(aLine.Mid(7), KDomCs); return; }
 		if (aLine.Find(_L8("+CGREG: ")) == 0)
@@ -916,6 +935,27 @@ private:
 			if (a[i] < '0' || a[i] > '9')
 				return EFalse;
 		return ETrue;
+		}
+	// +QPINC: "SC",<PIN1 tries>,<PUK1 tries>  and  "P2",<PIN2 tries>,<PUK2 tries>
+	void ParseQpinc(const TDesC8& a)
+		{
+		const TInt first = a.Find(_L8("SC")) >= 0 ? ETriesPin1 : ETriesPin2;
+		const TInt c = a.Locate(',');
+		if (c < 0)
+			return;
+		TLex8 lex(a.Mid(c + 1));
+		lex.SkipSpace();
+		TInt pin = 0, puk = 0;
+		if (lex.Val(pin) != KErrNone)
+			return;
+		lex.SkipSpace();
+		if (lex.Get() != ',')
+			return;
+		lex.SkipSpace();
+		if (lex.Val(puk) != KErrNone)
+			return;
+		iTries[first] = pin;
+		iTries[first + 1] = puk;
 		}
 	// +CPIN: READY | SIM PIN | SIM PUK | NOT INSERTED | SIM PIN2 ... (URC "+CPIN: NOT INSERTED" / "READY" too)
 	void ParseCpin(const TDesC8& aArg)
@@ -1157,6 +1197,7 @@ private:
 	TBuf8<16> iImsi, iImei;
 	TBuf8<24> iIccid;
 	TInt iDomReg[3];							// the last <stat> of +CREG / +CGREG / +CEREG
+	TInt iTries[ETriesCount];				// AT+QPINC?
 	TPheSim iSim;
 	TPheNet iNet;
 	TPheNitz iNitz;
