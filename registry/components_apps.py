@@ -169,6 +169,7 @@ COMPONENTS = {
                                 rom="mdsfileserverplugin.pxt"),   # RFs::AddPlugin("mdsfileserverplugin") = the .pxt
     "mdsoomplugin": dict(mmp="oss.FCL.sf.mw.mds/harvester/monitorplugins/mdsoomplugin/group/mdsoomplugin.mmp"),
     "composerimageplugin": dict(mmp="oss.FCL.sf.mw.mds/harvester/composerplugins/imagecomposer/group/composerimageplugin.mmp"),
+    "harvesteraudioplugin": dict(mmp="oss.FCL.sf.mw.mds/harvester/harvesterplugins/AudioPlugin/group/harvesteraudioplugin.mmp"),   # sounds: the lists of the profile settings
     "harvesterimageplugin": dict(mmp="oss.FCL.sf.mw.mds/harvester/harvesterplugins/ImagePlugin/group/harvesterimageplugin.mmp"),
     "harvestervideoplugin": dict(mmp="oss.FCL.sf.mw.mds/harvester/harvesterplugins/VideoPlugin/group/harvestervideoplugin.mmp"),
     # My Videos: the collection plug-in (MDS-backed) + the Hg list main view + its view plug-in (mpxvideoplayer opens it at start)
