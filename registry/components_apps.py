@@ -64,10 +64,23 @@ COMPONENTS = {
     "mpxcommonui": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.musicplayer/mpxmusicplayer/commonui/group/mpxcommonui.mmp"),
     "mpxmediakeyhandler": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.musicplayer/mpxmusicplayer/mediakeyhandler/group/mpxmediakeyhandler.mmp"),
     "mpxmetadatahandler": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.musicplayer/mpxmusicplayer/metadatahandler/group/mpxmetadatahandler.mmp"),
-    "mpxmainview": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.musicplayer/mpxplugins/viewplugins/views/mainview/group/mpxmainview.mmp"),
+    "mpxmainview": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.musicplayer/mpxplugins/viewplugins/views/mainview/group/mpxmainview.mmp",
+                        # mpxmainview_fix: the "Opening" note closes also when the first answer comes while the view is still there
+                        drop=["mpxmainviewimp.cpp"], extra=["toolchain/shims/mpxmainview_fix/mpxmainviewimp.cpp"]),
     "mpxcollectionview": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.musicplayer/mpxplugins/viewplugins/views/collectionview/group/mpxcollectionview.mmp"),
     "mpxplaybackview": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.musicplayer/mpxplugins/viewplugins/views/playbackview/group/mpxplaybackview.mmp",
                           flags=["-I", os.path.join(SYMBIAN, "symbian-rcl3/oss.FCL.sf.os.devicesrv/devicesrv_plat/tv_out_config_api/inc")]),
+    # the view the player shows for a file another application hands it (File manager, Messaging): CMPXAppUi::OpenFileL loads it first and
+    # fails with -1 without it, so the file does not open and nothing is said
+    "mpxembeddedplaybackview": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.musicplayer/mpxplugins/viewplugins/views/embeddedplaybackview/group/mpxembeddedplaybackview.mmp",
+                                  flags=["-I", os.path.join(SYMBIAN, "symbian-rcl3/oss.FCL.sf.os.devicesrv/devicesrv_plat/tv_out_config_api/inc")]),
+    "mpxembeddedplaybackviewplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.musicplayer/mpxplugins/viewplugins/plugins/embeddedplaybackviewplugin/group/mpxembeddedplaybackviewplugin.mmp",
+                                        flags=["-I", os.path.join(SYMBIAN, "symbian-rcl3/oss.FCL.sf.os.devicesrv/devicesrv_plat/tv_out_config_api/inc")]),
+    # the views behind "Song details" and "Audio settings" in the player's menus (the equalizer view needs an equalizer in the audio driver)
+    "mpxmetadataeditordialog": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.musicplayer/mpxplugins/viewplugins/views/metadataeditordialog/group/mpxmetadataeditordialog.mmp"),
+    "mpxmetadataeditordialogplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.musicplayer/mpxplugins/viewplugins/plugins/metadataeditordialogplugin/group/mpxmetadataeditordialogplugin.mmp"),
+    "mpxaudioeffectsview": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.musicplayer/mpxplugins/viewplugins/views/audioeffectsview/group/mpxaudioeffectsview.mmp"),
+    "mpxaudioeffectsviewplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.musicplayer/mpxplugins/viewplugins/plugins/audioeffectsviewplugin/group/mpxaudioeffectsviewplugin.mmp"),
     "mpxwaitnotedialog": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.musicplayer/mpxplugins/viewplugins/views/waitnotedialog/group/mpxwaitnotedialog.mmp"),
     "mpxaddtracksdialog": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.musicplayer/mpxplugins/viewplugins/views/addtracksdialog/group/mpxaddtracksdialog.mmp"),
     "mpxalbumarteditordialog": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.musicplayer/mpxplugins/viewplugins/views/albumarteditordialog/group/mpxalbumarteditordialog.mmp"),
@@ -305,6 +318,8 @@ _RDEFS = {
     "mpxmainview": ["__ENABLE_MSK", "__ENABLE_PODCAST_IN_MUSIC_MENU", "SINGLE_CLICK_INCLUDED"],
     "mpxcollectionview": ["UPNP_INCLUDED", "__ENABLE_MSK", "__ENABLE_PODCAST_IN_MUSIC_MENU", "__HG_COLLECTIONVIEW", "BACKSTEPPING_INCLUDED"],
     "mpxaddtracksdialog": ["SINGLE_CLICK_INCLUDED"],
+    "mpxaudioeffectsview": ["__S60_MPX_UI_SPEC_COMPLIANCE", "__ENABLE_MSK", "SINGLE_CLICK_INCLUDED"],
+    "mpxmetadataeditordialog": ["__ENABLE_MSK"],
     "mpxalbumarteditordialog": ["__S60_MPX_UI_SPEC_COMPLIANCE", "__S60_MPX_ALBUM_ART_EDITOR_MSK", "RD_MPX_TNM_INTEGRATION"],
     "mpxmainviewplugin": ["__ENABLE_PODCAST_IN_MUSIC_MENU"],
     "mpxcollectionviewplugin": ["__ENABLE_PODCAST_IN_MUSIC_MENU"],
