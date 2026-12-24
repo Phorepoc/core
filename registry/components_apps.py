@@ -259,8 +259,11 @@ COMPONENTS = {
     "glxdatasourcemanager": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/collectionframework/datasource/manager/group/glxdatasourcemanager.mmp"),
     "glxdatasourcemde": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/collectionframework/datasource/plugins/glxdatasourcemde2.5/group/glxdatasourcemde.mmp"),   # the MdS 2.5 variant: plugins/group/bld.inf builds glxdatasourcemde/ only under RD_MDS_2_0
     "glxdrmutility": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/viewframework/drmutility/group/glxdrmutility.mmp"),
-    "glxfetcher": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/controllers/fetcher/group/glxfetcher.mmp"),
-    "glxfullscreenview": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/viewframework/views/fullscreenview/group/glxfullscreenview.mmp"),
+    "glxfetcher": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/controllers/fetcher/group/glxfetcher.mmp",
+         drop=["glxfetcherdialog.cpp"], extra=["toolchain/shims/glx_plain/glxfetcherdialog.cpp"]),   # a touch without ALFRED's environment
+    "glxfullscreenview": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/viewframework/views/fullscreenview/group/glxfullscreenview.mmp",
+                              # the plain picture view for the Classic renderer (no ALFRED server); same factory functions
+                              drop=["glxfullscreenview.cpp"], extra=["toolchain/shims/glx_plain/glxplainfullscreenview.cpp", "toolchain/shims/glx_plain/glxplainpicture.cpp"]),
     "glxfullscreenviewplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/viewframework/plugins/fullscreenviewplugin/group/glxfullscreenviewplugin.mmp"),
     "glxfullscreenviewpluginbase": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/viewframework/plugins/fullscreenviewpluginbase/group/glxfullscreenviewpluginbase.mmp"),
     "glxgridview": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/viewframework/views/gridview/group/glxgridview.mmp"),
@@ -276,19 +279,29 @@ COMPONENTS = {
     "glxmedialists": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/viewframework/medialists/group/glxmedialists.mmp"),
     "glxmemoryplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/memoryplugin/group/glxmemoryplugin.mmp"),
     "glxmetadatadialog": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/viewframework/views/metadatadialog/group/glxmetadatadialog.mmp"),
-    "glxtagsbrowserviewplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/viewframework/plugins/tagsbrowserviewplugin/group/glxtagsbrowserviewplugin.mmp"),
+    "glxtagsbrowserviewplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/viewframework/plugins/tagsbrowserviewplugin/group/glxtagsbrowserviewplugin.mmp",
+         # without ALFRED the tags are a list
+         drop=["glxtagsbrowserviewplugin.cpp", "glxtagsbrowserviewpluginproxy.cpp"],
+         extra=["toolchain/shims/glx_plain/glxtagsbrowserviewplugin.cpp", "toolchain/shims/glx_plain/glxtagsbrowserviewpluginproxy.cpp"],
+         libs=["glxlistview.lib", "glxuiutilities.lib", "cone.lib"],
+         flags=["-I", os.path.join(SYMBIAN, "symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/viewframework/views/listview/inc")]),
     "glxtexturemanager": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/viewframework/texturemanager/group/glxtexturemanager.mmp"),
     "glxthumbnailcomposerplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/collectionframework/thumbnailcreator/thumbnailcomposerplugin/glxthumbnailcomposerplugin.mmp"),
     "glxthumbnailcreator": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/collectionframework/thumbnailcreator/group/glxthumbnailcreator.mmp"),
     "glxtvout": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/viewframework/tvout/group/glxtvout.mmp"),
-    "glxuiutilities": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/viewframework/uiutilities/group/glxuiutilities.mmp"),
+    "glxuiutilities": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/viewframework/uiutilities/group/glxuiutilities.mmp",
+         drop=["glxuiutility.cpp"], extra=["toolchain/shims/glx_plain/glxuiutility.cpp"]),   # show / hide ALFRED's display: nothing without one
     "glxupnpcommandhandler": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/viewframework/commandhandlers/commandhandlerupnp/group/glxupnpcommandhandlers.mmp"),
     "glxviewbase": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/viewframework/views/viewbase/group/glxviewbase.mmp"),
     "glxvisuallistmanager": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/viewframework/visuallistmanager/group/glxvisuallistmanager.mmp"),
     "glxzoomview": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/viewframework/views/zoomview/group/glxzoomview.mmp"),
     "shwsettingsplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/slideshow/settingsdialog/group/shwsettingsdialog.mmp"),
     "shwslideshowengine": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/slideshow/engine/group/shwslideshowengine.mmp"),
-    "shwslideshowviewplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/slideshow/view/group/shwslideshowviewplugin.mmp"),
+    "shwslideshowviewplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/slideshow/view/group/shwslideshowviewplugin.mmp",
+         # the plain slide show for the Classic renderer (no ALFRED server)
+         drop=["shwslideshowviewplugin.cpp"],
+         extra=["toolchain/shims/glx_plain/shwslideshowviewplugin.cpp", "toolchain/shims/glx_plain/shwplainslideshowview.cpp",
+                "toolchain/shims/glx_plain/glxplainpicture.cpp"], libs=["ws32.lib", "gdi.lib", "mpxplaybackutility.lib"]),
     "osncore": dict(defs=["__declspec(x)="], mmp="../symbian-rcl3/oss.FCL.sf.mw.mmuifw/osncore/osncore/group/osncore.mmp",   # <- glxmedialists
                     extra=["toolchain/shims/osn_glib/osn_glib.cpp"]),   # its 11 GLib calls (OURS): no libglib (LGPL) in the image
     # (no libglib / glibbackend: LGPL, and osncore was their only user -- toolchain/shims/osn_glib)
