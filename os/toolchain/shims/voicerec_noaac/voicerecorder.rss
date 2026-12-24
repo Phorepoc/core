@@ -1,0 +1,8 @@
+/*
+* Copyright (c) 2026 Phorepoc contributors.
+* SPDX-License-Identifier: EPL-1.0
+*
+* The application's resources without the AAC encoder (see voicerec_noaac.h): two qualities, not three.
+*/
+#include "voicerec_noaac.h"
+#include "../group/voicerecorder.rss"

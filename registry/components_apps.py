@@ -24,6 +24,8 @@ _VR_INC = ["-I", os.path.join(OS_ROOT, "shim/apps-inc"), "-DRD_MULTIPLE_DRIVE"]
 for _d in ("voicerec_plat/voicerecorder_public_constants_api/inc", "voicerec_plat/new_file_service_api/inc", "voicerecorder/help/inc"):
     _VR_INC += ["-I", _resolve_src(_VRP + _d)]
 _VR_INC += ["-I", os.path.join(SYMBIAN, "symbian-rcl3/oss.FCL.sf.app.camera/camera_plat/camcorder_ui_constants_api/inc")]
+# no AAC encoder on this platform: "High" quality is a .wav recording (toolchain/shims/voicerec_noaac/voicerec_noaac.h)
+_VR_INC += ["-include", os.path.join(OS_ROOT, "toolchain/shims/voicerec_noaac/voicerec_noaac.h")]
 _VR_RSC = [_VRP + "voicerec_plat/voicerecorder_public_constants_api/inc", _VRP + "voicerecorder/loc",
            "baseline/symbian-rcl3/oss.FCL.sf.app.musicplayer/mpxplugins/viewplugins/views/waitnotedialog/loc"]
 
@@ -165,10 +167,11 @@ COMPONENTS = {
     # --- Voice Recorder (app.voicerec RCL_3): the app + 3 own libs, over AudioInputRouting (mmaudio devsound extensions)
     "audioinputrouting": dict(mmp="oss.FCL.sf.os.mmaudio/devsoundextensions/audiorouting/Input/AudioInputBase/group/AudioInput.mmp"),
     "newservice": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.voicerec/voicerecorder/group/NewService.mmp", flags=_VR_INC),
-    "voicerecorderutils": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.voicerec/voicerecorder/group/Utils.mmp", flags=_VR_INC),
+    "voicerecorderutils": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.voicerec/voicerecorder/group/Utils.mmp", flags=_VR_INC,
+                               drop=["vrutils.cpp"], extra=["toolchain/shims/voicerec_noaac/VRUtils.cpp"]),
     "voicerecorderrecview": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.voicerec/voicerecorder/group/RecView.mmp", flags=_VR_INC),
     "voicerecorder": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.voicerec/voicerecorder/group/VoiceRecorderApp.mmp", flags=_VR_INC,
-                          rsc_incs=_VR_RSC),
+                          rsc_incs=_VR_RSC, rss_delta={"voicerecorder.rss": "toolchain/shims/voicerec_noaac/voicerecorder.rss"}),
     # its Control Panel entry (Applications > Voice recorder: quality and memory in use)
     "gsvoicerecorderplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.voicerec/voicerecorder/gsplugin/group/GSVoiceRecorderPlugin.mmp", flags=_VR_INC,
                                   rsc_incs=_VR_RSC),
