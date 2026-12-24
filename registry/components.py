@@ -841,6 +841,8 @@ COMPONENTS = {
     "ssmclayersup": dict(mmp=f"{_SSM}/systemstatereferenceplugins/clayer/group/ssmclayersup.mmp", ssm=True),
     "rfstatusswppolicy": dict(mmp=f"{_SSM}/systemstatereferenceplugins/clayer/group/rfstatusswppolicy.mmp", ssm=True),
     "customcmds": dict(mmp=f"{_SSM}/systemstatereferenceplugins/custcmd/group/customcmds.mmp", ssm=True,
+                       # the SIM check of a phone without a card (or with a locked one) is not an error of the start-up
+                       drop=["cmdpublishsimownedandchanged.cpp"], extra=["toolchain/shims/custcmd_fix/cmdpublishsimownedandchanged.cpp"],
                        rom_data=["private\\10202be9\\2001d2aa.txt=baseline/symbian-2010/" + _SSM + "/systemstatereferenceplugins/custcmd/group/2001d2aa.txt"]),   # ssmcompatibility.iby
     "swppolicy_simstatus": dict(mmp=f"{_SSM}/systemstatereferenceplugins/custcmd/group/swppolicy_simstatus.mmp", rom="ssm.swp.policy.simstatus.dll", ssm=True),
     # the command lists (resources only) + the custom-command / utility plug-ins they name
