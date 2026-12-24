@@ -102,6 +102,8 @@ _ALF = "oss.FCL.sf.mw.uiaccelerator/uiacceltk/hitchcock/"
 # the LP64 FBSERV's shared-heap layout (pointer members in 8-byte slots: toolchain/shims/fntstr_sop64) -- the bin32 set
 _SOP64SH = (dict(incs_first=["toolchain/shims/fntstr_sop64", "toolchain/shims/fntstr_sop64/uc"], arm_incs_first=True,
                  defs=["__SOP64_LP64_SHARED__"]) if os.environ.get("SOP64_LP64_SHARED") == "1" else {})
+_BITGDI_FONT = dict(drop=["FONTBMP.CPP"], extra=["toolchain/shims/gdi_font/FONTBMP.CPP"])
+_DIRECTGDI_FONT = dict(drop=["directgdifont.cpp"], extra=["toolchain/shims/gdi_font/directgdifont.cpp"])
 # ... and the same layout as "<name>_sop64" twins, built in every 32-bit ARM build (so the published 32-bit layer carries
 # them): the 64-bit image's 32-bit library set stages each under its plain name
 _SOP64TWIN = dict(arm_only=True, arm32_only=True, incs_first=["toolchain/shims/fntstr_sop64", "toolchain/shims/fntstr_sop64/uc"],
@@ -205,12 +207,14 @@ COMPONENTS = {
                  # OURS: Cdsb.cpp with the flipped-surface HAL queries (a rotated DSA surface: pitch 2560, not the portrait 1472)
                  drop=["Cdsb.cpp"], extra=["toolchain/shims/scdv_cdsb/Cdsb.cpp"],
                  flags=["-iquote", _resolve_src(f"baseline/symbian-2010/{G}/graphicsdeviceinterface/screendriver/sgeneric"), "-iquote", _resolve_src(f"baseline/symbian-2010/{G}/graphicsdeviceinterface/screendriver/inc"), "-iquote", _resolve_src(f"baseline/symbian-2010/{G}/graphicsdeviceinterface/screendriver/sbit")]),
-    "bitgdi": dict(mmp=f"{G}/graphicsdeviceinterface/bitgdi/group/BITGDI.MMP", **_SOP64SH,
+    # OURS (bitgdi, bitgdi_nga, directgdi + their twins): a context's font used without a copy is not closed by the
+    # context's destructor (toolchain/shims/gdi_font)
+    "bitgdi": dict(mmp=f"{G}/graphicsdeviceinterface/bitgdi/group/BITGDI.MMP", **_SOP64SH, **_BITGDI_FONT,
                    rom="bitgdi.dll"),
     # window server CFbsScreenDevice::GetSurface / (Set)DeviceOrientation panic BITGDI 5 in the non-GCE one. Same
     # ordinals (the shared BITGDI2.DEF); staged as bitgdi.dll in an NGA=1 ROM (NGA_TWINS "bitgdi").
     "bitgdi_nga": dict(mmp=f"{G}/graphicsdeviceinterface/bitgdi/group/bitgdi_gce.mmp", nga=True,
-                       rom="bitgdi_nga.dll", rom_as="bitgdi.dll", **_SOP64SH),
+                       rom="bitgdi_nga.dll", rom_as="bitgdi.dll", **_SOP64SH, **_BITGDI_FONT),
     # the REAL software sgresource (RSgImage in shared chunks of the sgdevice LDD, which every board's kernel carries:
     # x86 xk_sgresource.cpp, ARM ekern_nga_glue.cpp), as the NGA twin below -- the null provider it replaces made
     # RSgDriver::Open answer KErrNotSupported, so no RSgImage (EGL pixmap surfaces, EGLImage) existed in a non-NGA image
@@ -323,7 +327,7 @@ COMPONENTS = {
                             "_Znwj", "_Znaj", "_ZdlPv", "_ZdaPv", "_ZdlPvj",
                             "_Znwm", "_Znam", "_ZdlPvm", "_ZdaPvm"],
                  **{"def": os.path.join(OS_ROOT, "src/phgl/gen/phgl.def")}),
-    "directgdi": dict(mmp=f"{G}/graphicsdeviceinterface/directgdi/group/directgdi.mmp", nga=True, **_SOP64SH),
+    "directgdi": dict(mmp=f"{G}/graphicsdeviceinterface/directgdi/group/directgdi.mmp", nga=True, **_SOP64SH, **_DIRECTGDI_FONT),
     "directgdiadapter": dict(
         mmp=f"{G}/graphicsdeviceinterface/directgdiadaptation/group/directgdiadapter_sw.mmp", nga=True,
         rom="directgdiadapter.dll", **{"def": f"{G}/graphicsdeviceinterface/directgdiinterface/eabi/directgdiadapteru.def"},
@@ -560,8 +564,8 @@ COMPONENTS = {
                       extra=["toolchain/shims/fntstr_sop64/gdi/FONT.CPP"], **_SOP64TWIN),   # CFont calls on an LP64 server font
     "fntstr_sop64": dict(mmp=f"{TXT}/fontservices/fontstore/group/FNTSTORE.MMP", **_SOP64TWIN),
     "fbscli_sop64": dict(mmp=f"{G}/fbs/fontandbitmapserver/group/FBSCLI.MMP", rtti=True, **_SOP64TWIN),
-    "bitgdi_sop64": dict(mmp=f"{G}/graphicsdeviceinterface/bitgdi/group/bitgdi_gce.mmp", nga=True, **_SOP64TWIN),
-    "directgdi_sop64": dict(mmp=f"{G}/graphicsdeviceinterface/directgdi/group/directgdi.mmp", nga=True, **_SOP64TWIN),
+    "bitgdi_sop64": dict(mmp=f"{G}/graphicsdeviceinterface/bitgdi/group/bitgdi_gce.mmp", nga=True, **_SOP64TWIN, **_BITGDI_FONT),
+    "directgdi_sop64": dict(mmp=f"{G}/graphicsdeviceinterface/directgdi/group/directgdi.mmp", nga=True, **_SOP64TWIN, **_DIRECTGDI_FONT),
     "aknskinsrv_sop64": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.uiresources/skins/AknSkins/group/AknSkinSrv.mmp",
                              arm_only=True, arm32_only=True, defs=["AKNS_TRACING_ENABLED_ERROR", "__SOP64_LP64_SHARED__"],
                              arm_flags=["-include", os.path.join(OS_ROOT, "toolchain/shims/aknskins_sop64/AknsSrvItemDef.h")],
