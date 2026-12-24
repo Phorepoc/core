@@ -1976,7 +1976,9 @@ COMPONENTS = {
     "amraudiorecordcontrollerplugin": dict(mmp="oss.FCL.sf.mw.mmmw/mmfenh/advancedaudiocontroller/audiocontrollerpluginsvariant/amraudiorecordcontroller/Group/AMRAudioRecordControllerPlugin.mmp",
                                            drop=["amraudiorecordcontrollerswencoder.cpp"],
                                            extra=["toolchain/shims/amrrecord_fix/AMRAudioRecordControllerSwEncoder.cpp"]),
-    "amraudioplaycontrollerplugin": dict(mmp="oss.FCL.sf.mw.mmmw/mmfenh/advancedaudiocontroller/audiocontrollerpluginsvariant/amraudioplaycontroller/Group/AMRAudioPlayControllerPlugin.mmp"),
+    "amraudioplaycontrollerplugin": dict(mmp="oss.FCL.sf.mw.mmmw/mmfenh/advancedaudiocontroller/audiocontrollerpluginsvariant/amraudioplaycontroller/Group/AMRAudioPlayControllerPlugin.mmp",
+                                         drop=["amraudioplaycontrollerswdecoder.cpp"],   # amrplay_fix: the end of a clip is played
+                                         extra=["toolchain/shims/amrplay_fix/AMRAudioPlayControllerSwDecoder.cpp"]),
     "ariamrnbencmmfcodec": dict(mmp="oss.FCL.sf.adapt.codecs.aricent/amrnb_enc/ariamrnbencmmfcodec/group/ariamrnbencmmfcodec.mmp", flags=["-ULOGLEVEL_LOW", "-DLOGLEVEL_NONE"]),
     "ariamrnbdecmmfcodec": dict(mmp="oss.FCL.sf.adapt.codecs.aricent/amrnb_dec/ariamrnbdecmmfcodec/group/ariamrnbdecmmfcodec.mmp", flags=["-ULOGLEVEL_LOW", "-DLOGLEVEL_NONE"]),
     "ariamrnbencwrapper": dict(mmp=os.path.join(OS_ROOT, "src/codecs/ariamrnbencwrapper/group/ariamrnbencwrapper.mmp"), flags=["-Dshr=amr_shr"]),   # OURS (opencore-amr); shr: an operator of the x86 assembler
