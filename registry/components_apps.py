@@ -80,7 +80,8 @@ COMPONENTS = {
     "mpxcommonplaybackview": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.musicplayer/mpxplugins/viewplugins/views/commonplaybackview/group/mpxcommonplaybackview.mmp",
                                 flags=["-I", os.path.join(SYMBIAN, "symbian-rcl3/oss.FCL.sf.os.devicesrv/devicesrv_plat/tv_out_config_api/inc")]),
     "mpxsqlitedbcommon": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.musicplayer/mpxplugins/serviceplugins/collectionplugins/mpxsqlitedbcommon/group/mpxsqlitedbcommon.mmp"),
-    "mpxsqlitedbplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.musicplayer/mpxplugins/serviceplugins/collectionplugins/mpxsqlitedbplugin/group/mpxsqlitedbplugin.mmp"),
+    "mpxsqlitedbplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.musicplayer/mpxplugins/serviceplugins/collectionplugins/mpxsqlitedbplugin/group/mpxsqlitedbplugin.mmp",
+                              drop=["mpxdbplugin.cpp"], extra=["toolchain/shims/mpxdb/mpxdbplugin_ph.cpp"]),
     "mpxinmemoryplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.musicplayer/mpxplugins/serviceplugins/collectionplugins/mpxinmemoryplugin/group/mpxinmemoryplugin.mmp"),
     "mpxlocalaudioplayback": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.musicplayer/mpxplugins/serviceplugins/playbackplugins/localaudio/group/mpxlocalaudioplayback.mmp"),
     "mpxm3uplaylistparsers": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.musicplayer/mpxplugins/serviceplugins/playlistplugins/m3uplaylistplugin/group/mpxm3uplaylistparsers.mmp"),
@@ -112,7 +113,8 @@ COMPONENTS = {
     "remconkeyeventconverter": dict(mmp="oss.FCL.sf.os.devicesrv/accessoryservices/accessoryremotecontrol/group/RemConKeyEventConverter.mmp"),
     # the Podcast collection plug-in: the harvester asks BOTH collections (music + podcast) for track counts; without it the podcast
     # collection id is 0 and the scan fails with -5 (the "Searching for music" note never ends)
-    "mpxsqlitepodcastdbplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.musicplayer/mpxplugins/serviceplugins/collectionplugins/mpxsqlitepodcastdbplugin/group/mpxsqlitepodcastdbplugin.mmp"),
+    "mpxsqlitepodcastdbplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.musicplayer/mpxplugins/serviceplugins/collectionplugins/mpxsqlitepodcastdbplugin/group/mpxsqlitepodcastdbplugin.mmp",
+                                     drop=["mpxpodcastdbplugin.cpp"], extra=["toolchain/shims/mpxdb/mpxpodcastdbplugin_ph.cpp"]),
     # --- Video Player (app.videoplayer, master == the S^3 Avkon app: no Qt), playback plug-in over MMF (-> phevidctl)
     "mpxvideoplayer": dict(mmp="oss.FCL.sf.app.videoplayer/videoplayerapp/mpxvideoplayer/group/mpxvideoplayer.mmp", flags=_VP_INC, rsc_incs=["baseline/symbian-2010/oss.FCL.sf.app.videoplayer/videoplayerapp/mpxvideoplayer/loc"]),
     "lwplayer": dict(mmp="oss.FCL.sf.app.videoplayer/videoplayerapp/lwplayer/group/lwplayer.mmp", flags=_VP_INC, rsc_incs=["baseline/symbian-2010/oss.FCL.sf.app.videoplayer/videoplayerapp/lwplayer/loc"]),
