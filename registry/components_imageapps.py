@@ -20,7 +20,7 @@ for _d in ("group", "Common/Inc", "Common/inc", "EngInc", "IEBgps/inc", "IEBgpCl
 
 # Photo Browser's own registration lists no data types, so it is no candidate of Default applications > View images and File Manager
 # cannot hand it a picture. Its registration source is swapped for our patched copy (os/src/imageapps/PhotoBrowser_reg.rss: the JPEG
-# types at High priority) through the build's rss_delta; the original's directory stays on the include path. Nothing is written into
+# types at Normal priority, below the image viewer of Photos) through the build's rss_delta; the original's directory stays on the include path. Nothing is written into
 # the Symbian source tree (read-only in CI: the earlier rewritten Imagic_phe.mmp beside the original never existed there).
 _PB_MMP = _PB + "group/Imagic.mmp"
 

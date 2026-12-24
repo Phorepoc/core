@@ -33,11 +33,11 @@ RESOURCE APP_REGISTRATION_INFO
   embeddability=KAppNotEmbeddable;
   newfile=KAppDoesNotSupportNewFile;
   // PHOREPOC PATCH (not in the 2010 release): the image types Photo Browser can open, so it is a candidate of the Default applications
-  // "View images" task, and (High priority, the original app) the factory default for them
+  // "View images" task. Normal priority: the image viewer of Photos (glxivwr, High) is the factory default
   datatype_list =
     {
-    DATATYPE { priority = EDataTypePriorityHigh; type = "image/jpeg"; },
-    DATATYPE { priority = EDataTypePriorityHigh; type = "image/jpg"; }
+    DATATYPE { priority = EDataTypePriorityNormal; type = "image/jpeg"; },
+    DATATYPE { priority = EDataTypePriorityNormal; type = "image/jpg"; }
     };
   }
 
