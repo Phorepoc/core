@@ -97,7 +97,7 @@ void CHttpClientHandler::ConstructL()
 	TBool hasValue = connInfo.Property(stringPool.StringF(HTTP::ESessionClosing, iStringTable), value);
 	if( hasValue && value.Type() == THTTPHdrVal::KTIntVal )  
 		{
-		iSessionClosingPtr = reinterpret_cast<TBool*>(value.Int());
+		iSessionClosingPtr = (TBool*)PHE_WSP(value.Int());
 		}
 	else
 		{
