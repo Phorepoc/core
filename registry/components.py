@@ -2265,7 +2265,9 @@ COMPONENTS = {
     "browsertelservice": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.web/browserutilities/browsertelservice/group/BrowserTelService.mmp"),   # <- schemedispatcher (tel:, wtai:)
     # resolved by the S60 MCPR + MPM; plain Symbian ESOCK picked IAP 0 -> TierManagerUtils 4
     "mpmclient": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.ipconnmgmt/bearermanagement/mpm/group/mpmclient.mmp"),   # the Mobility Policy Manager client
-    "mpmserver": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.ipconnmgmt/bearermanagement/mpm/group/mpmserver.mmp"),   # MPM: picks the IAP for a TExtendedConnPref/SNAP
+    "mpmserver": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.ipconnmgmt/bearermanagement/mpm/group/mpmserver.mmp",
+                      # corrected copy (mpm_wired): a request that allows WLAN, 3G and LAN no longer rules out the wired access points
+                      drop=["mpmserversession.cpp"], extra=["toolchain/shims/mpm_wired/mpmserversession.cpp"]),   # MPM: picks the IAP for a TExtendedConnPref/SNAP
     "mpmdefaultconnectionclient": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.ipconnmgmt/bearermanagement/mpm/group/mpmdefaultconnectionclient.mmp"),   # MPM default-connection client
     "s60mcpr": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.ipconnmgmt/bearermanagement/S60MCPR/group/s60mcpr.mmp"),   # the S60 network-tier MCPR (ECom): hands selection to MPM
     "extendedconnpref": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.ipconnmgmt/bearermanagement/extendedconnpref/group/extendedconnpref.mmp"),   # <- connectionmanager (TExtendedConnPref)
