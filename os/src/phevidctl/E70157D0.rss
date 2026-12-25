@@ -23,6 +23,17 @@ RESOURCE REGISTRY_INFO theInfo
                     display_name = "Phorepoc MP4 video play controller";
                     default_data = "0xE70157D2";
                     opaque_data = "<s>Symbian<i>0x101F5D08<i>0x101F5D07<p>0x10273809<a>0x1000000<t>0x20000<d>";
+                    },
+                // the same controller under the number of the Helix engine, whose source was never released: the release's
+                // Videos program opens that number directly (mpxvideoplayerutility.cpp OpenControllerL). No formats here, so
+                // a selection by file finds the entry above only.
+                IMPLEMENTATION_INFO
+                    {
+                    implementation_uid = 0x101F8514;
+                    version_no = 1;
+                    display_name = "Phorepoc MP4 video play controller";
+                    default_data = "";
+                    opaque_data = "<s>Symbian<i>0x101F5D08<i>0x101F5D07<a>0x1000000<t>0x20000<d>";
                     }
                 };
             },

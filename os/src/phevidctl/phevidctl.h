@@ -15,8 +15,9 @@
 // Audio: the AAC track (mp4a/esds) is decoded by pheffmpeg.dll (LGPL FFmpeg, a separate replaceable DLL loaded with RLibrary;
 //   missing/failed = video only) to PCM16 and played through the CMMFDevSound of the client's audio output sink (as AviPlayController);
 //   DevSound's play position is the master clock that paces the pictures. GetAudioEnabled = the file has usable AAC audio.
-// Deliberately not (yet): audio volume / balance custom commands, seeking / pause, graphics surfaces
-// (CVideoPlayerUtility2 / MMMFVideoPlaySurfaceSupport), MPEG-4 / H.263 / MPEG-2-in-MP4, fragmented files.
+// Pictures go to the client's direct screen access region, or, when the client called UseSurfaces
+//   (CVideoPlayerUtility2, the Videos program), to a graphics surface it shows behind its window (vidsurface.h).
+// Deliberately not (yet): audio volume / balance custom commands, MPEG-4 / H.263 / MPEG-2-in-MP4, fragmented files.
 //
 // Test hook: custom command interface 0xE70157D5 (phevidtest uses CVideoPlayerUtility::CustomCommandSync):
 //   EPheVidGetStats  -> TPheVidStats;   EPheVidSetBench (data1 = TInt 0/1): decode + count only (no timing, no drawing).
@@ -26,6 +27,7 @@
 #include <e32std.h>
 
 const TInt KPheVidCtlImplUid = 0xE70157D1;		// the controller (dll UID3 0xE70157D0)
+const TInt KHelixCtlImplUid = 0x101F8514;		// the same under the Helix engine's number, which the Videos program opens
 const TInt KPheVidCtlMp4FormatUid = 0xE70157D2;	// format plug-in entries: .mp4 / .m4v
 const TInt KPheVidCtl3gpFormatUid = 0xE70157D3;	// .3gp / .3g2
 const TUid KPheVidCtlCmdIf = {0xE70157D5};

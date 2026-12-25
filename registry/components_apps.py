@@ -137,8 +137,11 @@ COMPONENTS = {
     # --- Video Player (app.videoplayer, master == the S^3 Avkon app: no Qt), playback plug-in over MMF (-> phevidctl)
     "mpxvideoplayer": dict(mmp="oss.FCL.sf.app.videoplayer/videoplayerapp/mpxvideoplayer/group/mpxvideoplayer.mmp", flags=_VP_INC, rsc_incs=["baseline/symbian-2010/oss.FCL.sf.app.videoplayer/videoplayerapp/mpxvideoplayer/loc"]),
     "lwplayer": dict(mmp="oss.FCL.sf.app.videoplayer/videoplayerapp/lwplayer/group/lwplayer.mmp", flags=_VP_INC, rsc_incs=["baseline/symbian-2010/oss.FCL.sf.app.videoplayer/videoplayerapp/lwplayer/loc"]),
-    "mpxvideohelixplayback": dict(mmp="oss.FCL.sf.app.videoplayer/videoplayback/videohelix/group/mpxvideohelixplayback.mmp", flags=_VP_INC),
-    "mpxvideoplaybackviews": dict(mmp="oss.FCL.sf.app.videoplayer/videoplayback/videoplaybackviews/group/mpxvideoplaybackviews.mmp", flags=_VP_INC, rsc_incs=["baseline/symbian-2010/oss.FCL.sf.app.videoplayer/videoplayback/videoplaybackviews/loc"]),
+    # SYMBIAN_BUILD_GCE: films on a graphics surface behind the player's window, the only way the release's view can show one
+    "mpxvideohelixplayback": dict(mmp="oss.FCL.sf.app.videoplayer/videoplayback/videohelix/group/mpxvideohelixplayback.mmp", flags=_VP_INC + ["-DSYMBIAN_BUILD_GCE"]),
+    "mpxvideoplaybackviews": dict(mmp="oss.FCL.sf.app.videoplayer/videoplayback/videoplaybackviews/group/mpxvideoplaybackviews.mmp", flags=_VP_INC, rsc_incs=["baseline/symbian-2010/oss.FCL.sf.app.videoplayer/videoplayback/videoplaybackviews/loc"],
+                                  # the text for a film that cannot be played names the codec pack
+                                  rss_delta={"mpxvideoplaybackviews.rss": "toolchain/shims/mpxvideoviews_rss/mpxvideoplaybackviews.rss"}),
     "mpxvideoplaybackcontrols": dict(mmp="oss.FCL.sf.app.videoplayer/videoplayback/videoplaybackcontrols/group/mpxvideoplaybackcontrols.mmp", flags=_VP_INC, rsc_incs=["baseline/symbian-2010/oss.FCL.sf.app.videoplayer/videoplayback/videoplaybackcontrols/loc"]),
     "mpxvideoplaybackviewplugin": dict(mmp="oss.FCL.sf.app.videoplayer/videoplayback/videoplaybackviewplugin/group/mpxvideoplaybackviewplugin.mmp", flags=_VP_INC),
     "mpfiledetailsdialog": dict(mmp="oss.FCL.sf.app.videoplayer/filedetails/filedetailsdialog/group/MPFileDlg.mmp", flags=_VP_INC, rsc_incs=["baseline/symbian-2010/oss.FCL.sf.app.videoplayer/filedetails/filedetailsdialog/loc"]),

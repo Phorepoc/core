@@ -1265,6 +1265,51 @@ void CWsRedrawMsgWindow::ClientExposing()
 	Invalidate();
 	}
 
+// Phorepoc: ETrue if the stored drawing commands start with a clear to alpha 0 in write-alpha mode.
+static TBool PhStartsWithClear(const CBufSeg* aCmds)
+	{
+	if (aCmds)
+		{
+		TBool writeAlpha = EFalse, brushClear = EFalse;
+		TWsCmdHeaderBase header;
+		const TInt length = aCmds->Size();
+		for (TInt pos = 0; pos + (TInt)sizeof(header) <= length; pos += header.iCmdLength)
+			{
+			aCmds->Read(pos, &header, sizeof(header));
+			pos += sizeof(header);
+			if (header.iOpcode == EWsStoreAllGcAttributes)
+				{
+				if (header.iCmdLength < 2)
+					continue;
+				TUint8 mode = 0, alpha = 0;
+				aCmds->Read(pos, &mode, 1);
+				aCmds->Read(pos + header.iCmdLength - 2, &alpha, 1);
+				writeAlpha = (mode == CGraphicsContext::EDrawModeWriteAlpha);
+				brushClear = (alpha == 0);
+				continue;
+				}
+			if (header.iOpcode == EWsStoreClippingRegion)
+				continue;
+			const TInt opcode = header.iOpcode & ~EWsGcOpFlagDrawOp;
+			if (opcode == EWsGcOpSetDrawMode && header.iCmdLength >= (TInt)sizeof(TUint))
+				{
+				TUint mode = 0;
+				aCmds->Read(pos, &mode, sizeof(mode));
+				writeAlpha = (mode == CGraphicsContext::EDrawModeWriteAlpha);
+				}
+			else if (opcode == EWsGcOpSetBrushColor && header.iCmdLength >= (TInt)sizeof(TRgb))
+				{
+				TRgb color;
+				aCmds->Read(pos, &color, sizeof(color));
+				brushClear = (color.Alpha() == 0);
+				}
+			else if (header.iOpcode & EWsGcOpFlagDrawOp)
+				return writeAlpha && brushClear && (opcode == EWsGcOpClear || opcode == EWsGcOpClearRect || opcode == EWsGcOpDrawRect);
+			}
+		}
+	return EFalse;
+	}
+
 /*------------------------------------------------------------------------------
   Description: If a complete set of drawing commands have been stored
                this method attempts to draw ALL the commands via DrawCommandsL().
@@ -1283,7 +1328,16 @@ void CWsRedrawMsgWindow::DrawWindow()
 		// start-up picture's background colour; a colour the program has set itself stays.
 		const TRgb back = iBackColor;
 		const TInt count = iRedrawSegments.Count();
-		if (back == KRgbWhite && !HasElement() && (count == 0 || (count == 1 && iRedrawSegments[0]->iRedrawSegmentType == ESegmentTypePendingRedraw)))
+		// Phorepoc: a window whose drawing begins with a clear to transparent has no background left on a device. That clear is
+		// skipped below (one buffer for all windows), so the background must not be filled in the first place: the video
+		// player's controls, which never set a colour, were white blocks over the film.
+		TInt clears = 0;
+		if (!HasElement() && PhClassicUi() && CliWin()->HasAlpha())
+			while (clears < count && PhStartsWithClear(iRedrawSegments[clears]->iDrawCommands))
+				++clears;
+		if (count > 0 && clears == count)
+			iBackColor = TRgb(0, 0, 0, 0);
+		else if (back == KRgbWhite && !HasElement() && (count == 0 || (count == 1 && iRedrawSegments[0]->iRedrawSegmentType == ESegmentTypePendingRedraw)))
 			iBackColor = TRgb(0x0b, 0x0d, 0x10);
 		DrawBackgroundColor(*iRedrawRegion,(iFlags&EBackgroundClear)!=0);
 		iBackColor = back;

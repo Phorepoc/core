@@ -99,6 +99,7 @@ private:
 	TSize iSize;
 	};
 
+const TInt KMaxSurfaceWindows = 16;	// windows with a surface behind them (a film, a game), all groups together
 const TInt KMaxGroups = 128;	// a booted S60 UI already holds ~30 groups: the 33rd (an app opened later, e.g. the browser) went untracked and never showed
 const TInt KMaxTiles = 2;
 
@@ -290,6 +291,7 @@ private:
 	void RequestFocus(const MWsWindowTreeNode* aGroupNode);
 	static TInt FocusThread(TAny* aSelf);
 	TGroup* GroupOfTop(const MWsWindowTreeNode& aNode, TInt& aTop);
+	void OpenSurfaces(const TGroup& aGroup, const TRegion& aShown);
 private:
 	// pointer + focus (tiling)
 	MWsScreenRedraw* iRedraw;
@@ -329,6 +331,8 @@ private:
 	TInt iTargets;
 private:
 	TGroup iGroups[KMaxGroups];
+	const MWsWindowTreeNode* iSurfaceNode[KMaxSurfaceWindows];	// the windows that got a surface (ElementAdded)
+	TInt iSurfaceNodes;
 	TInt iCount;
 	const MWsWindowTreeNode* iDrawing;		// the window inside a redraw bracket (NULL outside)
 	TUint32 iFrames, iFramesLogged;
@@ -1143,6 +1147,8 @@ void CPheCompStage::Compose(TRequestStatus* aFinished)
 									shown.SubRect(fg->Placed(fg->iTop[t2].iRect));
 			if (!shown.IsEmpty() && !shown.CheckError())
 				{
+				if (iSurfaceNodes && !tiling)
+					OpenSurfaces(*g, shown);
 				iNextGc->SetClippingRegion(shown);
 				if (g->Scaled() && g->iAppSize.iWidth)
 					iSources->DrawResource(g->iSource, g->Placed(TRect(g->iAppSize)), TRect(g->iAppSize));
@@ -1289,6 +1295,9 @@ void CPheCompStage::NodeCreated(const MWsWindowTreeNode& aNode, const MWsWindowT
 void CPheCompStage::NodeReleased(const MWsWindowTreeNode& aNode)
 	{
 	iFull = ETrue;
+	for (TInt s = iSurfaceNodes - 1; s >= 0; --s)
+		if (iSurfaceNode[s] == &aNode)
+			iSurfaceNode[s] = iSurfaceNode[--iSurfaceNodes];
 	if (iDrawing == &aNode)
 		iDrawing = NULL;
 	TInt top;
@@ -1444,6 +1453,48 @@ void CPheCompStage::ElementAdded(const MWsWindowTreeNode& aNode, const MWsElemen
 	{
 	if (TGroup* g = Group(GroupOf(aNode)))
 		RDebug::Printf("PH: [phecomp] group %d: a surface element (background surface)", g->iId);
+	iFull = ETrue;
+	for (TInt s = 0; s < iSurfaceNodes; ++s)
+		if (iSurfaceNode[s] == &aNode)
+			return;
+	if (iSurfaceNodes < KMaxSurfaceWindows)
+		iSurfaceNode[iSurfaceNodes++] = &aNode;
+	else
+		RDebug::Printf("PH: [phecomp] more than %d windows with a surface: this one is not shown", KMaxSurfaceWindows);
+	}
+
+// A surface lies below the picture this stage makes and shows where that picture is transparent. The window server leaves a hole in
+// the group's image there, but the image is drawn over an opaque black base and the groups behind: before a group is drawn the
+// place of its surface windows is made transparent. (A window whose surface was taken away again paints itself, which fills it.)
+void CPheCompStage::OpenSurfaces(const TGroup& aGroup, const TRegion& aShown)
+	{
+	for (TInt s = 0; s < iSurfaceNodes; ++s)
+		{
+		const MWsWindowTreeNode* top = iSurfaceNode[s];
+		if (GroupOf(*top) != aGroup.iNode || !top->Window())
+			continue;
+		const TRect rect = top->Window()->AbsRect();
+		while (top->ParentNode() && top->ParentNode() != aGroup.iNode)
+			top = top->ParentNode();
+		TBool visible = EFalse;
+		for (TInt t = 0; t < aGroup.iTops && !visible; ++t)
+			visible = aGroup.iTop[t].iNode == top && aGroup.iTop[t].iShown;
+		if (!visible)
+			continue;
+		RRegion hole;
+		hole.Copy(aShown);
+		hole.ClipRect(aGroup.Placed(rect));
+		if (!hole.IsEmpty() && !hole.CheckError())
+			{
+			iNextGc->SetClippingRegion(hole);
+			iNextGc->SetDrawMode(MWsGraphicsContext::EDrawModeWriteAlpha);
+			iNextGc->SetBrushStyle(MWsGraphicsContext::ESolidBrush);
+			iNextGc->SetBrushColor(TRgb(0, 0, 0, 0));
+			iNextGc->Clear();
+			iNextGc->SetDrawMode(MWsGraphicsContext::EDrawModePEN);
+			}
+		hole.Close();
+		}
 	}
 
 void CPheCompStage::WindowGroupChained(const MWsWindowTreeNode& aParent, const MWsWindowTreeNode& aChild)

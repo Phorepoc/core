@@ -13,10 +13,10 @@ OS_LAYER_SYSTEMINCLUDE_SYMBIAN
 OS_LAYER_LIBC_SYSTEMINCLUDE
 USERINCLUDE		. ../phorepoc/inc
 SOURCEPATH		.
-SOURCE			phevidctl.cpp mp4demux.cpp
+SOURCE			phevidctl.cpp mp4demux.cpp vidsurface.cpp
 
 START RESOURCE	E70157D0.rss
 TARGET			phevidctl.rsc
 END
 
-LIBRARY			euser.lib hal.lib mmfserverbaseclasses.lib mmfcontrollerframework.lib mmfstandardcustomcommands.lib devvideo.lib ws32.lib gdi.lib scdv.lib  mmfdevsound.lib hal.lib
+LIBRARY			euser.lib hal.lib mmfserverbaseclasses.lib mmfcontrollerframework.lib mmfstandardcustomcommands.lib devvideo.lib ws32.lib gdi.lib scdv.lib  mmfdevsound.lib surfacemanager.lib surfaceupdateclient.lib

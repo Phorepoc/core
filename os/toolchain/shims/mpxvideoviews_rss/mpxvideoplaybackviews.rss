@@ -1,0 +1,323 @@
+/*
+* Copyright (c) 2008 Nokia Corporation and/or its subsidiary(-ies).
+* All rights reserved.
+* This component and the accompanying materials are made available
+* under the terms of "Eclipse Public License v1.0"
+* which accompanies this distribution, and is available
+* at the URL "http://www.eclipse.org/legal/epl-v10.html".
+*
+* Initial Contributors:
+* Nokia Corporation - initial contribution.
+*
+* Contributors:
+*
+* Description:  Resource definitions for project mpxvideoplaybackviews
+*
+*/
+
+// Version : %version: 8 %
+
+
+// RESOURCE NAME IDENTIFIER
+NAME    MVPV // 4 letter ID
+
+// INCLUDES
+#include <avkon.rsg>
+#include <avkon.rh>
+#include <avkon.loc>
+#include <eikon.rh>
+#include <avkon.mbg>
+#include <bldvariant.hrh>
+#include <mpxvideoplaybackviews.loc>
+
+// Phorepoc: shown for a damaged film and for one without a decoder. The decoders are an optional package here.
+#undef qtn_mpx_video_invalid_clip
+#define qtn_mpx_video_invalid_clip "Unable to play this video. More video formats: install the codec pack from Catalogue."
+
+#include "mpxcommonvideoplaybackview.hrh"
+
+//  CONSTANTS
+
+// RESOURCE IDENTIFIER
+RESOURCE RSS_SIGNATURE { }
+
+RESOURCE TBUF
+{
+    buf = "";
+}
+
+// -------------------------------------------------------------------------------------------------
+//
+//    r_mpx_video_playback_view_menu
+//
+// -------------------------------------------------------------------------------------------------
+//
+RESOURCE MENU_PANE r_mpx_video_playback_view_menu
+{
+    items=
+    {
+        MENU_ITEM
+        {
+            command = EMPXPbvCmdChangeAspectRatio;
+            txt = qtn_mpx_video_option_change_asp_ratio;
+            cascade = r_mpx_aspectratio_cascade;
+        },
+        MENU_ITEM
+        {
+             command = EMPXPbvCmdShowFileDetails;
+             txt = qtn_mpx_video_option_show_file_details;
+        },
+        MENU_ITEM
+        {
+            command = EAknCmdExit;
+            txt = qtn_options_exit;
+        }
+    };
+}
+
+//--------------------------------------------------------------------------------------------------
+//
+//    r_mpx_aspectratio_cascade
+//
+//--------------------------------------------------------------------------------------------------
+//
+RESOURCE MENU_PANE r_mpx_aspectratio_cascade
+{
+    items =
+    {
+        MENU_ITEM
+        {
+            command = EMPXPbvCmdNaturalAspectRatio;
+            txt = qtn_mpx_video_aspect_ratio_natural;
+        },
+        MENU_ITEM
+        {
+            command = EMPXPbvCmdStretchAspectRatio;
+            txt = qtn_mpx_video_aspect_ratio_stretch;
+        },
+        MENU_ITEM
+        {
+            command = EMPXPbvCmdZoomAspectRatio;
+            txt = qtn_mpx_video_aspect_ratio_zoom;
+        }
+    };
+}
+
+
+// -------------------------------------------------------------------------------------------------
+//
+//    r_mpx_video_playback_view_menubar
+//
+// -------------------------------------------------------------------------------------------------
+//
+RESOURCE MENU_BAR r_mpx_video_playback_view_menubar
+{
+    titles =
+    {
+        MENU_TITLE
+        {
+            menu_pane = r_mpx_video_playback_view_menu;
+        }
+    };
+}
+
+// -------------------------------------------------------------------------------------------------
+//
+//    r_mpx_video_playback_view
+//
+// -------------------------------------------------------------------------------------------------
+//
+RESOURCE AVKON_VIEW r_mpx_video_playback_view
+{
+    menubar = r_mpx_video_playback_view_menubar;
+}
+
+// -------------------------------------------------------------------------------------------------
+//
+//    r_mpx_video_playback_view_fake_sk_details
+//    Fake Soft Key label: Option
+//
+// -------------------------------------------------------------------------------------------------
+//
+RESOURCE TBUF r_mpx_video_playback_view_fake_sk_details
+{
+    buf = text_softkey_details;
+}
+
+// -------------------------------------------------------------------------------------------------
+//
+//    r_mpx_video_playback_view_fake_sk_back
+//    Fake Soft Key label: back
+//
+// -------------------------------------------------------------------------------------------------
+//
+RESOURCE TBUF r_mpx_video_playback_view_fake_sk_back
+{
+    buf = text_softkey_back;
+}
+
+// -------------------------------------------------------------------------------------------------
+//
+//    r_mpx_video_playback_view_fake_sk_cancel
+//    Fake Soft Key label: cancel
+//
+// -------------------------------------------------------------------------------------------------
+//
+RESOURCE TBUF r_mpx_video_playback_view_fake_sk_cancel
+{
+    buf = text_softkey_cancel;
+}
+
+// -------------------------------------------------------------------------------------------------
+//
+//    r_mpx_video_pdl_all_content_played_msg
+//
+// -------------------------------------------------------------------------------------------------
+//
+RESOURCE TBUF r_mpx_video_pdl_all_content_played_msg
+{
+    buf = qtn_mpx_video_pdl_played_all_dl_resume;
+}
+
+// -------------------------------------------------------------------------------------------------
+//
+//    r_mpx_video_pdl_wait_dl_complete_msg
+//
+// -------------------------------------------------------------------------------------------------
+//
+RESOURCE TBUF r_mpx_video_pdl_wait_dl_complete_msg
+{
+    buf = qtn_mpx_video_pdl_wait_download_complete;
+}
+
+// -------------------------------------------------------------------------------------------------
+//
+//    r_mpx_pdl_more_data_needed_msg
+//
+// -------------------------------------------------------------------------------------------------
+//
+RESOURCE TBUF r_mpx_pdl_more_data_needed_msg
+{
+    buf = qtn_mpx_video_pdl_more_data_needed;
+}
+// -------------------------------------------------------------------------------------------------
+//
+//    r_mpx_could_not_connect
+//
+// -------------------------------------------------------------------------------------------------
+//
+RESOURCE TBUF r_mpx_could_not_connect
+{
+    buf = qtn_mpx_video_unable_to_connect;
+}
+
+// -------------------------------------------------------------------------------------------------
+//
+//    r_mpx_video_invalid_clip
+//
+// -------------------------------------------------------------------------------------------------
+//
+RESOURCE TBUF r_mpx_video_invalid_clip
+{
+    buf = qtn_mpx_video_invalid_clip;
+}
+// -------------------------------------------------------------------------------------------------
+//
+//    r_mpx_low_bandwidth
+//
+// -------------------------------------------------------------------------------------------------
+//
+RESOURCE TBUF r_mpx_low_bandwidth
+{
+    buf = qtn_mpx_video_not_enough_bw;
+}
+
+// -------------------------------------------------------------------------------------------------
+//
+//    r_mpx_clip_not_found_in_server
+//
+// -------------------------------------------------------------------------------------------------
+//
+RESOURCE TBUF r_mpx_clip_not_found_in_server
+{
+    buf = qtn_mpx_video_file_not_found;
+}
+
+// -------------------------------------------------------------------------------------------------
+//
+//    r_mpx_invalid_url
+//
+// -------------------------------------------------------------------------------------------------
+//
+RESOURCE TBUF r_mpx_invalid_url
+{
+    buf = qtn_mpx_video_invalid_url;
+}
+
+// -------------------------------------------------------------------------------------------------
+//
+//    r_mpx_in_connection_timeout
+//
+// -------------------------------------------------------------------------------------------------
+//
+RESOURCE TBUF r_mpx_in_connection_timeout
+{
+    buf = qtn_mpx_video_connection_timeout;
+}
+
+// -------------------------------------------------------------------------------------------------
+//
+//    r_mpx_resource_lost
+//
+// -------------------------------------------------------------------------------------------------
+//
+RESOURCE TBUF r_mpx_resource_lost
+{
+    buf = qtn_mpx_video_resource_lost;
+}
+
+// -------------------------------------------------------------------------------------------------
+//
+//    r_mpx_video_call_ongoing
+//
+// -------------------------------------------------------------------------------------------------
+//
+RESOURCE TBUF r_mpx_video_call_ongoing
+{
+    buf = qtn_mpx_video_call_ongoing;
+}
+
+// -------------------------------------------------------------------------------------------------
+//
+//    r_mpx_video_drm_no_tv_out
+//
+// -------------------------------------------------------------------------------------------------
+//
+RESOURCE TBUF r_mpx_video_drm_no_tv_out
+{
+    buf = qtn_mpx_video_drm_no_tvout;
+}
+
+// -------------------------------------------------------------------------------------------------
+//
+//    r_mpx_video_play_over_2g_during_voice_call
+//
+// -------------------------------------------------------------------------------------------------
+//
+RESOURCE TBUF r_mpx_video_play_over_2g_during_voice_call
+{
+    buf = qtn_mpx_video_play_over_2g_during_voice_call;
+}
+
+//----------------------------------------------------
+//
+//    r_mpx_drm_rights_missing
+//
+//----------------------------------------------------
+//
+RESOURCE TBUF r_mpx_drm_rights_missing
+{
+    buf = qtn_mpx_video_drm_no_rights;
+}
+
+// EOF

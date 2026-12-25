@@ -24,12 +24,14 @@
 #include <mmf/common/mmfstandardcustomcommands.h>
 #include <mmf/common/mmfstandardcustomcommandsenums.h>
 #include <mmf/devvideo/devvideoplay.h>
+#include <mmf/common/mmfvideosurfacecustomcommands.h>
 #include <mmf/server/mmfaudiooutput.h>
 #include <mmf/server/sounddevice.h>
 #include <hal.h>
 
 #include "phevidctl.h"
 #include "mp4demux.h"
+#include "vidsurface.h"
 #include "rphedeov.h"		// the display's video plane (src/phorepoc/inc): used when the board's kernel has one
 
 _LIT8(KMimeH264, "video/H264");
@@ -85,6 +87,8 @@ class CPheVidCtl : public CMMFController,
 				   public MMMFVideoPlayControllerCustomCommandImplementor,
 				   public MMMFVideoControllerCustomCommandImplementor,
 				   public MMMFVideoSetInitScreenCustomCommandImplementor,
+				   public MMMFVideoPlaySurfaceSupportCustomCommandImplementor,
+				   public MMMFAudioPlayDeviceCustomCommandImplementor,
 				   public MMMFDevVideoPlayObserver,
 				   public MDevSoundObserver
 	{
@@ -140,6 +144,19 @@ public:
 	// MMMFVideoSetInitScreenCustomCommandImplementor
 	void MvsdSetInitScreenNumber(TInt aScreenNumber);
 
+	// MMMFVideoPlaySurfaceSupportCustomCommandImplementor
+	void MvpssUseSurfacesL();
+	void MvpssGetSurfaceParametersL(TSurfaceId& aSurfaceId, TRect& aCropRect, TVideoAspectRatio& aPixelAspectRatio);
+	void MvpssSurfaceRemovedL(const TSurfaceId& aSurfaceId);
+
+	// MMMFAudioPlayDeviceCustomCommandImplementor
+	void MapdSetVolumeL(TInt aVolume);
+	void MapdGetMaxVolumeL(TInt& aMaxVolume);
+	void MapdGetVolumeL(TInt& aVolume);
+	void MapdSetVolumeRampL(const TTimeIntervalMicroSeconds& aRampDuration);
+	void MapdSetBalanceL(TInt aBalance);
+	void MapdGetBalanceL(TInt& aBalance);
+
 	// MMMFDevVideoPlayObserver
 	void MdvpoNewBuffers();
 	void MdvpoReturnPicture(TVideoPicture* aPicture);
@@ -194,6 +211,13 @@ private:
 	static int ReadCb(void* aCtx, uint64_t aPos, uint8_t* aDst, uint32_t aLen);
 	static bool SampleCb(void* aCtx, const mp4::TSample& aSample);
 	void PrepareL();
+	void PrepareVideoL();
+	void StopVideo();
+	void StartStream();
+	void BeginAudio(TInt64 aPosUs);
+	void Suspend();
+	void SeekStartFailed(TInt aError);
+	static TInt StarterCb(TAny* aSelf);
 	void SendEvent(TUid aType, TInt aError);
 	void CompleteInit(TInt aError);
 	void Feed();
@@ -205,6 +229,11 @@ private:
 	void Pump();
 	TBool PresentOne();
 	TBool Draw(const TVideoPicture& aPic);
+	TBool DrawSurface(const TVideoPicture& aPic);
+	TBool MakeScratch(TInt aPitch, TInt aDestWidth, const TRect& aCrop);
+	void ConvertRect(const TPictureData& aData, const TRect& aCrop, const TRect& aDest, const TRect& aPart, TUint8* aOut, TInt aLinePitch, TInt aBytes);
+	void OpenSurface();
+	void CloseSurface();
 	void PrimeBitmap();
 	TBool OverlayShow(const TVideoPicture& aPic, const TRect& aCrop, const TRect& aDest);
 	void OverlayOff();
@@ -220,7 +249,7 @@ private:
 	void PrepareAudioL();
 	void CloseAac();
 	void TryCompleteInit();
-	void StartAudioL();
+	void StartAudioL(TInt64 aPosUs);
 	void StopAudio();
 	void AudioFailed(TInt aError);
 	TInt FillPcmL(TDes8& aDst, TBool& aLast);
@@ -284,6 +313,15 @@ private:
 	TInt iScreenNumber;
 	CAsyncCallBack* iFeeder;
 	CAsyncCallBack* iFinisher;
+	// pause and seek. A pause keeps the decoder and the pictures it already handed out; the sound starts again where the film
+	// stopped. A seek restarts the decoder at the key picture before the target and shows nothing until the target is reached.
+	CAsyncCallBack* iStarter;		// starts the stream once a seek's decoder is ready
+	TInt64 iStartUs;				// where the stream starts (film time; the first picture is 0)
+	TInt64 iAudBaseUs;				// the film time at which the sound was started
+	TBool iPaused;					// stopped in the film: Play goes on from here
+	TBool iSeekInit;				// the decoder is being restarted for a seek
+	TBool iPlayAfterSeek;			// ... and then plays on; else it shows the picture at the target and stays paused
+	TBool iShowOne;
 	// pictures
 	TVideoPicture* iQ[KQueue];
 	TInt iQHead, iQCount;
@@ -296,6 +334,8 @@ private:
 	TRect iScreenRect, iClipRect;
 	RRegion iDisplayRegion, iDerived;
 	TBool iDsaOn;
+	TBool iUseSurface;				// the client shows a graphics surface: no direct screen access
+	TVidSurface iSurface;
 	CDirectScreenBitmap* iBmp;
 	TRect iBmpRect;
 	HBufC8* iRowY;
@@ -350,11 +390,20 @@ void CPheVidCtl::ConstructL()
 	CleanupStack::PushL(p3);
 	AddCustomCommandParserL(*p3);
 	CleanupStack::Pop(p3);
+	CMMFVideoPlaySurfaceSupportCustomCommandParser* p4 = CMMFVideoPlaySurfaceSupportCustomCommandParser::NewL(*this);
+	CleanupStack::PushL(p4);
+	AddCustomCommandParserL(*p4);
+	CleanupStack::Pop(p4);
+	CMMFAudioPlayDeviceCustomCommandParser* p5 = CMMFAudioPlayDeviceCustomCommandParser::NewL(*this);
+	CleanupStack::PushL(p5);
+	AddCustomCommandParserL(*p5);
+	CleanupStack::Pop(p5);
 	iEventHandler = new (ELeave) CSourceSinkEventHandler(*this);
 	iPresenter = new (ELeave) CPresenter(*this);
 	iPresenter->ConstructL();
 	iFeeder = new (ELeave) CAsyncCallBack(TCallBack(FeedCb, this), CActive::EPriorityStandard);
 	iFinisher = new (ELeave) CAsyncCallBack(TCallBack(FinishCb, this), CActive::EPriorityStandard);
+	iStarter = new (ELeave) CAsyncCallBack(TCallBack(StarterCb, this), CActive::EPriorityStandard);
 	}
 
 CPheVidCtl::~CPheVidCtl()
@@ -368,11 +417,13 @@ CPheVidCtl::~CPheVidCtl()
 		iFf.Close();
 	delete iFeeder;
 	delete iFinisher;
+	delete iStarter;
 	delete iPresenter;
 	CloseBitmap();
 	OverlayOff();
 	if (iOvState == 1)
 		iOv.Close();
+	iSurface.Close();
 	delete iDvp;
 	delete iPrimeMsg;
 	delete iEventHandler;
@@ -507,6 +558,10 @@ void CPheVidCtl::OpenClipL()
 	iPsets->Des().SetLength(ps);
 	iConv = HBufC8::NewL(iMaxSample > 0 ? iMaxSample : 1);
 	const TInt64 durUs = (TInt64)iMovie.iDuration * 1000000 / (TInt64)iMovie.iTimescale;
+	iTs0Us = iSamples.Count() ? iSamples[0].iPtsUs : 0;
+	for (TInt i = 1; i < iSamples.Count(); ++i)
+		iTs0Us = Min(iTs0Us, iSamples[i].iPtsUs);
+	iStartUs = 0;
 	iFramePeriodUs = iSamples.Count() > 0 && durUs > 0 ? (TInt)(durUs / iSamples.Count()) : 40000;
 	Mem::FillZ(&iStats, sizeof(iStats));
 	iStats.iFrameW = iMovie.iWidth;
@@ -551,6 +606,7 @@ void CPheVidCtl::RemoveDataSourceL(MDataSource& aDataSource)
 	if (iClip != &aDataSource)
 		User::Leave(KErrArgument);
 	StopInternal();
+	CloseSurface();
 	iClip = NULL;
 	}
 
@@ -569,6 +625,7 @@ void CPheVidCtl::RemoveDataSinkL(MDataSink& aDataSink)
 void CPheVidCtl::ResetL()
 	{
 	StopInternal();
+	CloseSurface();
 	iClip = NULL;
 	iDevSound = NULL;
 	iAudioOut = NULL;
@@ -620,13 +677,33 @@ void CPheVidCtl::PrimeL()
 
 void CPheVidCtl::PrepareL()
 	{
+	PrepareVideoL();
+	iAudioReady = iAudioInitPending = EFalse;
+	if (iMovie.iAudioOk && iAudioOut)
+		{
+		TRAPD(ae, PrepareAudioL());
+		if (ae != KErrNone)
+			{
+			iAudioInitPending = EFalse;
+			AudioFailed(ae);
+			}
+		}
+	iDvp->Initialize();							// (MdvpoInitComplete may arrive before this returns)
+	}
+
+// A decoder for the film, not yet initialised.
+void CPheVidCtl::PrepareVideoL()
+	{
 	delete iDvp;
 	iDvp = NULL;
 	iDvp = CMMFDevVideoPlay::NewL(*this);
 	RArray<TUid> decoders;
 	CleanupClosePushL(decoders);
 	const TDesC8& mime = VideoMime();
-	iDvp->FindDecodersL(mime, 0, decoders, EFalse);
+	TRAPD(none, iDvp->FindDecodersL(mime, 0, decoders, EFalse));
+	if (none == KErrNotFound)
+		none = KErrNotSupported;				// (not found would be shown as "File not found")
+	User::LeaveIfError(none);
 	RDebug::Printf("PH: vc devvideo decoders for %s: %d", iMovie.iNalLenSize ? "H.264" : "MPEG-4 Part 2", decoders.Count());
 	TBool ok = EFalse;
 	for (TInt i = 0; i < decoders.Count() && !ok; ++i)
@@ -647,7 +724,7 @@ void CPheVidCtl::PrepareL()
 		}
 	CleanupStack::PopAndDestroy(&decoders);
 	if (!ok)
-		User::Leave(KErrNotFound);
+		User::Leave(KErrNotSupported);
 	CCompressedVideoFormat* fmt = CCompressedVideoFormat::NewL(mime);
 	CleanupStack::PushL(fmt);
 	iDvp->SetInputFormatL(iHw, *fmt, EDuCodedPicture, EDuElementaryStream, ETrue);
@@ -657,17 +734,6 @@ void CPheVidCtl::PrepareL()
 	iInputEnd = iStreamEnd = iFinishing = EFalse;
 	iVideoInitDone = EFalse;
 	iVideoInitErr = KErrNone;
-	iAudioReady = iAudioInitPending = EFalse;
-	if (iMovie.iAudioOk && iAudioOut)
-		{
-		TRAPD(ae, PrepareAudioL());
-		if (ae != KErrNone)
-			{
-			iAudioInitPending = EFalse;
-			AudioFailed(ae);
-			}
-		}
-	iDvp->Initialize();							// (MdvpoInitComplete may arrive before this returns)
 	}
 
 void CPheVidCtl::CompleteInit(TInt aError)
@@ -675,6 +741,16 @@ void CPheVidCtl::CompleteInit(TInt aError)
 	iPreparing = EFalse;
 	iPrepared = aError == KErrNone;
 	RDebug::Printf("PH: vc init complete r=%d", aError);
+	if (iSeekInit)
+		{
+		if (aError == KErrNone)
+			iStarter->CallBack();				// (not here: this may be DevVideo's own Initialize)
+		else
+			SeekStartFailed(aError);
+		return;
+		}
+	if (iPrepared && iUseSurface)
+		OpenSurface();
 	if (iPrepareEvent)
 		{
 		iPrepareEvent = EFalse;
@@ -812,7 +888,7 @@ void CPheVidCtl::AudioFailed(TInt aError)
 		CheckFinished();
 	}
 
-void CPheVidCtl::StartAudioL()
+void CPheVidCtl::StartAudioL(TInt64 aPosUs)
 	{
 	iAac = iAacOpen(iMovie.iAsc, (TInt)iMovie.iAscLen);
 	if (!iAac)
@@ -820,8 +896,20 @@ void CPheVidCtl::StartAudioL()
 	if (iAacSetOut(iAac, KOutRate, KOutCh) != 0)
 		User::Leave(KErrNotSupported);
 	iPcmOff = iPcmLen = 0;
-	iANext = 0;
-	iSkipFrames = (TInt)(iMovie.iAudioSkip * (TUint64)iARate / iMovie.iAudioTimescale);
+	// The access unit that holds aPosUs, and the two before it: a decoder's first output after a start is not usable. What they
+	// decode to before aPosUs is not played (at the film's start that is the encoder's priming).
+	const TInt64 track = aPosUs + (TInt64)(iMovie.iAudioSkip * 1000000 / iMovie.iAudioTimescale);
+	TInt lo = 0, hi = iASamples.Count();
+	while (lo < hi)
+		{
+		const TInt mid = (lo + hi) / 2;
+		if (iASamples[mid].iPtsUs <= track)
+			lo = mid + 1;
+		else
+			hi = mid;
+		}
+	iANext = Max(0, lo - 3);
+	iSkipFrames = (TInt)((track - iASamples[iANext].iPtsUs) * iARate / 1000000);
 	iAudioDone = EFalse;
 	iDevSound->PlayInitL();
 	iAudioStarted = ETrue;
@@ -971,17 +1059,32 @@ TBool CPheVidCtl::AudioClockUs(TInt64& aUs)
 
 void CPheVidCtl::PlayL()
 	{
+	if (iSeekInit)
+		{
+		iPlayAfterSeek = ETrue;					// (the decoder is on its way)
+		return;
+		}
 	if (!iPrepared || !iDvp)
 		User::Leave(KErrNotReady);
+	if (iPlaying && iShowOne)
+		{
+		iShowOne = EFalse;						// (looking for the picture at the target: play on from it)
+		return;
+		}
 	if (iPlaying)
 		User::Leave(KErrInUse);
-	iPlaying = ETrue;
-	iNext = 0;
-	iQHead = iQCount = 0;
-	iHaveTs0 = EFalse;
+	if (iPaused)
+		{
+		iPaused = EFalse;
+		iPlaying = ETrue;
+		iHaveTs0 = EFalse;						// the clocks start again with the next picture
+		RDebug::Printf("PH: vc resume at %d ms", (TInt)(iPosUs / 1000));
+		Feed();
+		Pump();
+		return;
+		}
 	iPosUs = 0;
 	iLateSumUs = 0;
-	iError = KErrNone;
 	const TBool bench = iStats.iBench;
 	Mem::FillZ(&iStats, sizeof(iStats));
 	iStats.iBench = bench;
@@ -992,41 +1095,112 @@ void CPheVidCtl::PlayL()
 	iStats.iHasAudio = iMovie.iHasAudio;
 	iDriftSumUs = 0;
 	iDriftN = 0;
-	iUseA = iNeedResync = iAudioFallback = iClockSeen = EFalse;
-	iLastPlayed = iLastPlayedWall = iLastClock = 0;
-	iAudioDone = EFalse;
-	iAudioActive = EFalse;
-	iPlayStartUs = NowUs();
-	if (iAudioReady && !iBench && iDevSound)
-		{
-		iAudioActive = ETrue;
-		iClockMode = iDevSound->IsGetTimePlayedSupported() ? 1 : 2;
-		TRAPD(ae, StartAudioL());
-		if (ae != KErrNone)
-			{
-			iAudioActive = EFalse;
-			AudioFailed(ae);
-			}
-		else
-			{
-			iStats.iAudioOn = 1;
-			iStats.iAudioRate = iARate;
-			iStats.iAudioCh = iACh;
-			iStats.iAudioClock = iClockMode;
-			}
-		}
-	else
-		iAudioDone = ETrue;
 	PrimeBitmap();
-	iDvp->Start();
+	StartStream();
+	// The player waits in its buffering state ("Loading", no pause) until it is told that there is nothing more to load.
+	SendEvent(KMMFEventCategoryVideoLoadingStarted, KErrNone);
+	SendEvent(KMMFEventCategoryVideoLoadingComplete, KErrNone);
 	RDebug::Printf("PH: vc play: bench %d, region %d rects, screen rect (%d,%d)-(%d,%d)", iBench, iDerived.Count(),
 		iScreenRect.iTl.iX, iScreenRect.iTl.iY, iScreenRect.iBr.iX, iScreenRect.iBr.iY);
+	}
+
+// Starts a freshly initialised decoder at the key picture at or before iStartUs. The sound starts with the first picture shown.
+void CPheVidCtl::StartStream()
+	{
+	iPlaying = ETrue;
+	iPaused = EFalse;
+	iQHead = iQCount = 0;
+	iHaveTs0 = EFalse;
+	iConverted = EFalse;
+	iError = KErrNone;
+	iPosUs = iStartUs;
+	iAudioActive = EFalse;
+	iAudioDone = ETrue;
+	iUseA = iNeedResync = iAudioFallback = EFalse;
+	iPlayStartUs = NowUs();
+	iNext = 0;
+	if (iStartUs > 0)
+		for (TInt i = 0; i < iSamples.Count(); ++i)
+			if (iSamples[i].iSync && iSamples[i].iPtsUs - iTs0Us <= iStartUs)
+				iNext = i;
+	iDvp->Start();
 	Feed();
+	}
+
+// Starts the sound at aPosUs of the film; without sound there (or any) the wall clock paces the pictures.
+void CPheVidCtl::BeginAudio(TInt64 aPosUs)
+	{
+	iAudioActive = EFalse;
+	iAudioDone = ETrue;
+	iUseA = iNeedResync = iAudioFallback = iClockSeen = EFalse;
+	iLastPlayed = iLastPlayedWall = iLastClock = 0;
+	iPlayStartUs = NowUs();
+	if (!iAudioReady || iBench || !iDevSound || !iASamples.Count())
+		return;
+	if (aPosUs > 0 && aPosUs >= iASamples[iASamples.Count() - 1].iPtsUs)
+		return;									// (the sound is shorter than the film)
+	iAudioActive = ETrue;
+	iAudBaseUs = aPosUs;
+	iClockMode = iDevSound->IsGetTimePlayedSupported() ? 1 : 2;
+	TRAPD(ae, StartAudioL(aPosUs));
+	if (ae != KErrNone)
+		{
+		iAudioActive = EFalse;
+		AudioFailed(ae);
+		return;
+		}
+	iStats.iAudioOn = 1;
+	iStats.iAudioRate = iARate;
+	iStats.iAudioCh = iACh;
+	iStats.iAudioClock = iClockMode;
+	}
+
+// Stops the clocks; the decoder and the pictures it handed out stay as they are.
+void CPheVidCtl::Suspend()
+	{
+	iFeeder->Cancel();
+	iFinisher->Cancel();
+	iPresenter->Cancel();
+	StopAudio();
+	iAudioDone = ETrue;
+	iShowOne = EFalse;
+	iPlaying = EFalse;
+	iFinishing = EFalse;
+	iPaused = ETrue;
 	}
 
 void CPheVidCtl::PauseL()
 	{
-	User::Leave(KErrNotSupported);
+	if (iSeekInit)
+		{
+		iPlayAfterSeek = EFalse;
+		return;
+		}
+	if (iPaused || (iPlaying && iShowOne))
+		return;
+	if (!iPlaying)
+		User::Leave(KErrNotReady);
+	Suspend();
+	RDebug::Printf("PH: vc pause at %d ms", (TInt)(iPosUs / 1000));
+	}
+
+TInt CPheVidCtl::StarterCb(TAny* aSelf)
+	{
+	CPheVidCtl* c = (CPheVidCtl*)aSelf;
+	if (c->iSeekInit && c->iPrepared && c->iDvp)
+		{
+		c->iSeekInit = EFalse;
+		c->iShowOne = !c->iPlayAfterSeek;
+		c->StartStream();
+		}
+	return 0;
+	}
+
+void CPheVidCtl::SeekStartFailed(TInt aError)
+	{
+	RDebug::Printf("PH: vc seek failed %d", aError);
+	StopInternal();
+	SendEvent(KMMFEventCategoryPlaybackComplete, aError);
 	}
 
 void CPheVidCtl::StopL()
@@ -1039,22 +1213,32 @@ void CPheVidCtl::StopInternal()
 	{
 	iFeeder->Cancel();
 	iFinisher->Cancel();
+	iStarter->Cancel();
 	iPresenter->Cancel();
 	StopAudio();
+	StopVideo();
+	iPlaying = iPrepared = iPreparing = iFinishing = EFalse;
+	iPaused = iSeekInit = iShowOne = iPlayAfterSeek = EFalse;
+	iStartUs = 0;
+	}
+
+// Ends the decoder with every picture it handed out.
+void CPheVidCtl::StopVideo()
+	{
 	CloseBitmap();
 	OverlayOff();
 	if (iDvp)
 		{
 		for (TInt i = 0; i < iQCount; ++i)
 			iDvp->ReturnPicture(iQ[(iQHead + i) % KQueue]);
-		if (iPlaying)
+		if (iPlaying || iPaused)
 			iDvp->Stop();
 		delete iDvp;
 		iDvp = NULL;
 		}
 	iQCount = iQHead = 0;
 	iConverted = EFalse;
-	iPlaying = iPrepared = iPreparing = iFinishing = EFalse;
+	iPlaying = iPaused = iPrepared = EFalse;
 	iPumping = EFalse;
 	iNext = 0;
 	}
@@ -1066,9 +1250,28 @@ TTimeIntervalMicroSeconds CPheVidCtl::PositionL() const
 	return TTimeIntervalMicroSeconds(iPosUs);
 	}
 
-void CPheVidCtl::SetPositionL(const TTimeIntervalMicroSeconds&)
+void CPheVidCtl::SetPositionL(const TTimeIntervalMicroSeconds& aPosition)
 	{
-	User::Leave(KErrNotSupported);				// (no seeking yet)
+	if (!iClip)
+		User::Leave(KErrNotReady);
+	const TInt64 length = (TInt64)iMovie.iDuration * 1000000 / (TInt64)iMovie.iTimescale;
+	iStartUs = Max((TInt64)0, Min(aPosition.Int64(), length - iFramePeriodUs));
+	iPosUs = iStartUs;
+	if (iSeekInit || !(iPlaying || iPaused))
+		return;									// (taken up when the stream starts)
+	RDebug::Printf("PH: vc seek to %d ms", (TInt)(iStartUs / 1000));
+	const TBool playOn = iPlaying && !iShowOne;
+	Suspend();
+	StopVideo();
+	iPlayAfterSeek = playOn;
+	iSeekInit = ETrue;
+	TRAPD(r, PrepareVideoL());
+	if (r != KErrNone)
+		{
+		SeekStartFailed(r);
+		User::Leave(r);
+		}
+	iDvp->Initialize();
 	}
 
 TTimeIntervalMicroSeconds CPheVidCtl::DurationL() const
@@ -1096,60 +1299,44 @@ CMMFMetaDataEntry* CPheVidCtl::GetMetaDataEntryL(TInt)
 	return NULL;
 	}
 
+// Volume: 0..KMaxLogicalVolume towards the client, scaled to the range of the sound device. Volume ramp and balance are accepted and not
+// applied.
+const TInt KMaxLogicalVolume = 100;
+
+void CPheVidCtl::MapdSetVolumeL(TInt aVolume)
+	{
+	iVolume = Max(0, Min(aVolume, KMaxLogicalVolume));
+	iVolSet = 1;
+	if (iDevSound)
+		iDevSound->SetVolume(iDevSound->MaxVolume() * iVolume / KMaxLogicalVolume);
+	}
+
+void CPheVidCtl::MapdGetMaxVolumeL(TInt& aMaxVolume)
+	{
+	aMaxVolume = KMaxLogicalVolume;
+	}
+
+void CPheVidCtl::MapdGetVolumeL(TInt& aVolume)
+	{
+	aVolume = iVolSet ? iVolume : KMaxLogicalVolume;
+	}
+
+void CPheVidCtl::MapdSetVolumeRampL(const TTimeIntervalMicroSeconds& /*aRampDuration*/)
+	{
+	}
+
+void CPheVidCtl::MapdSetBalanceL(TInt /*aBalance*/)
+	{
+	}
+
+void CPheVidCtl::MapdGetBalanceL(TInt& aBalance)
+	{
+	aBalance = KMMFBalanceCenter;
+	}
+
 // the test hook: any message to an interface the parsers do not own
 void CPheVidCtl::CustomCommand(TMMFMessage& aMessage)
 	{
-	// the standard audio play device commands every MMF client may send (volume / balance): a refused SetVolume made
-	// CVideoPlayerUtility users report KErrNotSupported (the game's "Feature is not supported" note)
-	if (aMessage.Destination().InterfaceId() == KUidInterfaceMMFAudioPlayDevice)
-		{
-		TInt r = KErrNone;
-		switch (aMessage.Function())
-			{
-		case EMMFAudioPlayDeviceSetVolume:
-			{
-			TInt v = 0;
-			TPckg<TInt> p(v);
-			TRAP(r, aMessage.ReadData1FromClientL(p));
-			if (r == KErrNone)
-				{
-				iVolume = v < 0 ? 0 : v > 100 ? 100 : v;
-				iVolSet = 1;
-				if (iDevSound)
-					iDevSound->SetVolume(iDevSound->MaxVolume() * iVolume / 100);
-				}
-			break;
-			}
-		case EMMFAudioPlayDeviceGetMaxVolume:
-			{
-			TInt v = 100;
-			TPckg<TInt> p(v);
-			TRAP(r, aMessage.WriteDataToClientL(p));
-			break;
-			}
-		case EMMFAudioPlayDeviceGetVolume:
-			{
-			TInt v = iVolSet ? iVolume : 100;
-			TPckg<TInt> p(v);
-			TRAP(r, aMessage.WriteDataToClientL(p));
-			break;
-			}
-		case EMMFAudioPlayDeviceGetBalance:
-			{
-			TInt v = 0;
-			TPckg<TInt> p(v);
-			TRAP(r, aMessage.WriteDataToClientL(p));
-			break;
-			}
-		case EMMFAudioPlayDeviceSetVolumeRamp:
-		case EMMFAudioPlayDeviceSetBalance:
-			break;		// accepted, not applied
-		default:
-			r = KErrNotSupported;
-			}
-		aMessage.Complete(r);
-		return;
-		}
 	if (aMessage.Destination().InterfaceId() != KPheVidCtlCmdIf)
 		{
 		RDebug::Printf("PH: vc unsupported custom command if=%08x fn=%d", (TUint)aMessage.Destination().InterfaceId().iUid, (TInt)aMessage.Function());
@@ -1328,7 +1515,7 @@ void CPheVidCtl::Pump()
 		return;
 	// While the previous picture's EndUpdate is still in flight (about two vblanks), convert the NEXT picture into the
 	// back bitmap: the copy to the video RAM is the only step that must wait for the completion (r33)
-	const TBool preConv = iPresenter->Vsyncing() && !iOvOn && !iBench && iHaveTs0;
+	const TBool preConv = iPresenter->Vsyncing() && !iOvOn && !iBench && iHaveTs0 && !iUseSurface;
 	if (iPresenter->IsActive() && !preConv)
 		return;
 	iPumping = ETrue;
@@ -1346,15 +1533,23 @@ void CPheVidCtl::Pump()
 				}
 			break;
 			}
-		const TVideoPicture* pic = iQ[iQHead];
+		TVideoPicture* pic = iQ[iQHead];
 		const TInt64 now = NowUs();
+		const TInt64 rel = pic->iTimestamp.Int64() - iTs0Us;
+		if (rel + iFramePeriodUs / 2 < iStartUs)
+			{
+			iDvp->ReturnPicture(pic);			// on the way from the key picture to the target of a seek
+			iQHead = (iQHead + 1) % KQueue;
+			--iQCount;
+			continue;
+			}
 		if (!iHaveTs0)
 			{
 			iHaveTs0 = ETrue;
-			iTs0Us = pic->iTimestamp.Int64();
-			iClockStartUs = now;
+			iClockStartUs = now - rel;
+			if (!iShowOne)
+				BeginAudio(rel);
 			}
-		const TInt64 rel = pic->iTimestamp.Int64() - iTs0Us;
 		TInt64 aud = 0;
 		TBool useA = EFalse;
 		if (!iBench && iAudioActive && !iAudioFallback)
@@ -1381,14 +1576,20 @@ void CPheVidCtl::Pump()
 			iNeedResync = EFalse;
 			}
 		iUseA = useA;
-		const TInt64 waitUs = useA ? rel - aud : (iClockStartUs + rel) - now;
+		const TInt64 waitUs = useA ? rel - iAudBaseUs - aud : (iClockStartUs + rel) - now;
 		iDueUs = now + waitUs;
 		if (!iBench && waitUs > 0)
 			{
 			iPresenter->After((TInt)Min(waitUs, useA ? (TInt64)50000 : (TInt64)2000000));
 			break;
 			}
-		if (PresentOne())
+		const TBool vsync = PresentOne();
+		if (iShowOne)
+			{
+			Suspend();							// the picture at the target of a seek in a paused film
+			break;
+			}
+		if (vsync)
 			break;							// waiting for the vsync
 		}
 	iPumping = EFalse;
@@ -1428,6 +1629,13 @@ TBool CPheVidCtl::PresentOne()
 		{
 		if (lag > 3 * iFramePeriodUs)
 			++iStats.iDropped;
+		else if (iUseSurface)
+			{
+			if (DrawSurface(*pic))				// (submitted: nothing to wait for)
+				++iStats.iDrawn;
+			else
+				++iStats.iNoRegion;
+			}
 		else if (wasConv ? iConvOk : Draw(*pic))
 			{
 			++iStats.iDrawn;
@@ -1594,7 +1802,7 @@ void CPheVidCtl::MvpcDirectScreenAccessEventL(const TMMFDSAEvent aDSAEvent)
 
 void CPheVidCtl::MvpcRefreshFrameL() {}
 void CPheVidCtl::MvpcPlayL(const TTimeIntervalMicroSeconds&, const TTimeIntervalMicroSeconds&) { RDebug::Printf("PH: vc unsupported: PlayL(from,to)"); User::Leave(KErrNotSupported); }
-void CPheVidCtl::MvpcGetLoadingProgressL(TInt&) { RDebug::Printf("PH: vc unsupported: GetLoadingProgress"); User::Leave(KErrNotSupported); }
+void CPheVidCtl::MvpcGetLoadingProgressL(TInt& aPercentage) { aPercentage = 100; }		// (local files only)
 void CPheVidCtl::MvpcSetRotationL(TVideoRotation aRot) { RDebug::Printf("PH: vc SetRotation %d (accepted, ignored: the picture is fitted into the display window)", (TInt)aRot); }
 void CPheVidCtl::MvpcGetRotationL(TVideoRotation& aRotation) { aRotation = EVideoRotationNone; }
 void CPheVidCtl::MvpcSetScaleFactorL(TReal32 aW, TReal32 aH, TBool) { RDebug::Printf("PH: vc SetScaleFactor %d,%d (accepted, ignored)", (TInt)aW, (TInt)aH); }
@@ -1605,13 +1813,29 @@ void CPheVidCtl::MvpcGetFrameL(MMMFVideoFrameMessage& aMessage) { aMessage.Frame
 void CPheVidCtl::MvpcGetAudioEnabledL(TBool& aEnabled) { aEnabled = iMovie.iAudioOk && iAudioOut && (!iPrepared || iAudioReady || iAudioActive); }
 void CPheVidCtl::MvsdSetInitScreenNumber(TInt aScreenNumber) { iScreenNumber = aScreenNumber; }
 
-void CPheVidCtl::MvcGetAudioCodecL(TFourCC&) { RDebug::Printf("PH: vc unsupported: GetAudioCodec"); User::Leave(KErrNotSupported); }
-void CPheVidCtl::MvcGetVideoBitRateL(TInt&) { RDebug::Printf("PH: vc unsupported: GetVideoBitRate"); User::Leave(KErrNotSupported); }
-void CPheVidCtl::MvcGetAudioBitRateL(TInt& aBitRate)
+void CPheVidCtl::MvcGetAudioCodecL(TFourCC& aCodec)
 	{
 	if (!iMovie.iAudioOk)
 		User::Leave(KErrNotSupported);
-	aBitRate = (TInt)iMovie.iAudioAvgBitrate;
+	aCodec.Set(TFourCC(' ', 'A', 'A', 'C'));
+	}
+
+// The average over the film. Never 0 for a film: clients take 0 for "no video track".
+void CPheVidCtl::MvcGetVideoBitRateL(TInt& aBitRate)
+	{
+	if (!iClip || !iMovie.iTimescale)
+		User::Leave(KErrNotReady);
+	TInt64 bytes = 0;
+	for (TInt i = 0; i < iSamples.Count(); ++i)
+		bytes += iSamples[i].iSize;
+	const TInt64 ms = (TInt64)iMovie.iDuration * 1000 / (TInt64)iMovie.iTimescale;
+	const TInt64 rate = ms > 0 ? bytes * 8000 / ms : 0;
+	aBitRate = rate < 1 ? 1 : rate > KMaxTInt ? KMaxTInt : (TInt)rate;
+	}
+
+void CPheVidCtl::MvcGetAudioBitRateL(TInt& aBitRate)
+	{
+	aBitRate = iMovie.iAudioOk ? (TInt)iMovie.iAudioAvgBitrate : 0;		// (a silent film: 0, not an error)
 	}
 void CPheVidCtl::MvcSetFrameRateL(TReal32) { RDebug::Printf("PH: vc unsupported: SetFrameRate"); User::Leave(KErrNotSupported); }
 void CPheVidCtl::MvcGetFrameRateL(TReal32& aFps)
@@ -1684,6 +1908,127 @@ void CPheVidCtl::PrimeBitmap()
 	vis.Close();
 	}
 
+// The scratch rows and the column map of a picture shown aDestWidth pixels wide; EFalse without memory.
+TBool CPheVidCtl::MakeScratch(TInt aPitch, TInt aDestWidth, const TRect& aCrop)
+	{
+	if (!iRowY || !iRowUV || iRowY->Des().MaxLength() < aPitch)
+		{
+		delete iRowY;
+		delete iRowUV;
+		iRowUV = NULL;
+		iRowY = HBufC8::New(aPitch);
+		iRowUV = HBufC8::New(aPitch);
+		if (!iRowY || !iRowUV)
+			return EFalse;
+		}
+	if (iXMapLen < aDestWidth)
+		{
+		delete[] iXMap;
+		iXMap = new TInt[aDestWidth];
+		iXMapLen = iXMap ? aDestWidth : 0;
+		}
+	if (!iXMap)
+		return EFalse;
+	for (TInt x = 0; x < aDestWidth; ++x)
+		iXMap[x] = aCrop.iTl.iX + x * aCrop.Width() / aDestWidth;
+	return ETrue;
+	}
+
+// Converts aPart of a picture whose aCrop fills aDest; aOut is where the first pixel of aPart goes. MakeScratch comes first.
+void CPheVidCtl::ConvertRect(const TPictureData& aData, const TRect& aCrop, const TRect& aDest, const TRect& aPart, TUint8* aOut, TInt aLinePitch, TInt aBytes)
+	{
+	const TInt pitch = aData.iDataSize.iWidth;
+	const TUint8* y0 = aData.iRawData->Ptr();
+	const TUint8* uv0 = y0 + pitch * aData.iDataSize.iHeight;
+	TUint8* ry = (TUint8*)iRowY->Ptr();
+	TUint8* ruv = (TUint8*)iRowUV->Ptr();
+	TInt haveSy = -1, haveSuv = -1;
+	for (TInt y = aPart.iTl.iY; y < aPart.iBr.iY; ++y, aOut += aLinePitch)
+		{
+		const TInt sy = aCrop.iTl.iY + (y - aDest.iTl.iY) * aCrop.Height() / aDest.Height();
+		if (sy != haveSy)
+			{
+			Mem::Copy(ry, y0 + sy * pitch, pitch);			// one burst read of the uncached picture per row
+			haveSy = sy;
+			}
+		if ((sy >> 1) != haveSuv)
+			{
+			Mem::Copy(ruv, uv0 + (sy >> 1) * pitch, pitch);
+			haveSuv = sy >> 1;
+			}
+		TUint8* out = aOut;
+		for (TInt x = aPart.iTl.iX; x < aPart.iBr.iX; ++x, out += aBytes)
+			{
+			const TInt sx = iXMap[x - aDest.iTl.iX];
+			const TInt c = 298 * (ry[sx] - 16), d = ruv[sx & ~1] - 128, e = ruv[sx | 1] - 128;
+			TInt rr = (c + 409 * e + 128) >> 8, g = (c - 100 * d - 208 * e + 128) >> 8, b = (c + 516 * d + 128) >> 8;
+			rr = rr < 0 ? 0 : rr > 255 ? 255 : rr;
+			g = g < 0 ? 0 : g > 255 ? 255 : g;
+			b = b < 0 ? 0 : b > 255 ? 255 : b;
+			if (aBytes == 4)
+				*(TUint32*)out = 0xFF000000 | (rr << 16) | (g << 8) | b;
+			else
+				*(TUint16*)out = (TUint16)(((rr & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3));
+			}
+		}
+	}
+
+// --------------------------------------------------------------------------------------------------------------------
+// display: a graphics surface the client shows behind its window (MMMFVideoPlaySurfaceSupport)
+
+void CPheVidCtl::MvpssUseSurfacesL()
+	{
+	iUseSurface = ETrue;
+	if (iPrepared)
+		OpenSurface();
+	}
+
+// Creates the surface once the film's size is known and tells the client, which then asks for its parameters.
+void CPheVidCtl::OpenSurface()
+	{
+	if (!iSurface.IsOpen() && iSurface.Create(TSize(iMovie.iWidth, iMovie.iHeight), iScreenNumber) == KErrNone)
+		SendEvent(KMMFEventCategoryVideoSurfaceCreated, KErrNone);
+	}
+
+void CPheVidCtl::CloseSurface()
+	{
+	if (iSurface.IsOpen())
+		{
+		SendEvent(KMMFEventCategoryVideoRemoveSurface, KErrNone);
+		iSurface.Close();
+		}
+	iUseSurface = EFalse;
+	}
+
+void CPheVidCtl::MvpssGetSurfaceParametersL(TSurfaceId& aSurfaceId, TRect& aCropRect, TVideoAspectRatio& aPixelAspectRatio)
+	{
+	if (!iSurface.IsOpen())
+		User::Leave(KErrNotReady);
+	aSurfaceId = iSurface.Id();
+	aCropRect = TRect(iSurface.Size());
+	aPixelAspectRatio.iNumerator = aPixelAspectRatio.iDenominator = 1;
+	}
+
+void CPheVidCtl::MvpssSurfaceRemovedL(const TSurfaceId&) {}		// (closed with the clip: CloseSurface)
+
+TBool CPheVidCtl::DrawSurface(const TVideoPicture& aPic)
+	{
+	const TPictureData& pd = aPic.iData;
+	if (!iSurface.IsOpen() || pd.iDataFormat != EYuvRawData || !pd.iRawData)
+		return EFalse;
+	const TRect crop = aPic.iOptions & TVideoPicture::ECropRect ? aPic.iCropRect : TRect(pd.iDataSize);
+	const TRect dest(iSurface.Size());
+	if (crop.Width() <= 0 || crop.Height() <= 0 || !MakeScratch(pd.iDataSize.iWidth, dest.Width(), crop))
+		return EFalse;
+	const TUint32 t0 = User::FastCounter();
+	ConvertRect(pd, crop, dest, dest, iSurface.Buffer(), iSurface.Stride(), 4);
+	const TUint32 t = User::FastCounter() - t0;
+	iTConv += t;
+	iTDraw += t;
+	++iNDraw;
+	return iSurface.Submit() == KErrNone;
+	}
+
 // NV12 -> the screen, nearest-neighbour scaled to fit (aspect preserved, centred) inside the window rectangle, drawn only
 // where the DSA region allows. ETrue when a bitmap update was begun (the caller ends it with EndUpdate).
 TBool CPheVidCtl::Draw(const TVideoPicture& aPic)
@@ -1745,71 +2090,17 @@ TBool CPheVidCtl::Draw(const TVideoPicture& aPic)
 		vis.Close();
 		return EFalse;
 		}
-	// scratch rows
-	if (!iRowY || iRowY->Des().MaxLength() < pitch)
-		{
-		delete iRowY;
-		delete iRowUV;
-		iRowY = iRowUV = NULL;
-		iRowY = HBufC8::New(pitch);
-		iRowUV = HBufC8::New(pitch);
-		if (!iRowY || !iRowUV)
-			{
-			vis.Close();
-			return ETrue;						// (BeginUpdate is balanced by the caller's EndUpdate; nothing drawn)
-			}
-		}
-	if (iXMapLen < dw)
-		{
-		delete[] iXMap;
-		iXMap = new TInt[dw];
-		iXMapLen = iXMap ? dw : 0;
-		}
-	if (!iXMap)
+	if (!MakeScratch(pitch, dw, crop))
 		{
 		vis.Close();
-		return ETrue;
+		return ETrue;							// (BeginUpdate is balanced by the caller's EndUpdate; nothing drawn)
 		}
-	for (TInt x = 0; x < dw; ++x)
-		iXMap[x] = crop.iTl.iX + x * sw / dw;
 	const TUint32 tC0 = User::FastCounter();
-	const TUint8* y0 = pd.iRawData->Ptr();
-	const TUint8* uv0 = y0 + pitch * ah;
-	TUint8* ry = (TUint8*)iRowY->Ptr();
-	TUint8* ruv = (TUint8*)iRowUV->Ptr();
-	TInt haveSy = -1, haveSuv = -1;
 	const TInt bytes = 1 << (info.iPixelShift - 3);
 	for (TInt ri = 0; ri < vis.Count(); ++ri)
 		{
 		const TRect r = vis[ri];
-		for (TInt y = r.iTl.iY; y < r.iBr.iY; ++y)
-			{
-			const TInt sy = crop.iTl.iY + (y - dest.iTl.iY) * sh / dh;
-			if (sy != haveSy)
-				{
-				Mem::Copy(ry, y0 + sy * pitch, pitch);			// one burst read of the uncached picture per row
-				haveSy = sy;
-				}
-			if ((sy >> 1) != haveSuv)
-				{
-				Mem::Copy(ruv, uv0 + (sy >> 1) * pitch, pitch);
-				haveSuv = sy >> 1;
-				}
-			TUint8* out = info.iAddress + (y - bound.iTl.iY) * info.iLinePitch + (r.iTl.iX - bound.iTl.iX) * bytes;
-			for (TInt x = r.iTl.iX; x < r.iBr.iX; ++x, out += bytes)
-				{
-				const TInt sx = iXMap[x - dest.iTl.iX];
-				const TInt c = 298 * (ry[sx] - 16), d = ruv[sx & ~1] - 128, e = ruv[sx | 1] - 128;
-				TInt rr = (c + 409 * e + 128) >> 8, g = (c - 100 * d - 208 * e + 128) >> 8, b = (c + 516 * d + 128) >> 8;
-				rr = rr < 0 ? 0 : rr > 255 ? 255 : rr;
-				g = g < 0 ? 0 : g > 255 ? 255 : g;
-				b = b < 0 ? 0 : b > 255 ? 255 : b;
-				if (bytes == 4)
-					*(TUint32*)out = 0xFF000000 | (rr << 16) | (g << 8) | b;
-				else
-					*(TUint16*)out = (TUint16)(((rr & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3));
-				}
-			}
+		ConvertRect(pd, crop, dest, r, info.iAddress + (r.iTl.iY - bound.iTl.iY) * info.iLinePitch + (r.iTl.iX - bound.iTl.iX) * bytes, info.iLinePitch, bytes);
 		}
 	const TUint32 tC1 = User::FastCounter();
 	iTConv += tC1 - tC0;
@@ -1940,7 +2231,8 @@ TBool CPheVidCtl::OverlayShow(const TVideoPicture& aPic, const TRect& aCrop, con
 
 const TImplementationProxy ImplementationTable[] =
 	{
-	IMPLEMENTATION_PROXY_ENTRY(KPheVidCtlImplUid, CPheVidCtl::NewL)
+	IMPLEMENTATION_PROXY_ENTRY(KPheVidCtlImplUid, CPheVidCtl::NewL),
+	IMPLEMENTATION_PROXY_ENTRY(KHelixCtlImplUid, CPheVidCtl::NewL)
 	};
 
 EXPORT_C const TImplementationProxy* ImplementationGroupProxy(TInt& aTableCount)
