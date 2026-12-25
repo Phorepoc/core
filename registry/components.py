@@ -410,7 +410,9 @@ COMPONENTS = {
     # the Domain Manager + the SSM startup hierarchy (KDmHierarchyIdStartup = 2): servers
     # such as viewsrv wait on it for the system state to reach "Normal"
     "domainsrv": dict(
-        mmp="oss.FCL.sf.os.kernelhwsrv/userlibandfileserver/domainmgr/group/domainsrv.mmp"),
+        mmp="oss.FCL.sf.os.kernelhwsrv/userlibandfileserver/domainmgr/group/domainsrv.mmp",
+        # says "ready" only when its servers run (the state manager could connect too early and stop the start)
+        drop=["domainsrv.cpp"], extra=["toolchain/shims/domainsrv/domainsrv.cpp"]),
     "domainpolicy": dict(   # the power hierarchy (id 1) domainsrv loads at construction
         mmp="oss.FCL.sf.os.kernelhwsrv/userlibandfileserver/domainmgr/group/domainpolicy.mmp"),
     "domainpolicy2": dict(
