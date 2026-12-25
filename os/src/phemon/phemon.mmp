@@ -1,0 +1,22 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0
+
+// phemon.mmp -- the serial monitor (OURS): the first program of a kernel-only image, and a program like any other in a
+// larger one. It needs euser only.
+TARGET			phemon.exe
+TARGETTYPE		exe
+UID				0x1000007a 0xE7017201
+CAPABILITY		All -TCB
+VENDORID		0
+EPOCHEAPSIZE	0x1000 0x10000
+EPOCSTACKSIZE	0x2000
+
+OS_LAYER_SYSTEMINCLUDE_SYMBIAN
+USERINCLUDE		.
+
+SOURCEPATH		.
+SOURCE			phemon.cpp
+
+LIBRARY			euser.lib
+
+SMPSAFE

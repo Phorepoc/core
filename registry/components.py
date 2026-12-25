@@ -385,6 +385,9 @@ COMPONENTS = {
     # OURS: the HAL timer attributes against the kernel (ENanoTickPeriod x NTickCount, FastCounter / EFastCounterFrequency
     # over 2 s); SSM_TEST=phehaltick
     "phehaltick": dict(mmp=os.path.join(OS_ROOT, "src/phehaltick/phehaltick.mmp"), test=True),
+    # OURS: the serial monitor (os/src/phemon): the first program of a kernel-only image, a tool in a larger one. Built only when
+    # named: the images with a user interface do not carry it
+    "phemon": dict(mmp=os.path.join(OS_ROOT, "src/phemon/phemon.mmp"), package_only=True),
     # OURS: user-side exception delivery test (a handled software exception + a handled page fault); SSM_TEST=pheexctest
     "pheexctest": dict(mmp=os.path.join(OS_ROOT, "src/pheexctest/pheexctest.mmp"), test=True),
     # OURS: the C++ exception runtime test (throw/unwind/catch/rethrow through pheeh.dll); SSM_TEST=phecxxtest
