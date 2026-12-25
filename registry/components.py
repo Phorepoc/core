@@ -1739,7 +1739,9 @@ COMPONENTS = {
     "corehci_symbian": dict(mmp="oss.FCL.sf.os.bt/bthci/hci2implementations/corehcis/symbian/group/corehci_symbian.mmp"),
     "qdp_symbian": dict(mmp="oss.FCL.sf.os.bt/bthci/hci2implementations/qdps/symbian/group/qdp_symbian.mmp"),
     "initialisor_symbian": dict(mmp="oss.FCL.sf.os.bt/bthci/hci2implementations/initialisors/symbian/group/initialisor_symbian.mmp"),
-    "btmanserver": dict(mmp="oss.FCL.sf.os.bt/bluetoothmgmt/btmgr/BTManServer/BTManServer.mmp"),
+    "btmanserver": dict(mmp="oss.FCL.sf.os.bt/bluetoothmgmt/btmgr/BTManServer/BTManServer.mmp",
+                        # the name others see until the user picks one (the release's own default: "Symbian Device")
+                        rom_data=["private\\100069cc\\DefaultBtReg.ini=" + os.path.join(OS_ROOT, "data/bt/DefaultBtReg.ini")]),
     "sdpdatabase": dict(mmp="oss.FCL.sf.os.bt/bluetooth/btsdp/database/sdpdatabase.mmp"),
     "sdpagent": dict(mmp="oss.FCL.sf.os.bt/bluetooth/btsdp/agent/sdpagent.mmp"),
     "sdpserver": dict(mmp="oss.FCL.sf.os.bt/bluetooth/btsdp/server/sdpserver.mmp"),
