@@ -100,7 +100,6 @@ private:
 
 const TInt KMaxGroups = 128;	// a booted S60 UI already holds ~30 groups: the 33rd (an app opened later, e.g. the browser) went untracked and never showed
 const TInt KMaxTiles = 2;
-const TInt KMaxTops = 16;
 
 // Compose mode (wsini PHECOMPTILE <uid> <uid>): every window group draws into its own off-screen target (the redraw
 // brackets route the window server's drawing there; CHANGETRACKING makes it draw every window whole, covered or not), and
@@ -146,6 +145,17 @@ public:
 	};
 
 // what the stage knows of one window group
+// a top-level window of a group
+struct TTop
+	{
+	const MWsWindowTreeNode* iNode;
+	TRect iRect;					// where it was last
+	TBool iShown;					// whether it is visible (activated and not hidden)
+	TBool iActive;					// activated
+	TBool iHidden;					// made invisible (RWindowBase::SetVisible(EFalse))
+	TBool iAlpha;					// draws with an alpha channel over what is behind it (RWindowBase::SetTransparencyAlphaChannel): it covers nothing
+	};
+
 struct TGroup
 	{
 	const MWsWindowTreeNode* iNode;
@@ -156,12 +166,8 @@ struct TGroup
 	TUint32 iUid;					// the app UID from the name ("<nn>.<uid hex>.<caption>"), 0 if none
 	CPheTarget* iTarget;			// compose mode: its off-screen target (made at its first redraw)
 	TAny* iSource;					// ... as a drawable source of the next stage
-	const MWsWindowTreeNode* iTop[KMaxTops];	// its top-level windows
-	TRect iTopRect[KMaxTops];		// ... where each was last
-	TBool iTopShown[KMaxTops];		// ... and whether it is visible (activated and not hidden)
-	TBool iTopActive[KMaxTops];		// ... activated
-	TBool iTopHidden[KMaxTops];		// ... made invisible (RWindowBase::SetVisible(EFalse))
-	TBool iTopAlpha[KMaxTops];		// ... draws with an alpha channel over what is behind it (RWindowBase::SetTransparencyAlphaChannel): it covers nothing
+	TTop* iTop;						// its top-level windows: iTops of iTopRoom entries (the dialler has 17, an array of 16 lost its main one)
+	TInt iTopRoom;
 	TBool iCovered;					// behind a group that covers the screen (not shown, no target)
 	TBool iDropped;					// its target was freed while it was covered: repaint when it shows
 	TInt iTops;
@@ -175,6 +181,22 @@ struct TGroup
 		{
 		return Scaled() ? TRect(iOrigin.iX + aRect.iTl.iX * iScale, iOrigin.iY + aRect.iTl.iY * iScale,
 								iOrigin.iX + aRect.iBr.iX * iScale, iOrigin.iY + aRect.iBr.iY * iScale) : aRect;
+		}
+	TBool AddTop(const MWsWindowTreeNode& aNode, const TRect& aRect)
+		{
+		if (iTops == iTopRoom)
+			{
+			TTop* more = (TTop*)User::ReAlloc(iTop, (iTopRoom + 16) * sizeof(TTop));
+			if (!more)
+				return EFalse;
+			iTop = more;
+			iTopRoom += 16;
+			}
+		TTop& t = iTop[iTops++];
+		t.iNode = &aNode;
+		t.iRect = aRect;
+		t.iShown = t.iActive = t.iHidden = t.iAlpha = EFalse;
+		return ETrue;
 		}
 	};
 
@@ -447,7 +469,10 @@ CPheCompStage::~CPheCompStage()
 	{
 	iDirty.Close();
 	for (TInt i = 0; i < iCount; ++i)
+		{
 		DropTarget(iGroups[i].iTarget, iGroups[i].iSource);
+		User::Free(iGroups[i].iTop);
+		}
 	DropTarget(iRest, iRestSource);
 	delete iSink;
 	if (iFocusThreadUp)
@@ -517,7 +542,7 @@ TGroup* CPheCompStage::GroupOfTop(const MWsWindowTreeNode& aNode, TInt& aTop)
 		return NULL;
 	for (TInt i = 0; i < iCount; ++i)
 		for (TInt t = 0; t < iGroups[i].iTops; ++t)
-			if (iGroups[i].iTop[t] == &aNode)
+			if (iGroups[i].iTop[t].iNode == &aNode)
 				{
 				aTop = t;
 				return &iGroups[i];
@@ -538,14 +563,14 @@ void CPheCompStage::TopGone(TGroup& aGroup, const TRect& aRect, const MWsWindowT
 	gc->Clear(aRect);
 	gc->SetDrawMode(MWsGraphicsContext::EDrawModePEN);
 	for (TInt t = 0; t < aGroup.iTops; ++t)
-		if (aGroup.iTopShown[t] && aGroup.iTop[t] != aExcept && aGroup.iTop[t]->Window())
+		if (aGroup.iTop[t].iShown && aGroup.iTop[t].iNode != aExcept && aGroup.iTop[t].iNode->Window())
 			{
 			TRect r(aRect);
-			r.Intersection(aGroup.iTopRect[t]);
+			r.Intersection(aGroup.iTop[t].iRect);
 			if (r.IsEmpty())
 				continue;
-			r.Move(-aGroup.iTopRect[t].iTl);
-			const_cast<MWsWindow*>(aGroup.iTop[t]->Window())->Invalidate(&r);
+			r.Move(-aGroup.iTop[t].iRect.iTl);
+			const_cast<MWsWindow*>(aGroup.iTop[t].iNode->Window())->Invalidate(&r);
 			}
 	if (iRedraw)
 		iRedraw->ScheduleRender(0);
@@ -555,8 +580,8 @@ void CPheCompStage::TopGone(TGroup& aGroup, const TRect& aRect, const MWsWindowT
 void CPheCompStage::Repaint(TGroup& aGroup)
 	{
 	for (TInt t = 0; t < aGroup.iTops; ++t)
-		if (aGroup.iTopShown[t] && aGroup.iTop[t]->Window())
-			const_cast<MWsWindow*>(aGroup.iTop[t]->Window())->Invalidate(NULL);
+		if (aGroup.iTop[t].iShown && aGroup.iTop[t].iNode->Window())
+			const_cast<MWsWindow*>(aGroup.iTop[t].iNode->Window())->Invalidate(NULL);
 	}
 
 // memory: front to back, the groups down to (and with) the first one that covers the screen keep their targets; the ones
@@ -608,11 +633,11 @@ void CPheCompStage::Prune(const TSize& aSize)
 			}
 		TBool shown = EFalse;
 		for (TInt t = 0; t < g->iTops && !shown; ++t)
-			shown = g->iTopShown[t];
+			shown = g->iTop[t].iShown;
 		// a window that draws with an alpha channel (the task switcher's) lets what is behind it show: the groups behind stay
 		TBool alphaFull = EFalse;
 		for (TInt t = 0; t < g->iTops; ++t)
-			if (g->iTopShown[t] && g->iTopAlpha[t] && g->iTopRect[t].Width() >= aSize.iWidth / 2 && g->iTopRect[t].Height() >= aSize.iHeight / 2)
+			if (g->iTop[t].iShown && g->iTop[t].iAlpha && g->iTop[t].iRect.Width() >= aSize.iWidth / 2 && g->iTop[t].iRect.Height() >= aSize.iHeight / 2)
 				alphaFull = ETrue;
 		if (shown && !tile && g->iTarget && g->iUid && g->iBounds.Contains(TPoint(0, 0)) && !alphaFull
 			&& g->iBounds.Width() >= aSize.iWidth && g->iBounds.Height() >= aSize.iHeight)
@@ -683,7 +708,7 @@ void CPheCompStage::UpdateTarget(TGroup& aGroup)
 	if (!iCompose || !aGroup.iTarget || TileOf(aGroup) >= 0)
 		return;
 	for (TInt t = 0; t < aGroup.iTops; ++t)
-		if (aGroup.iTopShown[t])
+		if (aGroup.iTop[t].iShown)
 			return;
 	DropTarget(aGroup.iTarget, aGroup.iSource);
 	RDebug::Printf("PH: [phecomp] group %d: nothing shown, target freed (%d targets)", aGroup.iId, --iTargets);
@@ -711,7 +736,7 @@ void CPheCompStage::DrawCursor(const MWsTextCursor::TTextCursorInfo& aInfo)
 		if (TGroup* g = Group(iOrder[o]))
 			if (g->iTarget && !g->iCovered)
 				for (TInt t = 0; t < g->iTops; ++t)
-					if (g->iTopShown[t] && g->iTopRect[t].Contains(abs.iTl))
+					if (g->iTop[t].iShown && g->iTop[t].iRect.Contains(abs.iTl))
 						{
 						target = g;
 						break;
@@ -808,7 +833,7 @@ TBool CPheCompStage::MapScaled(TRawEvent& aEvent)
 			if (!g || !g->iSource || g->iCovered)
 				continue;
 			for (TInt t = 0; t < g->iTops; ++t)
-				if (g->iTopShown[t] && g->Placed(g->iTopRect[t]).Contains(p))
+				if (g->iTop[t].iShown && g->Placed(g->iTop[t].iRect).Contains(p))
 					{
 					iPressGroup = g->iId;
 					break;
@@ -1111,8 +1136,8 @@ void CPheCompStage::Compose(TRequestStatus* aFinished)
 					if (TGroup* fg = Group(iOrder[f]))
 						if (fg->iUid && fg->iSource && !fg->iCovered)
 							for (TInt t2 = 0; t2 < fg->iTops; ++t2)
-								if (fg->iTopShown[t2] && !fg->iTopAlpha[t2])
-									shown.SubRect(fg->Placed(fg->iTopRect[t2]));
+								if (fg->iTop[t2].iShown && !fg->iTop[t2].iAlpha)
+									shown.SubRect(fg->Placed(fg->iTop[t2].iRect));
 			if (!shown.IsEmpty() && !shown.CheckError())
 				{
 				iNextGc->SetClippingRegion(shown);
@@ -1230,7 +1255,8 @@ void CPheCompStage::NodeCreated(const MWsWindowTreeNode& aNode, const MWsWindowT
 		g.iBounds = TRect();
 		g.iTarget = NULL;
 		g.iSource = NULL;
-		g.iTops = 0;
+		g.iTop = NULL;
+		g.iTops = g.iTopRoom = 0;
 		g.iAppSize = TSize(0, 0);
 		g.iScale = 1;
 		g.iOrigin = TPoint(0, 0);
@@ -1246,15 +1272,8 @@ void CPheCompStage::NodeCreated(const MWsWindowTreeNode& aNode, const MWsWindowT
 		{
 		TGroup* g = Group(aParent);
 		const MWsWindow* w = aNode.Window();
-		if (g && w && g->iTops < KMaxTops)
-			{
-			g->iTop[g->iTops] = &aNode;
-			g->iTopRect[g->iTops] = w->AbsRect();
-			g->iTopActive[g->iTops] = EFalse;
-			g->iTopHidden[g->iTops] = EFalse;
-			g->iTopAlpha[g->iTops] = EFalse;
-			g->iTopShown[g->iTops++] = EFalse;
-			}
+		if (g && w && !g->AddTop(aNode, w->AbsRect()))
+			RDebug::Printf("PH: [phecomp] group %d: no memory for top window %d, not tracked", g->iId, g->iTops + 1);
 		if (g && w)
 			{
 			const TRect r = w->AbsRect();
@@ -1272,13 +1291,8 @@ void CPheCompStage::NodeReleased(const MWsWindowTreeNode& aNode)
 	TInt top;
 	if (TGroup* g = GroupOfTop(aNode, top))
 		{
-		const TRect gone = g->iTopShown[top] ? g->iTopRect[top] : TRect();
+		const TRect gone = g->iTop[top].iShown ? g->iTop[top].iRect : TRect();
 		g->iTop[top] = g->iTop[--g->iTops];
-		g->iTopRect[top] = g->iTopRect[g->iTops];
-		g->iTopShown[top] = g->iTopShown[g->iTops];
-		g->iTopActive[top] = g->iTopActive[g->iTops];
-		g->iTopHidden[top] = g->iTopHidden[g->iTops];
-		g->iTopAlpha[top] = g->iTopAlpha[g->iTops];
 		TopGone(*g, gone, NULL);
 		UpdateTarget(*g);
 		return;
@@ -1292,6 +1306,7 @@ void CPheCompStage::NodeReleased(const MWsWindowTreeNode& aNode)
 			if (iGroups[i].iTarget)
 				--iTargets;
 			DropTarget(iGroups[i].iTarget, iGroups[i].iSource);
+			User::Free(iGroups[i].iTop);
 			for (TInt o = 0; o < iOrderCount; ++o)
 				if (iOrder[o] == &aNode)
 					{
@@ -1311,10 +1326,10 @@ void CPheCompStage::NodeActivated(const MWsWindowTreeNode& aNode)
 	TInt top;
 	if (TGroup* g = GroupOfTop(aNode, top))
 		{
-		g->iTopActive[top] = ETrue;
-		if (!g->iTopHidden[top] && !g->iTopShown[top])
+		g->iTop[top].iActive = ETrue;
+		if (!g->iTop[top].iHidden && !g->iTop[top].iShown)
 			{
-			g->iTopShown[top] = ETrue;
+			g->iTop[top].iShown = ETrue;
 			iFull = ETrue;
 			UpdateTarget(*g);
 			}
@@ -1342,9 +1357,9 @@ void CPheCompStage::NodeExtentChanged(const MWsWindowTreeNode& aNode, const TRec
 	TInt top;
 	if (TGroup* g = GroupOfTop(aNode, top))
 		{
-		const TRect old = g->iTopRect[top];
-		g->iTopRect[top] = aRect;
-		if (g->iTopShown[top] && old != aRect)
+		const TRect old = g->iTop[top].iRect;
+		g->iTop[top].iRect = aRect;
+		if (g->iTop[top].iShown && old != aRect)
 			TopGone(*g, old, NULL);		// the old place: cleared, the others repaint it; the window draws its new one
 		}
 	const MWsWindowTreeNode* p = aNode.ParentNode();
@@ -1390,7 +1405,7 @@ void CPheCompStage::FlagChanged(const MWsWindowTreeNode& aNode, TFlags aFlag, TB
 		TInt at;
 		if (TGroup* ag = GroupOfTop(aNode, at))
 			{
-			ag->iTopAlpha[at] = aNewValue;
+			ag->iTop[at].iAlpha = aNewValue;
 			RDebug::Printf("PH: [phecomp] group %d: top window alpha %d", ag->iId, aNewValue);
 			}
 		return;
@@ -1402,10 +1417,10 @@ void CPheCompStage::FlagChanged(const MWsWindowTreeNode& aNode, TFlags aFlag, TB
 		{
 		// a window is visible by default: the server reports EVisible only when SetVisible changes it, so a top-level
 		// window shows once it is activated, unless made invisible
-		g->iTopHidden[top] = !aNewValue;
-		g->iTopShown[top] = g->iTopActive[top] && aNewValue;
+		g->iTop[top].iHidden = !aNewValue;
+		g->iTop[top].iShown = g->iTop[top].iActive && aNewValue;
 		if (!aNewValue)
-			TopGone(*g, g->iTopRect[top], &aNode);
+			TopGone(*g, g->iTop[top].iRect, &aNode);
 		UpdateTarget(*g);
 		}
 	else if (!aNewValue && iCompose && aNode.ParentNode() && aNode.ParentNode()->Window() && aNode.Window())
