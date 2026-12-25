@@ -2005,7 +2005,9 @@ COMPONENTS = {
                              **{"def": "oss.FCL.sf.os.devicesrv/sysstatemgmt/systemstatereferenceplugins/custcmd/eabi/ssmuiproviderdllu.def"}),   # <- starterclient;
     "featdiscovery": dict(mmp="oss.FCL.sf.os.persistentdata/featuremgmt/featuremgr/group/featdiscovery.mmp"),   # <- clkdatetimeview
     "clockecomlistener": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.organizer/clock2/clockengines/utilities/clockecomlistener/group/clockecomlistener.mmp"),   # <- clkdatetimeview;
-    "mediafilelist": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.gsprofilesrv/profilesservices/MediaFileList/group/MediaFileList.mmp"),   # <- clkdatetimeview
+    "mediafilelist": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.gsprofilesrv/profilesservices/MediaFileList/group/MediaFileList.mmp",   # <- clkdatetimeview
+                          # without the entry "Download tones", which led to a shop that has closed
+                          drop=["mediafiledialogstate.cpp"], extra=["toolchain/shims/mediafilelist_fix/mediafiledialogstate.cpp"]),
     "peninputclient": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.inputmethods/textinput/peninputarc/src/peninputclient/peninputclient.mmp"),   # <- mediafilelist;
     # OURS: the media fetch plug-in for sounds (the list of the profile settings); the published source has the one for pictures and films
     "phemusicfetch": dict(mmp=os.path.join(OS_ROOT, "src/phemusicfetch/phemusicfetch.mmp")),
