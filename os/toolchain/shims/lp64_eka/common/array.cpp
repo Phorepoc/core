@@ -570,7 +570,50 @@ EXPORT_C void RPointerArrayBase::HeapSortSigned()
 
 EXPORT_C void RPointerArrayBase::HeapSortUnsigned()
 	{
+#if defined(__SYMBIAN_LP64__)
+	// a slot is 8 bytes wide: an address, or a number with its upper half 0
+	TUintPtr* e = (TUintPtr*)iEntries;
+	TInt ss = iCount;
+	if (ss>1)
+		{
+		TInt sh = ss>>1;
+		FOREVER
+			{
+			TUintPtr si;
+			if (sh!=0)
+				{
+				--sh;
+				si = e[sh];
+				}
+			else
+				{
+				--ss;
+				si = e[ss];
+				e[ss]=e[0];
+				if (ss==1)
+					{
+					e[0]=si;
+					break;
+					}
+				}
+			TInt ii = sh;
+			TInt jj = sh;
+			FOREVER
+				{
+				jj = (jj+1)<<1;
+				if (jj>=ss || e[jj-1]>e[jj])
+					--jj;
+				if (jj>=ss || e[jj]<=si)
+					break;
+				e[ii]=e[jj];
+				ii = jj;
+				}
+			e[ii]=si;
+			}
+		}
+#else
 	::HeapSortUnsigned((TUint*)iEntries,iCount);
+#endif
 	}
 
 EXPORT_C void RPointerArrayBase::HeapSort(TGeneralLinearOrder anOrder)

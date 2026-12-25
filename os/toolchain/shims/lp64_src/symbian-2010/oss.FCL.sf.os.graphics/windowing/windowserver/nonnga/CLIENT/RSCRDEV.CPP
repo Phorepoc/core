@@ -1042,7 +1042,19 @@ EXPORT_C TInt CWsScreenDevice::GetScreenSizeModeList(RArray<TInt>* aModeList) co
 		}
 	TPtr8 listPtr(reinterpret_cast<TUint8*>(allocMem), totSize);
 	count=WriteReplyP(&listPtr, EWsSdOpGetScreenSizeModeList);
+#if defined(__SYMBIAN_LP64__)	// LP64: the entries are 8 bytes, the reply holds TInts
+	TInt err=(count>0) ? aModeList->Reserve(count) : KErrNone;
+	for (TInt i=0; i<count && err==KErrNone; ++i)
+		err=aModeList->Append(allocMem[i]);
+	User::Free(allocMem);
+	if (err!=KErrNone)
+		{
+		aModeList->Reset();
+		return err;
+		}
+#else
 	new(aModeList) RArray<TInt>(allocMem, count);
+#endif
 	return count;	
 	}	
 

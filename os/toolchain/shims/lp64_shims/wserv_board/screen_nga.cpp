@@ -1587,7 +1587,12 @@ TInt CScreen::GetScreenSizeModeListL()
 	CleanupClosePushL(list);
 	TInt count=GetScreenSizeModeList(list);
 		User::LeaveIfError(count);
-	CWsClient::ReplyBuf(&list[0], count*sizeof(TInt));
+	// LP64: the entries are 8 bytes; send them as TInts
+	TInt* packed=static_cast<TInt*>(User::AllocLC((count+1)*sizeof(TInt)));
+	for (TInt i=0; i<count; ++i)
+		packed[i]=list[i];
+	CWsClient::ReplyBuf(packed, count*sizeof(TInt));
+	CleanupStack::PopAndDestroy(packed);
 	CleanupStack::PopAndDestroy(&list);
 	return count;
 	}
