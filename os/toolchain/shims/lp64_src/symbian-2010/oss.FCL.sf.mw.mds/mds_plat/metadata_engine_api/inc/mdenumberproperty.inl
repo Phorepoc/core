@@ -40,14 +40,37 @@ template<> inline T##PropertyType CMdENumberProperty< T##PropertyType >::Value()
 		} \
     }
 
-#if !defined(__SYMBIAN_LP64__)	// LP64: TBool == TInt32
+#if !defined(__SYMBIAN_LP64__)
 MDE_DEFINE_NUMBER_PROPERTY(Bool)
+MDE_DEFINE_NUMBER_PROPERTY(Int32)
+#else
+// LP64: TBool and TInt32 are both int, so CMdEBoolProperty and CMdEInt32Property are one class. The definition of the property tells which
+// of the two it is.
+template<> inline TInt32 CMdENumberProperty< TInt32 >::Value() const
+    {
+    TInt32 value = 0;
+    TRAPD( err, value = Def().PropertyType() == EPropertyBool ? BoolValueL() : Int32ValueL() );
+    if( err != KErrNone )
+        {
+        _LIT( KCMdEPropertyGetValuePanic, "CMdEInt32Property::Value" );
+        User::Panic( KCMdEPropertyGetValuePanic, KErrNotSupported );
+        }
+    return value;
+    }
+template<> inline void CMdENumberProperty< TInt32 >::SetValueL( TInt32 aValue )
+    {
+    TRAPD( err, if( Def().PropertyType() == EPropertyBool ) SetBoolValueL( aValue ); else SetInt32ValueL( aValue ) );
+    if( err != KErrNone )
+        {
+        _LIT( KCMdEPropertySetValuePanic, "CMdEInt32Property::SetValueL" );
+        User::Panic( KCMdEPropertySetValuePanic, KErrNotSupported );
+        }
+    }
 #endif
 MDE_DEFINE_NUMBER_PROPERTY(Int8)
 MDE_DEFINE_NUMBER_PROPERTY(Uint8)
 MDE_DEFINE_NUMBER_PROPERTY(Int16)
 MDE_DEFINE_NUMBER_PROPERTY(Uint16)
-MDE_DEFINE_NUMBER_PROPERTY(Int32)
 MDE_DEFINE_NUMBER_PROPERTY(Uint32)
 MDE_DEFINE_NUMBER_PROPERTY(Int64)
 MDE_DEFINE_NUMBER_PROPERTY(Real32)
