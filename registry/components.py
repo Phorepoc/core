@@ -2856,7 +2856,8 @@ COMPONENTS = {
     "devtokentrusrvcertstoreplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.securitysrv/pkiutilities/DeviceToken/Group/DevTokenTruSrvCertStorePlugin.mmp"),
     "drmlicensemanager": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.drm/omadrm/drmlicensemanager/group/DRMLicenseManager.mmp"),
     # the Application manager (Settings > Installations) + its runtime plug-ins
-    "appmngr2": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.appinstall/appinstaller/AppMngr2/group/appmngr2.mmp"),
+    "appmngr2": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.appinstall/appinstaller/AppMngr2/group/appmngr2.mmp",
+                     drop=["appmngr2scanner.cpp"], extra=["toolchain/shims/appmngr2_fix/appmngr2scanner.cpp"]),
     "appmngr2pluginapi": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.appinstall/appinstall_plat/appmngr2runtimeapi/group/appmngr2pluginapi.mmp"),
     "appmngr2gsinstalledplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.appinstall/appinstaller/AppMngr2/group/appmngr2gsinstalledplugin.mmp"),
     "appmngr2gsinstfilesplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.appinstall/appinstaller/AppMngr2/group/appmngr2gsinstfilesplugin.mmp"),
