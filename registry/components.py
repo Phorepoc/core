@@ -2923,11 +2923,15 @@ COMPONENTS = {
     # GCC sees the exact type and calls CEikDialog::ExecuteLD directly -- in eikdlg.dll, which mce.mmp never
     # lists, so it became a link stub
     "mce": dict(libs=["eikdlg.lib"], mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/messagingappbase/mce/group/mce.mmp",
+                # corrected copy (mce_count): Sent, Drafts and Outbox count their mails, too
+                drop=["mcebitmapresolver.cpp"], extra=["toolchain/shims/mce_count/MceBitmapResolver.cpp"],
                 flags=UNRELEASED_INC + ["-include", os.path.join(EPOC32_ROOT, "include/platform/app/mtmextendedcapabilities.hrh")],
                 x32_flags=["-fno-devirtualize"]),
     # MTM, the e-mail MTM UI (imum.rsg), MCE's extra main-view items (a resource-only lib)
     "smss": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/mobilemessaging/smsmtm/servermtm/group/smss.mmp"),
-    "imum": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/email/imum/Mtms/Group/imum.mmp"),
+    "imum": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/email/imum/Mtms/Group/imum.mmp",
+                 # corrected copy (email_login): an empty login of the outgoing server takes over the one of the incoming server
+                 drop=["smtpmtmui.cpp"], extra=["toolchain/shims/email_login/SmtpMtmUi.cpp"]),
     "mceextraitems": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/messagingappbase/mceextraitems/group/mceextraitems.mmp", rsc_only=True),
     # deltas in toolchain/shims/msgs_gcc: nested structs declared public, defined private (GCC rejects it;
     # force-included so its guard wins wherever the header is #included from), and an undeclared
@@ -2966,11 +2970,36 @@ COMPONENTS = {
     "class0sms": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.messagingmw/messagingfw/biomsgfw/BioWatchers/class0sms.mmp"),
     "smsgetdetdescdefault": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/mobilemessaging/smsmtm/smsgetdetdescdefault/group/smsgetdetdescdefault.mmp"),
     "mcesettings": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/messagingappbase/mcesettings/group/MceSettings.mmp"),   # <- mce.mmp; ALSO: oss.FCL.sf.app.messaging/messagingappbase/mcesettings/group/MceSettings.mmp
-    "imumutils": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/email/imum/Utils/Group/ImumUtils.mmp"),   # <- mcesettings; ALSO: oss.FCL.sf.app.messaging/email/imum/Utils/Group/ImumUtils.mmp
+    # e-mail: the server parts, loaded by name from imap4.rsc, pop3.rsc and smtp.rsc by the message server; autosend sends the waiting mail
+    "imaputils": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/email/imap4mtm/imaputils/group/imaputils.mmp"),
+    "imapsettings": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/email/imap4mtm/imapsettings/group/imapsettings.mmp"),
+    "imapmailstore": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/email/imap4mtm/imapmailstore/group/imapmailstore.mmp"),
+    "transporthandler": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/email/imap4mtm/imaptransporthandler/group/transporthandler.mmp"),
+    "imapsession": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/email/imap4mtm/imapsession/group/imapsession.mmp"),
+    "imapsyncmanager": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/email/imap4mtm/imapsyncmanager/group/imapsyncmanager.mmp"),
+    "imapofflinecontrol": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/email/imap4mtm/imapofflinecontrol/group/imapofflinecontrol.mmp"),
+    "impapprotocolcontroller": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/email/imap4mtm/imapprotocolcontroller/group/imapprotocolcontroller.mmp"),
+    "imps": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/email/imap4mtm/imapservermtm/group/imps.mmp"),
+    "pops": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/email/pop3andsmtpmtm/popservermtm/group/POPS.mmp"),
+    "smts": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/email/pop3andsmtpmtm/smtpservermtm/group/SMTS.mmp"),
+    "autosend": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/email/pop3andsmtpmtm/autosend/group/autosend.mmp"),
+    # corrected copies (email_touch): the first page of the mailbox wizard keeps its "Start" key (IMSSettingsUi.cpp); the lists of
+    # the wizard, of the mailbox settings and of the folder subscriptions, and below those of the mail options and attachments,
+    # react to a single tap like the other screens of Messages (they knew the double tap only)
+    "imumutils": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/email/imum/Utils/Group/ImumUtils.mmp",
+                      drop=["imssettingsui.cpp", "imswradiobuttonpage.cpp", "imsfoldersubscription.cpp",
+                            "imssettingsdialog.cpp", "muiudynamicsettingsdialog.cpp"],
+                      extra=["toolchain/shims/email_touch/IMSSettingsUi.cpp", "toolchain/shims/email_touch/IMSWRadiobuttonPage.cpp",
+                             "toolchain/shims/email_touch/IMSFolderSubscription.cpp", "toolchain/shims/email_touch/IMSSettingsDialog.cpp",
+                             "toolchain/shims/email_touch/MuiuDynamicSettingsDialog.cpp"]),   # <- mcesettings; ALSO: oss.FCL.sf.app.messaging/email/imum/Utils/Group/ImumUtils.mmp
     # the S60 mail editor and viewer (POP/IMAP mailboxes of Messaging) and their shared library: msgmaileditor_aif.mif ships
     "msgmailutils": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/email/mail/group/MsgMailUtils.mmp"),
-    "msgmaileditor": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/email/mail/group/MsgMailEditor.mmp"),
-    "msgmailviewer": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/email/mail/group/MsgMailViewer.mmp"),
+    "msgmaileditor": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/email/mail/group/MsgMailEditor.mmp",
+                           drop=["msgmailoptionsdlg.cpp"], extra=["toolchain/shims/email_touch/MsgMailOptionsDlg.cpp"]),
+    "msgmailviewer": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/email/mail/group/MsgMailViewer.mmp",
+                           drop=["msgmailviewerattachmentsdlg.cpp"], extra=["toolchain/shims/email_touch/MsgMailViewerAttachmentsDlg.cpp"]),
+    # the viewer's plain-text view, an ECom plugin: without it a message stays at "Opening..." (the HTML view needs a browser engine)
+    "mailplainview": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/email/mail/PluginSrc/MailPlainView/MailPlainView.mmp"),
     "cmmanager": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.ipconnmgmt/cmmanager/cmmgr/Framework/Group/cmmanager.mmp"),   # <- imumutils; ALSO: oss.FCL.sf.mw.ipconnmgmt/cmmanager/cmmgr/cmmapi/group/cmmapi.mmp
     "cmpluginlan": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.ipconnmgmt/cmmanager/cmmgr/Plugins/cmpluginlan/group/cmpluginlan.mmp"),   # LAN/Ethernet bearer: makes our IAPs visible to cmmanager + MPM
     "cmpluginpacketdata": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.ipconnmgmt/cmmanager/cmmgr/Plugins/cmpluginpacketdata/group/cmpluginpacketdata.mmp"),   # packet-data bearer
