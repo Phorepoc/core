@@ -1214,9 +1214,11 @@ SMTP account ID
 */ 			
 #if defined(__LP64__)	/* LP64 */
 EXPORT_C void CEmailAccounts::GetSmtpAccountByEntryL(TMsvId aServiceId, TSmtpAccount& aAccount)
-#else
-EXPORT_C void CEmailAccounts::GetSmtpAccountL(TMsvId aServiceId, TSmtpAccount& aAccount)
+	{
+	GetSmtpAccountL(aServiceId, aAccount);
+	}
 #endif
+EXPORT_C void CEmailAccounts::GetSmtpAccountL(TMsvId aServiceId, TSmtpAccount& aAccount)
 	{
 	CRepository& smtpRepository = SmtpRepositoryL();	
 	TUint32 account = FindEmailAccountL(aServiceId, smtpRepository);	
@@ -1241,7 +1243,11 @@ Gets a SMTP account for the specified account ID.
 
 @publishedPartner
 */
+#if defined(__LP64__)	/* LP64 */
+EXPORT_C void CEmailAccounts::GetSmtpAccountByIdL(TSmtpAccountId aAccountId, TSmtpAccount& aAccount)
+#else
 EXPORT_C void CEmailAccounts::GetSmtpAccountL(TSmtpAccountId aAccountId, TSmtpAccount& aAccount)
+#endif
 	{
 	CRepository& repository = SmtpRepositoryL();	
 	TUint32 smtpAccRepId = aAccountId << KShiftAccountId;

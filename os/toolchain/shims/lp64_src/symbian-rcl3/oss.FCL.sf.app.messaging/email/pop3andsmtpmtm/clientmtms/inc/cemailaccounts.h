@@ -315,10 +315,11 @@ public:
 	IMPORT_C void DeleteImapAccountL(const TImapAccount& aAccount);
 
 	IMPORT_C void GetSmtpAccountsL(RArray<TSmtpAccount>& aAccounts);
+	// LP64: TMsvId and TSmtpAccountId are the same type. GetSmtpAccountL is the look-up by service, which all callers mean; the one
+	// by account number is GetSmtpAccountByIdL.
+	IMPORT_C void GetSmtpAccountL(TMsvId aServiceId, TSmtpAccount& aAccount);
 #if defined(__LP64__)	/* LP64 */
 	IMPORT_C void GetSmtpAccountByEntryL(TMsvId aServiceId, TSmtpAccount& aAccount);
-#else
-	IMPORT_C void GetSmtpAccountL(TMsvId aServiceId, TSmtpAccount& aAccount);
 #endif 
 	IMPORT_C void DeleteSmtpAccountL(const TSmtpAccount& aAccount);
 	IMPORT_C void DeleteDefaultSmtpAccountL();
@@ -368,7 +369,11 @@ public:
 	IMPORT_C void SaveImapTransportBufferSizesL(const CImapTransportBufferSizes& aBufferSizes);
 	IMPORT_C void DeleteImapTransportBufferSizesL();
 
+#if defined(__LP64__)	/* LP64 */
+	IMPORT_C void GetSmtpAccountByIdL(TSmtpAccountId aAccountId, TSmtpAccount& aAccount);
+#else
 	IMPORT_C void GetSmtpAccountL(TSmtpAccountId aAccountId, TSmtpAccount& aAccount);
+#endif
 
 	IMPORT_C TSmtpMobilityAccount CreateSmtpMobilityAccountL(const TDesC& aAccountName, const RArrayIAP& aIapList, const TSmtpAccount& aSmtpAccount, const CImSmtpMobilitySettings& aSettings, TBool aReadOnly);
 	IMPORT_C TSmtpMobilityAccount CreateSmtpMobilityAccountL(const TDesC& aAccountName, const RArrayIAP& aIapList, const TSmtpAccount& aSmtpAccount, const TSmtpAccount& aLinkedSmtpAccount, TBool aReadOnly);
