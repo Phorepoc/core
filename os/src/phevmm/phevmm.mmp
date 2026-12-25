@@ -1,0 +1,22 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0
+
+// phevmm.mmp -- the monitor program of a virtual machine (OURS), for 64-bit images on machines with a hypervisor mode. It
+// needs euser and the file server, and WriteDeviceData for the driver.
+TARGET			phevmm.exe
+TARGETTYPE		exe
+UID				0x1000007a 0xE7017202
+CAPABILITY		All -TCB
+VENDORID		0
+EPOCHEAPSIZE	0x1000 0x100000
+EPOCSTACKSIZE	0x4000
+
+OS_LAYER_SYSTEMINCLUDE_SYMBIAN
+USERINCLUDE		.
+
+SOURCEPATH		.
+SOURCE			phevmm.cpp
+
+LIBRARY			euser.lib efsrv.lib
+
+SMPSAFE
