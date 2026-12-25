@@ -2833,6 +2833,10 @@ COMPONENTS = {
     "devencgsplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.files/deviceencryption/DevEncGsPlugin/group/devencgsplugin.mmp"),
     "clkdatetimeviewplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.organizer/clock2/clockui/plugins/datetimeviewplugin/group/clkdatetimeviewplugin.mmp"),
     "gsprofilesplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.profile/profilesapplication/Profiles/GSProfilesPlugin/group/GSProfilesPlugin.mmp"),
+    # Control Panel > Personal > Tones (the tones of the active profile): the only entry of that folder, which was an empty page without it
+    "profilesgstonesplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.profile/profilesapplication/Profiles/ProfilesGSTonesPlugin/group/ProfilesGSTonesPlugin.mmp",
+                          # stale mmp lines: the class moved to profilesettingsview.dll, which exports it; the no-DRM variant beside the DRM one
+                          drop=["CProfileNaviPaneContainer.cpp", "CProfilesGSTonesPluginSettingsHandlerDrmEmpty.cpp"]),
     "mcesettingsgsplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/messagingappbase/mcesettings/mcesettingsgsplugin/group/MceSettingsGSPlugin.mmp"),
     "calengsplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.organizer/calendarui/settings/GsPlugin/group/calengsplugin.mmp"),
     "logsplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.contacts/logsui/group/LogsPlugin.mmp"),

@@ -9,6 +9,8 @@
 ../../config/cenrep/101F876E.txt
 ../symbian-rcl3/oss.FCL.sf.mw.classicui/uifw/AvKon/aknphysics/cenrep/20021192.txt
 ../symbian-rcl3/oss.FCL.sf.mw.classicui/akntouchgesturefw/cenrep/2002676F.txt
+# OURS copy of the file generated from the profile engine's crml/confml: the tones of data/sounds (the release names tones it does not carry)
+../../config/cenrep/101F8798.txt
 # OURS copy of the shipped file: Haze as the default theme (key 0x14)
 ../../config/cenrep/101F876F.txt
 ../symbian-rcl3/oss.FCL.sf.mw.appsupport/appfw/apparchitecture/tdata/10003a3f.txt
