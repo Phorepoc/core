@@ -35,5 +35,5 @@ RESOURCE MENU_PANE r_timg_menu
 RESOURCE LOCALISABLE_APP_INFO r_timg_localisable_app_info
 	{
 	short_caption = "Image viewer";
-	caption_and_icon = CAPTION_AND_ICON_INFO { caption = "Image viewer"; number_of_icons = 0; };
+	caption_and_icon = CAPTION_AND_ICON_INFO { caption = "Image viewer"; number_of_icons = 1; icon_file = "\\resource\\apps\\timageviewer_icon.mif"; };
 	}

@@ -39,5 +39,5 @@ RESOURCE MENU_PANE r_phepebble_menu
 RESOURCE LOCALISABLE_APP_INFO r_phepebble_localisable_app_info
 	{
 	short_caption = "Pebble";
-	caption_and_icon = CAPTION_AND_ICON_INFO { caption = "Pebble"; number_of_icons = 0; };
+	caption_and_icon = CAPTION_AND_ICON_INFO { caption = "Pebble"; number_of_icons = 1; icon_file = "\\resource\\apps\\phepebble_icon.mif"; };
 	}

@@ -97,7 +97,10 @@ COMPONENTS = {
     "mpxalbumarteditordialogplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.musicplayer/mpxplugins/viewplugins/plugins/albumarteditordialogplugin/group/mpxalbumarteditordialogplugin.mmp"),
     "mpxcommoncontainer": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.musicplayer/mpxplugins/viewplugins/views/commoncontainer/group/mpxcommoncontainer.mmp"),
     "mpxcommonplaybackview": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.musicplayer/mpxplugins/viewplugins/views/commonplaybackview/group/mpxcommonplaybackview.mmp",
-                                flags=["-I", os.path.join(SYMBIAN, "symbian-rcl3/oss.FCL.sf.os.devicesrv/devicesrv_plat/tv_out_config_api/inc")]),
+                                flags=["-I", os.path.join(SYMBIAN, "symbian-rcl3/oss.FCL.sf.os.devicesrv/devicesrv_plat/tv_out_config_api/inc")],
+                                # Options without "Equalizer", which no audio driver here has
+                                rss_delta={n + ".rss": "toolchain/shims/mpxplayback_rss/" + n + "_noeq.rss"
+                                           for n in ("mpxcommonplaybackview", "mpxunifiedcommonplaybackview")}),
     "mpxsqlitedbcommon": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.musicplayer/mpxplugins/serviceplugins/collectionplugins/mpxsqlitedbcommon/group/mpxsqlitedbcommon.mmp"),
     "mpxsqlitedbplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.musicplayer/mpxplugins/serviceplugins/collectionplugins/mpxsqlitedbplugin/group/mpxsqlitedbplugin.mmp",
                               drop=["mpxdbplugin.cpp"], extra=["toolchain/shims/mpxdb/mpxdbplugin_ph.cpp"]),
@@ -240,7 +243,8 @@ COMPONENTS = {
     # --- Certificate saver (mw.securitysrv RCL_3: opens a .cer/.crt from a file or a message) and the touch-screen calibration app
     "certsaver": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.securitysrv/pkiutilities/CertSaver/group/CertSaver.mmp"),
     "touchscreencalib": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.settingsuis/systemswuis/touchscreencalib/group/TouchScreenCalib.mmp"),
-    # --- FM Radio (app.radio RCL_3 + mmmw radioutility): the UI runs without a tuner (radio server / tuner DD absent)
+    # --- FM Radio (app.radio RCL_3 + mmmw radioutility). The application is only in images of a board with a tuner (layer fmtuner; none so
+    # far): without one it closes at once and says nothing
     # the radio server + the adaptation stub (adapt.stubs: no tuner hardware; the stub lets CRadioUtility open its session so the UI starts)
     "fmradiotunercontrol": dict(mmp="oss.FCL.sf.adapt.stubs/audiostubs/fmradiotunercontrolstub/Group/FMRadioTunerControlStub.mmp"),
     "radioserver": dict(mmp="oss.FCL.sf.mw.mmmw/mmserv/radioutility/radioserver/Server/Group/RadioServer.mmp"),
@@ -248,8 +252,8 @@ COMPONENTS = {
     "radio_utility": dict(mmp="oss.FCL.sf.mw.mmmw/mmserv/radioutility/radio_utility/group/Radio_Utility.mmp"),
     "presetutility": dict(mmp="oss.FCL.sf.mw.mmmw/mmserv/radioutility/presetutility/group/presetutility.mmp"),
     "fmpresetutility": dict(mmp="oss.FCL.sf.mw.mmmw/mmserv/radioutility/presetutility/group/fmpresetutility.mmp"),
-    "fmradioengine": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.radio/fmradio/fmradioengine/group/fmradioengine.mmp", flags=_RADIO_INC, rsc_incs=["baseline/symbian-rcl3/oss.FCL.sf.app.radio/fmradio/loc"]),
-    "fmradio": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.radio/fmradio/fmradio/group/fmradio.mmp", flags=_RADIO_INC, rsc_incs=["baseline/symbian-rcl3/oss.FCL.sf.app.radio/fmradio/loc"]),
+    "fmradioengine": dict(needs="fmtuner", mmp="../symbian-rcl3/oss.FCL.sf.app.radio/fmradio/fmradioengine/group/fmradioengine.mmp", flags=_RADIO_INC, rsc_incs=["baseline/symbian-rcl3/oss.FCL.sf.app.radio/fmradio/loc"]),
+    "fmradio": dict(needs="fmtuner", mmp="../symbian-rcl3/oss.FCL.sf.app.radio/fmradio/fmradio/group/fmradio.mmp", flags=_RADIO_INC, rsc_incs=["baseline/symbian-rcl3/oss.FCL.sf.app.radio/fmradio/loc"]),
     "glx": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/gallery/group/glx.mmp",
                 mif_dirs=["../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/icons"]),   # glx_aif.mif (the app-grid icon) + glxicons.mif
     "glxcloudview": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/viewframework/views/cloudview/group/glxcloudview.mmp"),
@@ -418,5 +422,6 @@ COMPONENTS["phecamera"] = dict(mmp=os.path.join(OS_ROOT, "src/phecamera/phecamer
 
 # the Pebble companion (src/phepebble): the app (pair / status / test) and its background service (LE link, Pebble session,
 # SMS + missed-call bridge). The service links a stand-in LE transport until the LE host provides PebbleCreateLeTransportL()
-COMPONENTS["phepebble"] = dict(mmp=os.path.join(OS_ROOT, "src/phepebble/phepebble.mmp"))
+COMPONENTS["phepebble"] = dict(mmp=os.path.join(OS_ROOT, "src/phepebble/phepebble.mmp"),
+                               rom_data=["resource\\apps\\phepebble_icon.mif=" + os.path.join(OS_ROOT, "src/phepebble/data/phepebble_icon.mif")])
 COMPONENTS["phepebblesrv"] = dict(mmp=os.path.join(OS_ROOT, "src/phepebble/phepebblesrv.mmp"))

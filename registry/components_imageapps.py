@@ -34,7 +34,8 @@ COMPONENTS = {
                      drop=["DrawUtility.cpp", "ImagicContainerBrowser.cpp", "ImagicAppUi.cpp", "ImagicApp.cpp"],   # patched copies: implicit int, a case label crossing an initialization; ImagicAppUi(.h/.cpp): opens the one picture File Manager passes (PHOREPOC PATCH; the header is force-included so it wins over AppInc/)
                      extra=["src/imageapps/DrawUtility.cpp", "src/imageapps/ImagicContainerBrowser.cpp", "src/imageapps/ImagicAppUi.cpp", "src/imageapps/ImagicApp.cpp"]),
     # --- the imaging framework's test viewer, re-made in Avkon (its Techview UI libraries are not in the OS)
-    "timageviewer": dict(mmp=os.path.join(OS_ROOT, "src/timageviewer/timageviewer.mmp")),
+    "timageviewer": dict(mmp=os.path.join(OS_ROOT, "src/timageviewer/timageviewer.mmp"),
+                         rom_data=["resource\\apps\\timageviewer_icon.mif=" + os.path.join(OS_ROOT, "src/timageviewer/data/timageviewer_icon.mif")]),
     # --- Image Editor (app.imgeditor): the app, its manager/UI/engine libraries, the filters (loaded by name) and the editing plug-ins (.pgn, entry = ordinal 1)
     "imageeditorprovider": dict(mmp=_IE + "imageeditor/EditorProvider/group/ImageEditorProvider.mmp"),
     "iepb": dict(mmp=_IE + "imageeditor/IEPB/group/imageeditorpluginbase.mmp"),

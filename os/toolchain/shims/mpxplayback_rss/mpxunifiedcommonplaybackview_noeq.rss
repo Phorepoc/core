@@ -1,0 +1,8 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
+
+// The release's resource without the "Equalizer" menu entry: no audio driver here has an equalizer, so the entry did nothing.
+// (__EQUALIZER is a device feature of bldpublic.hrh; it stays set there, because it also decides which libraries exist.)
+#include <bldvariant.hrh>
+#undef __EQUALIZER
+#include "mpxunifiedcommonplaybackview.rss"

@@ -1055,7 +1055,7 @@ COMPONENTS = {
     "gspdatahsdpaplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.gsprofilesrv/gssettingsuis/Gs/GSPDataHSDPAPlugin/GSPDataHSDPAPlugin.mmp"),
     "gspdataplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.gsprofilesrv/gssettingsuis/Gs/GSPDataPlugin/GSPDataPlugin.mmp"),
     "gspowersavingqueryplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.gsprofilesrv/gssettingsuis/Gs/GSPowerSavingQueryPlugin/GSPowerSavingQueryPlugin.mmp"),
-    "gssynchronisationplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.gsprofilesrv/gssettingsuis/Gs/GSSynchronisationPlugin/GSSynchronisationPlugin.mmp"),
+    # (no gssynchronisationplugin: Control Panel > Connectivity > Data transfer, a folder no published page belongs to: always empty)
     "profilescheduleevent": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.gsprofilesrv/profilesservices/ProfileEngine/group/ProfileScheduleEvent.mmp"),
     "ringingtone3dplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.gsprofilesrv/profilesservices/RingingTone3DPlugin/group/ringingtone3dplugin.mmp"),
     "menuinterface": dict(mmp="oss.FCL.sf.mw.homescreensrv/contentstorage/casatinterface/group/MenuInterface.mmp"),
@@ -1503,7 +1503,13 @@ COMPONENTS = {
     "widgetui": dict(needs="s60web", mmp="../symbian-rcl3/oss.FCL.sf.mw.web/widgets/widgetapp/group/WidgetUi.mmp", x32_flags=WEBKIT_NOT_UNIX),
     "widgetengine": dict(needs="s60web", mmp="../symbian-rcl3/oss.FCL.sf.mw.web/webengine/widgetengine/group/WidgetEngine.mmp", x32_flags=WEBKIT_NOT_UNIX),
     "jsdevice": dict(needs="s60web", mmp="../symbian-rcl3/oss.FCL.sf.mw.web/webengine/device/group/Device.mmp", x32_flags=WEBKIT_NOT_UNIX),
-    "widgetlauncher": dict(needs="s60web", mmp="../symbian-rcl3/oss.FCL.sf.mw.web/widgets/widgetlauncher/group/WidgetLauncher.mmp"),
+    "widgetlauncher": dict(needs="s60web", mmp="../symbian-rcl3/oss.FCL.sf.mw.web/widgets/widgetlauncher/group/WidgetLauncher.mmp",
+                               # the release's own sample widget (examples.WebRT, EPL), unpacked where the pre-installer looks (widgetpreinstaller);
+                               # here, because without the launcher it is a menu entry that does nothing
+                               rom_data=["data\\WidgetPreInstall\\org.symbian.eggtimer\\Eggtimer\\" + f.replace("/", "\\") + "=" +
+                                         "baseline/symbian-2010/oss.FCL.examples.WebRT/Eggtimer/" + f
+                                         for f in ("Info.plist", "index.html", "basic.css", "basic.js", "Icon.png",
+                                                   "images/hourglass_black_semi.png")]),
     # Indication/Loading messages in Messaging's "Service messages" (PushMtm.iby, PushMtmResources.iby)
     # the Symbian WAP-push framework under it (wappush.iby: pushwatcher is a messaging watcher; the app handler,
     # security and SI/SL content handlers are ECom plug-ins no import reaches) + what the push MTM links
@@ -1544,11 +1550,9 @@ COMPONENTS = {
     "widgetpreinstaller": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.web/widgets/widgetpreinstaller/Group/WidgetPreInstaller.mmp",
                                # its USERINCLUDE ../../WidgetInstaller/inc (widgets/) lacks WidgetInstaller.h: webengine's has it
                                flags=["-idirafter", os.path.join(SYMBIAN, "symbian-rcl3/oss.FCL.sf.mw.web/webengine/widgetinstaller/Inc")],
-                               # the release's own sample widget (examples.WebRT, EPL), unpacked where the pre-installer looks
-                               rom_data=["data\\WidgetPreInstall\\org.symbian.eggtimer\\Eggtimer\\" + f.replace("/", "\\") + "=" +
-                                         "baseline/symbian-2010/oss.FCL.examples.WebRT/Eggtimer/" + f
-                                         for f in ("Info.plist", "index.html", "basic.css", "basic.js", "Icon.png",
-                                                   "images/hourglass_black_semi.png")]),
+                               # corrected copy: takes widgets off the menu when the image has no widget launcher
+                               drop=["WidgetPreInstaller.cpp"], extra=["toolchain/shims/widgetpreinstaller_fix/WidgetPreInstaller.cpp"],
+                               libs=["apgrfx.lib"]),
     # Menu Content Service (the menu's data source): client, engine, server, utils, handler plug-in,
     # and its LIW (SAPI) provider + service -- hnengine talks to MCS only through LIW
     "mcsmenuutils": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.homescreensrv/menucontentsrv/group/mcsmenuutils.mmp", flags=[_KEEPNULL]),
@@ -1641,7 +1645,8 @@ COMPONENTS = {
     "clocktimezoneresolver": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.organizer/clock2/clockengines/clocktimezoneresolver/group/clocktimezoneresolver.mmp"),
     "clocknitzplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.organizer/clock2/clockengines/clocknitzplugin/group/clocknitzplugin.mmp"),
     # (key clockapp: "clock" is classicui's clock.dll, the clock control library uiklaf imports)
-    "clockapp": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.organizer/clock2/clockui/uilayer/group/clock.mmp", rom="clock.exe"),
+    "clockapp": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.organizer/clock2/clockui/uilayer/group/clock.mmp", rom="clock.exe",
+                     rsc_incs=["toolchain/shims/texts_fix"]),   # the alarm editor's texts, one spelling corrected
     # loaded by name: World clock's list of cities (add a city, set as current); File manager's scheduled backup (started by the task scheduler)
     "clockcityselectionlist": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.organizer/clock2/clockui/uilayer/clockcityselectionlist/group/clockcityselectionlist.mmp"),
     "filemanagerschbkup": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.files/filemanager/group/filemanagerschbkup.mmp"),
@@ -2069,7 +2074,7 @@ COMPONENTS = {
     "commondialogs": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.classicui/commonuis/CommonDialogs/group/CommonDialogs.mmp"),   # <- filemanager;
     "aknmemorycardui": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.classicui/uifw/AvKon/memorycardui/group/AknMemoryCardUi.mmp"),   # <- commondialogs;
     "phonebook2": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.contacts/phonebookui/Phonebook2/group/Phonebook2.mmp"),   # the root
-    "logs": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.contacts/logsui/group/Logs.mmp"),   # the root
+    "logs": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.contacts/logsui/group/Logs.mmp", rsc_incs=["toolchain/shims/texts_fix"]),   # the root
     "vpbkeng": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.contacts/phonebookengines/VirtualPhonebook/group/VPbkEng.mmp"),   # Phonebook2.mmp
     "vpbkengutils": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.contacts/phonebookengines/VirtualPhonebook/group/VPbkEngUtils.mmp"),   # vpbkeng
     "pbk2uicontrols": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.contacts/phonebookui/Phonebook2/group/Pbk2UIControls.mmp",
