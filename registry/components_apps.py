@@ -166,6 +166,8 @@ COMPONENTS = {
                             rom_data=[r"private\200009F5\mappings.db=baseline/symbian-2010/oss.FCL.sf.mw.mds/harvester/data/default_origin_mappings.db"]),
     "filemonitorplugin": dict(mmp="oss.FCL.sf.mw.mds/harvester/monitorplugins/fileplugin/group/filemonitorplugin.mmp"),
     "mmcmonitorplugin": dict(mmp="oss.FCL.sf.mw.mds/harvester/monitorplugins/mmcplugin/group/mmcmonitorplugin.mmp",
+                             # looks through C: as well when the harvester starts: here it does not run from the start of the phone
+                             drop=["mmcmonitorplugin.cpp"], extra=["toolchain/shims/mmcmonitor_board/mmcmonitorplugin.cpp"],
                              # the drive scanner reads its start delay from here and is not made without it: files stored while the
                              # harvester did not run were never found
                              rom_data=[r"private\10202be9\20007183.txt=baseline/symbian-2010/oss.FCL.sf.mw.mds/harvester/monitorplugins/mmcplugin/data/20007183.txt"]),
@@ -175,9 +177,13 @@ COMPONENTS = {
     "composerimageplugin": dict(mmp="oss.FCL.sf.mw.mds/harvester/composerplugins/imagecomposer/group/composerimageplugin.mmp"),
     "harvesteraudioplugin": dict(mmp="oss.FCL.sf.mw.mds/harvester/harvesterplugins/AudioPlugin/group/harvesteraudioplugin.mmp"),   # sounds: the lists of the profile settings
     "harvesterimageplugin": dict(mmp="oss.FCL.sf.mw.mds/harvester/harvesterplugins/ImagePlugin/group/harvesterimageplugin.mmp"),
-    "harvestervideoplugin": dict(mmp="oss.FCL.sf.mw.mds/harvester/harvesterplugins/VideoPlugin/group/harvestervideoplugin.mmp"),
+    "harvestervideoplugin": dict(mmp="oss.FCL.sf.mw.mds/harvester/harvesterplugins/VideoPlugin/group/harvestervideoplugin.mmp",
+                                 # MP4 / 3GPP through the published 3gpmp4lib, not the unpublished Helix reader
+                                 drop=["harvestervideoplugin.cpp"], extra=["toolchain/shims/harvestervideo_board/harvestervideoplugin.cpp"]),
     # My Videos: the collection plug-in (MDS-backed) + the Hg list main view + its view plug-in (mpxvideoplayer opens it at start)
-    "vcxmyvideoscollectionplugin": dict(mmp="oss.FCL.sf.app.videoplayer/videocollection/mpxmyvideoscollection/group/vcxmyvideoscollectionplugin.mmp", flags=_VP_INC),
+    "vcxmyvideoscollectionplugin": dict(mmp="oss.FCL.sf.app.videoplayer/videocollection/mpxmyvideoscollection/group/vcxmyvideoscollectionplugin.mmp", flags=_VP_INC,
+                                        # starts the media harvester: nothing else did unless Photos or Music was opened first
+                                        drop=["vcxmyvideoscollectionpluginproxy.cpp"], extra=["toolchain/shims/vcxmyvideos_board/vcxmyvideoscollectionpluginproxy.cpp"]),
     "vcxhgmyvideos": dict(mmp="oss.FCL.sf.app.videoplayer/videocollection/hgmyvideos/group/vcxhgmyvideos.mmp",
                           flags=_VP_INC + ["-I", _resolve_src(_VP + "videocollection_api/inc"), "-I", os.path.join(OS_ROOT, "shim/apps-inc"),
                                        "-I", os.path.join(SYMBIAN, "symbian-2010/oss.FCL.sf.app.videoplayer/videofeeds/vccommon/help/inc")],
@@ -224,6 +230,8 @@ COMPONENTS = {
     # vCard and vCalendar (iCalendar: icalbc does not build against RCL_3 msgbiocontrol: abstract CICalendarBioControl); each ships its BIF (the type -> control table) with the DLL
     "vcardbc": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/messagingappbase/smartmessaging/vcardbc/group/VCardBC.mmp"),
     "vcalbc": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/messagingappbase/smartmessaging/vcalbc/group/VCalBC.mmp"),
+    # .mp4 .m4a .3gp .3gpp .3ga .3g2: tells films from sounds; without it File manager could not open a film
+    "3gpaudioplaycontrollerrecognizer": dict(mmp="oss.FCL.sf.mw.mmmw/mmfenh/advancedaudiocontroller/audiocontrollerpluginsvariant/3gpaudioplaycontroller/Group/3GPAudioPlayControllerRecognizer.mmp"),
     # OURS: the apparc recogniser that gives .vcf/.vcs/.cer/.crt/.der/.p12/.pfx files the MIME types BVA and CertSaver register for
     "pherecfiles": dict(mmp=os.path.join(OS_ROOT, "src/pherecfiles/group/pherecfiles.mmp")),
     # --- Certificate saver (mw.securitysrv RCL_3: opens a .cer/.crt from a file or a message) and the touch-screen calibration app

@@ -13,6 +13,7 @@ _LIT8(KTypeVCard, "text/X-vCard");
 _LIT8(KTypeVCal, "text/x-vCalendar");
 _LIT8(KTypeCert, "application/x-x509-ca-cert");
 _LIT8(KTypePkcs12, "application/x-pkcs12");
+_LIT8(KTypeMp4Video, "video/mp4");
 
 _LIT(KExtVcf, ".vcf");
 _LIT(KExtVcs, ".vcs");
@@ -21,8 +22,9 @@ _LIT(KExtCrt, ".crt");
 _LIT(KExtDer, ".der");
 _LIT(KExtP12, ".p12");
 _LIT(KExtPfx, ".pfx");
+_LIT(KExtM4v, ".m4v");
 
-const TInt KPheRecFilesTypes = 4;
+const TInt KPheRecFilesTypes = 5;
 
 class CPheRecFiles : public CApaDataRecognizerType
     {
@@ -42,7 +44,8 @@ public:
             case 0: return TDataType(KTypeVCard);
             case 1: return TDataType(KTypeVCal);
             case 2: return TDataType(KTypeCert);
-            default: return TDataType(KTypePkcs12);
+            case 3: return TDataType(KTypePkcs12);
+            default: return TDataType(KTypeMp4Video);
             }
         }
     static CApaDataRecognizerType* CreateRecognizerL()
@@ -71,6 +74,10 @@ private:
         else if (HasExt(aName, KExtP12) || HasExt(aName, KExtPfx))
             {
             iDataType = TDataType(KTypePkcs12);
+            }
+        else if (HasExt(aName, KExtM4v))
+            {
+            iDataType = TDataType(KTypeMp4Video);
             }
         else
             {

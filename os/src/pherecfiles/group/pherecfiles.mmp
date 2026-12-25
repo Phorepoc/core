@@ -3,7 +3,7 @@
 
 // pherecfiles.mmp -- OURS: an apparc data recogniser that maps file names to the MIME types the registered handlers declare
 // (.vcf -> text/X-vCard: BVA; .vcs -> text/x-vCalendar; .cer/.crt/.der -> application/x-x509-ca-cert and .p12/.pfx ->
-// application/x-pkcs12: CertSaver). The 2010 release carries only RECTXT/RECAPP recognisers, so without one apparc
+// application/x-pkcs12: CertSaver; .m4v -> video/mp4: the release's MP4 recogniser does not know this name). The 2010 release carries only RECTXT/RECAPP recognisers, so without one apparc
 // knows no type for these extensions and File Manager's Open does nothing.
 #include <platform_paths.hrh>
 
