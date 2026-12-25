@@ -32,6 +32,7 @@
 #include <graphics/directgdidriver.h>
 #include <graphics/directgdiimagetarget.h>
 #include "directgdigcwrapper.h"		// the 2010 std plug-in's MWsGraphicsContext over a DirectGDI context
+#include "../../toolchain/shims/phtextcursor.h"	// the text cursor in two tones, shared with the other stages
 
 namespace {
 
@@ -726,6 +727,7 @@ TRect CPheCompStage::TileRect(TInt aTile, const TSize& aScreen) const
 // tiling: a press in the focused tile goes to its app, mapped to the app's own (full-screen) coordinates; a press in the
 // other tile only focuses it (click-to-focus); a press on a tile's frame band drags the tile; anything else is dropped.
 // Not tiling: every event passes unchanged.
+
 void CPheCompStage::DrawCursor(const MWsTextCursor::TTextCursorInfo& aInfo)
 	{
 	if (!aInfo.iWindow || aInfo.iRegion.CheckError() || aInfo.iRegion.IsEmpty())
@@ -762,17 +764,18 @@ void CPheCompStage::DrawCursor(const MWsTextCursor::TTextCursorInfo& aInfo)
 		{
 		gc->SetBrushStyle(MWsGraphicsContext::ESolidBrush);
 		gc->SetPenStyle(MWsGraphicsContext::ENullPen);
-		gc->SetBrushColor(KRgbBlack);
+		gc->SetBrushColor(PH_TEXT_CURSOR_COLOR);
 		}
 	else
 		{
 		gc->SetBrushStyle(MWsGraphicsContext::ENullBrush);
 		gc->SetPenStyle(MWsGraphicsContext::ESolidPen);
-		gc->SetPenColor(KRgbBlack);
+		gc->SetPenColor(PH_TEXT_CURSOR_COLOR);
 		}
 	gc->SetClippingRegion(aInfo.iRegion);
 	gc->SetOrigin(aInfo.iWindow->Origin());
 	gc->DrawRect(aInfo.iCursorRect);
+	PhDrawTextCursorEdge(*gc, aInfo.iTextCursorType, aInfo.iCursorRect);
 	gc->SetOrigin(TPoint(0, 0));
 	gc->ResetClippingRegion();
 	TRect r(aInfo.iCursorRect);

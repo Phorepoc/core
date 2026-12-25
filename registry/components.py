@@ -370,8 +370,9 @@ COMPONENTS = {
                             # macro, which no 2010 mmp defines: without it a landscape game's SetBackgroundSurface(screen surface, viewport 640x360) is
                             # rejected (SetSourceRectangle KErrArgument -> client panic WSERV 76)
                             defs=["SYMBIAN_ROTATION_MODE_CHANGES"],
-                            drop=["openwfcwrapper.cpp", "rendertarget.cpp"],   # rendertarget: GetPixel clips to the target
+                            drop=["directgdigcwrapper.cpp", "openwfcwrapper.cpp", "rendertarget.cpp"],   # rendertarget: GetPixel clips to the target
                             extra=["toolchain/shims/wsstdplugin_board/openwfcwrapper.cpp",
+                                   "toolchain/shims/wsstdplugin_board/directgdigcwrapper_ph.cpp",	# the text cursor in two tones: visible on every background
                                    "toolchain/shims/wsstdplugin_board/rendertarget.cpp"]),
     # OURS: phecomp, the window compositor as a render stage (os/src/phecomp; BSD-2). wsini: PHECOMP=1 at ROM time puts it first in the chain
     "phecomp": dict(mmp=os.path.join(OS_ROOT, "src/phecomp/phecomp.mmp"), nga=True),
@@ -1172,7 +1173,9 @@ COMPONENTS = {
                                # GCC delta (default args on a function-pointer typedef): toolchain/shims/peninputgenericvkb_gcc
                                drop=["peninputgenericlafdatamgr.cpp"],
                                extra=["toolchain/shims/peninputgenericvkb_gcc/peninputgenericlafdatamgr.cpp"]),   # the root
-    "peninputgenericitut": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.inputmethods/textinput/peninputgenericitut/group/peninputgenericitut.mmp"),   # the root
+    "peninputgenericitut": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.inputmethods/textinput/peninputgenericitut/group/peninputgenericitut.mmp",
+                                # the close key's picture in the theme's icon colour, as the other keys'
+                                rss_delta={"peninputgeneralitutnew.rss": "toolchain/shims/peninputitut_rss/peninputgeneralitutnew.rss"}),   # the root
     # switch point -- GetInputMethodUiL maps a pen-input mode to a layout implementation UID; the shim asks the input-method
     # registry (phimreg) first, so phkbd (or the stock keyboard) is picked by the user's active choice. A whole-file copy of
     # peninputimeplugingeneric.cpp with three marked "PHOREPOC delta" hunks (the registry call in both GetInputMethodUiL
