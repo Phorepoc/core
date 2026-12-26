@@ -126,6 +126,8 @@ static TInt AddWlanMethodsL(RCmManagerExt& aCm, RCmDestinationExt& aDest)
 // phone: MPM walks the destination in priority order, the Ethernet IAP's bearer loads enet.ldd (absent -> -1) and MPM shows the
 // OCC discreet popup "Connection failed" / "Connection unavailable" over and over (boot 869). Where a WLAN method is a member,
 // the LAN-bearer members are removed from the destination (the IAPs themselves stay in CommsDat). x86 (no WLAN) is unaffected.
+// The same where the image has no Ethernet driver at all, whether a WLAN is set up yet or not: the first program that goes online on
+// a new phone was sent to "Ethernet - DHCP", which cannot work there.
 #ifndef KPhLanBearerType
 #define KPhLanBearerType 0x1020737A
 #endif
@@ -138,17 +140,24 @@ static TUint32 BearerOfL(RCmDestinationExt& aDest, TInt aIndex)
 	return b;
 	}
 
-static void DropLanIfWlanL(RCmDestinationExt& aDest)
+static TBool EthernetDriver()
 	{
-	TBool haveWlan = EFalse;
+	const TInt r = User::LoadLogicalDevice(_L("enet"));		// (as the packet driver etherpkt.drv does)
+	RDebug::Printf("PH: [cmsetup] Ethernet driver: %d", r);
+	return r == KErrNone || r == KErrAlreadyExists;
+	}
+
+static void DropUselessLanL(RCmDestinationExt& aDest)
+	{
+	TBool useless = !EthernetDriver();
 	for (TInt i = 0; i < aDest.ConnectionMethodCount(); i++)
 		{
 		TUint32 b = 0;
 		TRAPD(e, b = BearerOfL(aDest, i));
 		if (e == KErrNone && b == KUidWlanBearerType)
-			haveWlan = ETrue;
+			useless = ETrue;
 		}
-	if (!haveWlan)
+	if (!useless)
 		return;
 	TInt removed = 0;
 	for (TInt i = aDest.ConnectionMethodCount() - 1; i >= 0; i--)
@@ -160,7 +169,7 @@ static void DropLanIfWlanL(RCmDestinationExt& aDest)
 		RCmConnectionMethodExt m = aDest.ConnectionMethodL(i);
 		CleanupClosePushL(m);
 		TRAP(e, aDest.RemoveConnectionMethodL(m));
-		RDebug::Printf("PH: [cmsetup] LAN method (index %d) out of Internet, a WLAN member exists: %d", i, e);
+		RDebug::Printf("PH: [cmsetup] LAN method (index %d) out of Internet (a WLAN member or no Ethernet driver): %d", i, e);
 		if (e == KErrNone)
 			removed++;
 		CleanupStack::PopAndDestroy(&m);
@@ -235,7 +244,7 @@ static void SetupL(TUint32 aIap)
 			RDebug::Printf("PH: [cmsetup]   WriteDefConnL: %d", e);
 			TRAP(e, AddWlanMethodsL(cm, d));
 			RDebug::Printf("PH: [cmsetup]   WLAN sweep: %d", e);
-			TRAP(e, DropLanIfWlanL(d));
+			TRAP(e, DropUselessLanL(d));
 			RDebug::Printf("PH: [cmsetup]   drop LAN: %d", e);
 			CleanupStack::PopAndDestroy(3, &cm);    // d, dests, cm
 			return;
@@ -298,7 +307,7 @@ static void SetupL(TUint32 aIap)
 	RDebug::Printf("PH: [cmsetup] WriteDefConnL(destination %u): %d", def.iId, e);
 	TRAP(e, AddWlanMethodsL(cm, dest));
 	RDebug::Printf("PH: [cmsetup] WLAN sweep: %d", e);
-	TRAP(e, DropLanIfWlanL(dest));
+	TRAP(e, DropUselessLanL(dest));
 	RDebug::Printf("PH: [cmsetup] drop LAN: %d", e);
 	RDebug::Printf("PH: [cmsetup] created destination Internet (id %u) with IAP %u", dest.Id(), aIap);
 	CleanupStack::PopAndDestroy(4, &cm);    // dest, method, dests, cm

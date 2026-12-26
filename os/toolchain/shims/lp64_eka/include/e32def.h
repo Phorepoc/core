@@ -2645,7 +2645,16 @@ Asserts that a condition is true at compilation time.
 
 @param x Condition to assert
 */
+// Phorepoc: the release declares a function with an array parameter of size -1. GCC does not look at that declaration inside a
+// template, so a check there never failed (the state machine's buffer for its state classes was too small on 64-bit). The
+// bit-field of a local structure is evaluated there too.
+#define __ASSERT_COMPILE_CAT2(a, b)	a##b
+#define __ASSERT_COMPILE_CAT(a, b)	__ASSERT_COMPILE_CAT2(a, b)
+#ifdef PORT_FOFF_DYNAMIC	// (a source whose _FOFF is no constant expression: the release's form)
 #define __ASSERT_COMPILE(x)		void __compile_time_assert(int __check[(x)?1:-1])
+#else
+#define __ASSERT_COMPILE(x)		struct __ASSERT_COMPILE_CAT(__compile_time_assert_, __COUNTER__) { int iCheck : ((x) ? 1 : -1); }
+#endif
 
 #ifdef __REMOVE_PLATSEC_DIAGNOSTICS__
 /**
