@@ -13,6 +13,9 @@
 ../../config/cenrep/101F8798.txt
 # OURS copy of the shipped file: Haze as the default theme (key 0x14)
 ../../config/cenrep/101F876F.txt
+# OURS copy of the file generated from the Themes application's crml/confml: without the slide set as wallpaper (key 0x1, bits 0x10
+# and 0x20); this release has one wallpaper per home screen page, and AknsWallpaperUtils::SetSlidesetWallpaper only returns KErrNotSupported
+../../config/cenrep/102818EB.txt
 ../symbian-rcl3/oss.FCL.sf.mw.appsupport/appfw/apparchitecture/tdata/10003a3f.txt
 ../symbian-rcl3/oss.FCL.sf.mw.appsupport/appfw/apparchitecture/tdata/1028583d.txt
 ../symbian-rcl3/oss.FCL.sf.mw.messagingmw/messagingfw/msgsrvnstore/server/group/10286a26.txt
