@@ -2652,7 +2652,9 @@ COMPONENTS = {
         ("nullagt", "linklayercontrol/nullagt/group/nullagt.mmp", dict(rom="nullagt.agt")),
         ("ethint", "linklayerprotocols/ethernetnif/group/ethproto.mmp", dict(rom="ethint.nif")),
         ("ether802", "linklayerprotocols/ethernetnif/group/ether802.mmp", {}),
-        ("etherpkt", "linklayerprotocols/ethernetnif/group/EtherPkt.mmp", dict(rom="etherpkt.drv")),
+        # CardDll.cpp: a received frame waits a moment for a network buffer instead of being dropped at once
+        ("etherpkt", "linklayerprotocols/ethernetnif/group/EtherPkt.mmp", dict(rom="etherpkt.drv", drop=["CardDll.cpp"],
+                                                                            extra=["toolchain/shims/etherpkt_fix/CardDll.cpp"])),
         # iface.cpp: the GCCE 3.4 workaround hard-codes three class offsets under __GCCE__; GCC 14's layout differs and
         ("tcpip6", "networkprotocols/tcpipv4v6prt/group/tcpip6.mmp", dict(rom="tcpip6.prt", drop=["iface.cpp"],
                                                                         extra=["toolchain/shims/tcpip6_gcc/iface.cpp"])),
