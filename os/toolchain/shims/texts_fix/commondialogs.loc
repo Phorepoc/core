@@ -1,0 +1,29 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
+
+// The release texts of the memory selection dialogs; the code inserts "C:" with its colon and the texts added a second one ("C:: Device memory")
+#include_next <commondialogs.loc>
+#undef qtn_mem_device_memory
+#define qtn_mem_device_memory "%U Device memory"
+#undef qtn_mem_mass_storage
+#define qtn_mem_mass_storage "%U Mass storage"
+#undef qtn_mem_mass_storage_unavailable
+#define qtn_mem_mass_storage_unavailable "%U Unavailable mass storage"
+#undef qtn_mem_memory_card_default
+#define qtn_mem_memory_card_default "%U Memory card"
+#undef qtn_mem_memory_card_locked
+#define qtn_mem_memory_card_locked "%U Locked memory card"
+#undef qtn_mem_memory_card_unavailable
+#define qtn_mem_memory_card_unavailable "%U Unavailable memory card"
+#undef qtn_mem_device_memory_double_list
+#define qtn_mem_device_memory_double_list "%U Device memory"
+#undef qtn_mem_mass_storage_double_list
+#define qtn_mem_mass_storage_double_list "%U Mass storage"
+#undef qtn_mem_memory_card_default_double
+#define qtn_mem_memory_card_default_double "%U Memory card"
+#undef qtn_mem_device_memory_setting_list
+#define qtn_mem_device_memory_setting_list "%U Device memory"
+#undef qtn_mem_mass_storage_setting_list
+#define qtn_mem_mass_storage_setting_list "%U Mass storage"
+#undef qtn_mem_memory_card_defaul_setting_list
+#define qtn_mem_memory_card_defaul_setting_list "%U Memory card"

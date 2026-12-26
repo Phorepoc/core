@@ -2097,7 +2097,8 @@ COMPONENTS = {
     "memstatepopup": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.files/filesystemuis/memstatepopup/group/MemStatePopup.mmp"),   # <- filemanagerview
     "memscanclient": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.files/filesystemuis/memscaneng/group/memscanclient.mmp"),   # <- memstatepopup
     "drmuihandling": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.drm/commondrm/drmutility/group/DRMUiHandling.mmp"),   # <- filemanagerview
-    "commondialogs": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.classicui/commonuis/CommonDialogs/group/CommonDialogs.mmp"),   # <- filemanager;
+    "commondialogs": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.classicui/commonuis/CommonDialogs/group/CommonDialogs.mmp",
+                          rsc_incs=["toolchain/shims/texts_fix"]),   # "C:: Device memory"; <- filemanager;
     "aknmemorycardui": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.classicui/uifw/AvKon/memorycardui/group/AknMemoryCardUi.mmp"),   # <- commondialogs;
     "phonebook2": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.contacts/phonebookui/Phonebook2/group/Phonebook2.mmp"),   # the root
     "logs": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.contacts/logsui/group/Logs.mmp", rsc_incs=["toolchain/shims/texts_fix"]),   # the root
