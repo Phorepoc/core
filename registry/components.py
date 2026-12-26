@@ -2737,7 +2737,9 @@ COMPONENTS = {
         ("asn1", "cryptoservices/certificateandkeymgmt/asn1/asn1.mmp", {}),
         ("crypto", "cryptoservices/certificateandkeymgmt/crypto/certman_crypto.mmp", {}),
         ("x500", "cryptoservices/certificateandkeymgmt/x500/X500.mmp", {}),
-        ("x509", "cryptoservices/certificateandkeymgmt/x509/X509.mmp", {}),
+        # certificates with elliptic-curve keys (a third of the authorities of today) can be read and shown
+        ("x509", "cryptoservices/certificateandkeymgmt/x509/X509.mmp",
+         dict(drop=["x509cert.cpp"], extra=["toolchain/shims/x509_ec/x509cert.cpp"])),
         ("wtlscert", "cryptoservices/certificateandkeymgmt/wtlscert/wtlscert.mmp", {}),
         ("pkixcertbase", "cryptoservices/certificateandkeymgmt/pkixcertbase/pkixcertbase.mmp", {}),
         ("pkixcert", "cryptoservices/certificateandkeymgmt/pkixCert/PKIXCert.mmp", {}),
@@ -2747,7 +2749,11 @@ COMPONENTS = {
         ("ctfinder", "cryptomgmtlibs/cryptotokenfw/group/CTFinder.mmp", {}),
         ("fstokencli", "cryptoservices/filebasedcertificateandkeystores/group/fstokencli.mmp", {}),
         ("fstokenshared", "cryptoservices/filebasedcertificateandkeystores/group/fstokenshared.mmp", {}),
-        ("fstokenserver", "cryptoservices/filebasedcertificateandkeystores/group/fstokenserver.mmp", {}),
+        # + the image's certificate authorities in the store, the user's changes to them for TLS (romroots.cpp)
+        ("fstokenserver", "cryptoservices/filebasedcertificateandkeystores/group/fstokenserver.mmp",
+         dict(drop=["filecertstore.cpp", "CCertStoreConduit.cpp", "CFSCertAppsServer.cpp"], incs_first=["toolchain/shims/fstoken_trust"],
+              extra=["toolchain/shims/fstoken_trust/" + f for f in ("filecertstore.cpp", "CCertStoreConduit.cpp", "CFSCertAppsServer.cpp", "romroots.cpp")],
+              libs=["x500.lib", "hash.lib"])),
         ("filecertstoreplugin", "cryptoservices/filebasedcertificateandkeystores/group/filecertstoreplugin.mmp", {}),
         ("filekeystoreplugin", "cryptoservices/filebasedcertificateandkeystores/group/filekeystoreplugin.mmp", {}),
         ("sectcbutil", "cryptomgmtlibs/securityutils/group/sectcbutil.mmp", {}),
@@ -2889,7 +2895,11 @@ COMPONENTS = {
     "x509certnameparser": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.securitysrv/pkiutilities/x509certnameparser/group/X509CertNameParser.mmp"),
     # failure" query the TLS drop-in raises for a certificate that fails verification -- and the device token
     # server behind their trusted-sites store ("accept permanently")
-    "certmanuiplugin": dict(libs=["eikdlg.lib"], mmp="../symbian-rcl3/oss.FCL.sf.mw.securitysrv/pkiutilities/CertmanUi/GROUP/CertmanuiPlugin.mmp"),   # certmanui.rsg <- ctsecdialogimpl
+    "certmanuiplugin": dict(drop=["CertmanuiCertificateHelper.cpp", "CertmanuicontainerTrust.cpp", "CertmanuiviewTrust.cpp"],
+                            extra=["toolchain/shims/certmanui_ec/CertmanuiCertificateHelper.cpp",
+                                   "toolchain/shims/certmanui_ec/CertmanuicontainerTrust.cpp", "toolchain/shims/certmanui_ec/CertmanuiviewTrust.cpp"],
+                            rsc_incs=["toolchain/shims/certmanui_ec/loc"],
+                            incs_first=["toolchain/shims/x509_ec"], libs=["eikdlg.lib"], mmp="../symbian-rcl3/oss.FCL.sf.mw.securitysrv/pkiutilities/CertmanUi/GROUP/CertmanuiPlugin.mmp"),   # certmanui.rsg <- ctsecdialogimpl
     # Control Panel entries the apps and services already in the image lack (RCL_3, S^3 Avkon): Security > Security
     # module, Device encryption; Date & time; Profiles/Tones; the Messaging, Calendar and Logs settings
     "secmodui": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.securitysrv/pkiutilities/SecModUI/group/SecModUIPlugin.mmp"),

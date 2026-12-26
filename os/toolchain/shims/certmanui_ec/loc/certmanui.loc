@@ -1,0 +1,8 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0
+//
+// certmanui.loc -- the platform's texts of the certificate manager with one changed: this use of an authority covers every
+// secure connection (websites, mail, downloads), the platform calls it "Mail and Image conn."
+#include_next <certmanui.loc>
+#undef qtn_cm_lipri_mail_image_conn
+#define qtn_cm_lipri_mail_image_conn    "Internet"
