@@ -137,6 +137,34 @@ void CGlxPlainPicture::Draw(const TRect& /*aRect*/) const
 		{
 		DrawItem(gc, Neighbour(iShift < 0 ? 1 : -1), iShift + (iShift < 0 ? Size().iWidth : -Size().iWidth));
 		}
+	gc.SetPenStyle(CGraphicsContext::ENullPen);
+	gc.SetBrushStyle(CGraphicsContext::ESolidBrush);
+	gc.SetBrushColor(TRgb(0, 0, 0, 0x90));
+	if (!iShadeKeys.IsEmpty())
+		{
+		gc.DrawRect(iShadeKeys);
+		}
+	if (!iShadeBar.IsEmpty())
+		{
+		gc.DrawRect(iShadeBar);
+		}
+	}
+
+static TRect ScreenRect(const CCoeControl* aControl)
+	{
+	return aControl ? TRect(aControl->PositionRelativeToScreen(), aControl->Size()) : TRect();
+	}
+
+void CGlxPlainPicture::SetShade(const CCoeControl* aSoftkeys, const CCoeControl* aToolbar)
+	{
+	const TRect keys(ScreenRect(aSoftkeys));
+	const TRect bar(ScreenRect(aToolbar));
+	if (keys != iShadeKeys || bar != iShadeBar)
+		{
+		iShadeKeys = keys;
+		iShadeBar = bar;
+		DrawDeferred();
+		}
 	}
 
 /** One picture, fitted into the screen (never enlarged beyond it) and centred, with its left edge of the page at aLeft. */

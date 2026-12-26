@@ -35,6 +35,8 @@ public:
 	static CGlxPlainPicture* NewL(MGlxMediaList& aList, CGlxUiUtility& aUtility, MGlxPlainPictureObserver& aObserver);
 	~CGlxPlainPicture();
 	void StepL(TInt aStep);
+	/** The parts of the screen under softkeys and toolbar, shaded so that their white is readable; empty = none. */
+	void SetShade(const CCoeControl* aSoftkeys, const CCoeControl* aToolbar);
 private:
 	CGlxPlainPicture(MGlxMediaList& aList, CGlxUiUtility& aUtility, MGlxPlainPictureObserver& aObserver);
 	void ConstructL();
@@ -68,6 +70,8 @@ private:
 	TBool iAttributesAdded;
 	TBool iDown;
 	TInt iDownX;
+	TRect iShadeKeys;
+	TRect iShadeBar;
 	TInt iShift;	// how far the finger has moved the picture
 	};
 

@@ -9,12 +9,14 @@
 // shwplainslideshowview.cpp -- OURS: the slide show of Photos without ALFRED (Classic renderer). The lists are made as in shwslideshowview.cpp: a filter on the
 // list the slide show was started from takes the pictures (or the marked ones) in the order of the settings.
 
+#include <avkon.hrh>
 #include <aknappui.h>
 #include <akntoolbar.h>
 #include <aknutils.h>
 #include <aknviewappui.h>
 #include <data_caging_path_literals.hrh>
 #include <eikbtgpc.h>
+#include <eikcba.h>
 #include <mpxcollectionpath.h>
 #include <mpxmessagegeneraldefs.h>
 #include <mpxplaybackframeworkdefs.h>
@@ -169,15 +171,14 @@ void CShwPlainSlideshowView::DoViewActivateL(const TVwsViewId&, TUid, const TDes
 	{
 	AppUi()->StatusPane()->MakeVisible(EFalse);
 	AppUi()->Cba()->MakeVisible(EFalse);
-	Cba()->MakeVisible(EFalse);
 	CAknToolbar* toolbar = AppUi()->PopupToolbar();
 	if (toolbar)
 		{
 		toolbar->SetToolbarVisibility(EFalse);
 		}
 	iPassed = 0;
-	iKeysOn = EFalse;
 	iPaused = EFalse;
+	ShowKeysL(EFalse);
 	iInFront = ETrue;
 	ReadMessageL(aCustomMessage);
 	iBackLight->StartL();
@@ -336,6 +337,11 @@ void CShwPlainSlideshowView::RunTimer()
 	{
 	iNext->Cancel();
 	const TBool run = iPicture && iInFront && !iPaused;
+	if (iPicture && iInFront && AppUi()->StatusPane()->IsVisible())
+		{
+		// the previous view closes after this one has opened, and shows the title again
+		AppUi()->StatusPane()->MakeVisible(EFalse);
+		}
 	if (run)
 		{
 		TInt delay = iDelay;
@@ -386,11 +392,14 @@ void CShwPlainSlideshowView::ShowKeysL(TBool aShow)
 	{
 	iKeysOff->Cancel();
 	iKeysOn = aShow;
-	if (aShow)
-		{
-		Cba()->SetCommandSetL(iPaused ? R_SHW_SOFTKEYS_END_CONTINUE : R_SHW_SOFTKEYS_END_PAUSE);
-		}
+	Cba()->SetCommandSetL(iPaused ? R_SHW_SOFTKEYS_END_CONTINUE : R_SHW_SOFTKEYS_END_PAUSE);
+	// the keys of a keyboard work while the softkeys are hidden, too
+	static_cast<CEikCba*>(Cba()->ButtonGroup())->SetButtonGroupFlags(Cba()->ButtonGroup()->ButtonGroupFlags() | EAknCBAFlagRespondWhenInvisible);
 	Cba()->MakeVisible(aShow);
+	if (iPicture)
+		{
+		iPicture->SetShade(aShow ? Cba()->ButtonGroup()->AsControl() : NULL, NULL);
+		}
 	if (aShow)
 		{
 		Cba()->DrawNow();

@@ -343,7 +343,8 @@ COMPONENTS = {
     "alfviewwidget": dict(defs=["__declspec(x)="], mmp="../symbian-rcl3/oss.FCL.sf.mw.mmuifw/mulwidgets/alfviewwidget/group/alfviewwidget.mmp"),
     "alfscrollbarwidget": dict(defs=["__declspec(x)="], mmp="../symbian-rcl3/oss.FCL.sf.mw.mmuifw/mulwidgets/alfscrollbarwidget/group/alfscrollbarwidget.mmp"),
     "mulsliderwidget": dict(defs=["__declspec(x)="], mmp="../symbian-rcl3/oss.FCL.sf.mw.mmuifw/mulwidgets/mulsliderwidget/group/mulsliderwidget.mmp"),
-    "mulcoverflowwidget": dict(defs=["__declspec(x)="], mmp="../symbian-rcl3/oss.FCL.sf.mw.mmuifw/mulwidgets/mulcoverflowwidget/group/mulcoverflowwidget.mmp"),
+    "mulcoverflowwidget": dict(defs=["__declspec(x)="], mmp="../symbian-rcl3/oss.FCL.sf.mw.mmuifw/mulwidgets/mulcoverflowwidget/group/mulcoverflowwidget.mmp",
+                               libs=["libm.lib"]),   # fabs: RVCT had it built in
     "mediaclientvideodisplay": dict(mmp="oss.FCL.sf.os.mmaudio/mmlibs/mmfw/MMPFiles/client/mediaclientvideodisplay.mmp"),   # <- mpxvideoplaybackviews
 }
 
@@ -385,17 +386,18 @@ for _k, _c in COMPONENTS.items():
         _c["flags"] = list(_c.get("flags", [])) + _PH_INC
         _c["rsc_incs"] = list(_c.get("rsc_incs", [])) + ["baseline/symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/gallery/loc"]
 
-# Photos is an Alf app: ARM only (x86 has the null Alf client), with its Alf widget stack (mmuifw).
+# Photos is an Alf app with its Alf widget stack (mmuifw). It runs with the null Alf client as well (the images without
+# ALFRED, all PCs): the views that draw with Alf have plain versions (toolchain/shims/glx_plain).
 # Nothing outside Photos imports these (checked against a shipping phone's sys\bin).
 for _k, _c in COMPONENTS.items():
     if ("oss.FCL.sf.app.photos/" in _c.get("mmp", "") or "oss.FCL.sf.mw.mmuifw/" in _c.get("mmp", "")):
-        _c["arm_only"] = True
         # (stdapis' time.h/wchar.h define __SOFTFP themselves only for WINSCW; with the STLport pre-include they come
         # before e32def.h, which defines it for ARM -- as libstdcpp)
         # -fno-devirtualize: g++ turns a virtual call on an object it just built into a direct call -- through a
         # this-adjusting thunk the RVCT-frozen .defs never export (muldatamodelplugin -> MulModelImpl's makeInterface
         # thunk: unimpl stub, EUSRNIMP opening a picture). A vtable call needs no export.
         _c["arm_flags"] = list(_c.get("arm_flags", [])) + ["-D__SOFTFP=", "-fno-devirtualize"]
+        _c["x32_flags"] = list(_c.get("x32_flags", [])) + ["-fno-devirtualize"]
         # typeinfo_bases: the widget stack dynamic_casts across DLLs (CAlfControl* -> CAlfWidgetControl*); typeinfo the
         # image lacks is rebuilt with its real bases from our provider builds (pdk build_mmp), not as a base-less root
         _c["typeinfo_bases"] = True
@@ -409,7 +411,9 @@ for _k in ("osncore", "alfresourcepool", "alfwidgetmodel", "alfwidgetutils", "mu
         "-include", os.path.join(OS_ROOT, "toolchain/shims/stdcpp_board/gcce_nothrow.h")]
 # x86 (x32): C++ exceptions across DLLs need ONE unwinder per process (pheeh.dll). `eh` compiles the module with exceptions,
 # keeps its .eh_frame (x32_dll_eh.ld) and registers it with pheeh when it attaches. ARM ignores the option (its own EHABI runtime).
-for _k in ("osncore", "alfresourcepool", "glxfullscreenview", "alfwidgetmodel", "mulmodelutility", "glxdataprovider"):
+for _k in ("osncore", "alfresourcepool", "glxfullscreenview", "alfwidgetmodel", "alfwidgetutils", "mulmodelutility", "glxdataprovider",
+           "alfwidgetfactory", "mulutility", "muldatamodel", "muldatamodelplugin", "alfcontainerwidgetstatic",
+           "alfcontainerwidget", "alfviewwidget", "alfscrollbarwidget", "mulsliderwidget", "mulcoverflowwidget"):
     COMPONENTS[_k]["eh"] = True
 COMPONENTS["pheeh"] = dict(mmp=os.path.join(OS_ROOT, "src/pheeh/pheeh.mmp"), allow_wsd=True, static_ctors=True, eh=True,
                            x32_sys_archives=["libgcc_eh.a", "libsupc++.a"],

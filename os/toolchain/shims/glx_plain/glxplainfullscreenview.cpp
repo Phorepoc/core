@@ -16,12 +16,14 @@
 // The plain view is one control (glxplainpicture.cpp): the picture fitted to the screen on black, a swipe or the left / right key for the previous / next one, a tap for the softkeys and
 // the toolbar (they go away by themselves). The pictures come from the media list, as in the grid.
 
+#include <avkon.hrh>
 #include <aknappui.h>
 #include <akntoolbar.h>
 #include <aknutils.h>
 #include <aknviewappui.h>
 #include <glxfullscreenviewdata.rsg>
 #include <eikbtgpc.h>
+#include <eikcba.h>
 #include <mpxcollectionpath.h>
 #include <mpxmediageneraldefs.h>
 #include <glxactivemedialistregistry.h>
@@ -38,6 +40,7 @@
 #include "glxfullscreenviewimp.h"
 #include "glxplainpicture.h"
 
+const TInt KPlainSettleTime = 300000;	// the previous view closes after this one has opened, and a slide show shows the title again
 const TInt KPlainUiTimeout = 5000000;	// the softkeys go away after 5 s, as in the original view
 
 /** The view around it. */
@@ -140,6 +143,7 @@ void CGlxPlainFullScreenView::DoMLViewActivateL(const TVwsViewId&, TUid, const T
 	AppUi()->StatusPane()->MakeVisible(EFalse);
 	AppUi()->Cba()->MakeVisible(EFalse);	// the application's own softkey bar lies under the view's transparent one
 	ShowUiL(EFalse);
+	iTimer->Start(KPlainSettleTime, KPlainSettleTime, TCallBack(TimeOut, this));
 	}
 
 void CGlxPlainFullScreenView::DoMLViewDeactivate()
@@ -185,11 +189,14 @@ void CGlxPlainFullScreenView::ShowUiL(TBool aShow)
 		ShowToolbar(aShow);
 		}
 	CEikButtonGroupContainer* cba = Cba();
-	if (aShow)
-		{
-		cba->SetCommandSetL(R_GLX_FULLSCREEN_SOFTKEYS);	// the view's resource has an empty set
-		}
+	cba->SetCommandSetL(R_GLX_FULLSCREEN_SOFTKEYS);	// the view's resource has an empty set
+	// the keys of a keyboard work while the softkeys are hidden, too
+	static_cast<CEikCba*>(cba->ButtonGroup())->SetButtonGroupFlags(cba->ButtonGroup()->ButtonGroupFlags() | EAknCBAFlagRespondWhenInvisible);
 	cba->MakeVisible(aShow);
+	if (iPicture)
+		{
+		iPicture->SetShade(aShow ? cba->ButtonGroup()->AsControl() : NULL, aShow && !iViewer ? Toolbar() : NULL);
+		}
 	if (aShow)
 		{
 		cba->DrawNow();
@@ -200,7 +207,15 @@ void CGlxPlainFullScreenView::ShowUiL(TBool aShow)
 TInt CGlxPlainFullScreenView::TimeOut(TAny* aSelf)
 	{
 	CGlxPlainFullScreenView* self = static_cast<CGlxPlainFullScreenView*>(aSelf);
-	if (self->iUiOn && !(self->MenuBar() && self->MenuBar()->IsDisplayed()))
+	if (self->AppUi()->StatusPane()->IsVisible())
+		{
+		self->AppUi()->StatusPane()->MakeVisible(EFalse);
+		}
+	if (!self->iUiOn)
+		{
+		self->iTimer->Cancel();
+		}
+	else if (!(self->MenuBar() && self->MenuBar()->IsDisplayed()))
 		{
 		TRAP_IGNORE(self->ShowUiL(EFalse));
 		}

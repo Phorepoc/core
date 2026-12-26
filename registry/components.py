@@ -2061,7 +2061,10 @@ COMPONENTS = {
     "thumbnailserver": dict(mmp="oss.FCL.sf.mw.imghandling/imagehandlingutilities/thumbnailmanager/thumbnailserver/group/thumbnailserver.mmp", flags=OST_OFF,
                          drop=["thumbnailserver.cpp"], extra=["toolchain/shims/thumbnailserver_board/thumbnailserver.cpp"]),
     # the server resolves an ECOM provider per MIME type; without one every request leaves KErrNotSupported (Photos: placeholder icons)
-    "thumbnailimageprovider": dict(mmp="oss.FCL.sf.mw.imghandling/imagehandlingutilities/thumbnailmanager/plugins/image/group/thumbnailimageprovider.mmp", flags=OST_OFF),
+    "thumbnailimageprovider": dict(mmp="oss.FCL.sf.mw.imghandling/imagehandlingutilities/thumbnailmanager/plugins/image/group/thumbnailimageprovider.mmp", flags=OST_OFF,
+                                   # pictures are turned as their camera noted it (the header, with more members, is a copy as well)
+                                   drop=["thumbnailimagedecoder.cpp"], extra=["toolchain/shims/thumbnailserver_board/thumbnailimagedecoder.cpp"],
+                                   incs_first=["toolchain/shims/thumbnailserver_board"], arm_incs_first=True),
     "filemanagerview": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.files/filemanager/group/FileManagerView.mmp"),   # <- filemanager
     "filemanagerengine": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.files/filemanager/group/FileManagerEngine.mmp"),   # <- filemanagerview
     "gflm": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.files/filemanager/group/GFLM.mmp"),   # <- filemanagerengine
