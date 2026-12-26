@@ -1154,6 +1154,13 @@ EXPORT_C TInt VRUtils::DefaultMemoDriveL()
 	{
     TInt drive(0);
     User::LeaveIfError( DriveInfo::GetDefaultDrive(DriveInfo::EDefaultMassStorage, drive ) );
+    // Phorepoc: a device without a mass storage drive records to the phone memory. The release asked for a memory card and
+    // closed when there was none. (A drive that is there, but in use or locked, stays the default.)
+    TUint status( 0 );
+    if ( GetDriveInfo( drive, status ) != KErrNone || !( status & DriveInfo::EDrivePresent ) )
+        {
+        User::LeaveIfError( DriveInfo::GetDefaultDrive( DriveInfo::EDefaultPhoneMemory, drive ) );
+        }
     return drive;
 	}
 
