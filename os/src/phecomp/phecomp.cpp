@@ -184,6 +184,18 @@ struct TGroup
 		return Scaled() ? TRect(iOrigin.iX + aRect.iTl.iX * iScale, iOrigin.iY + aRect.iTl.iY * iScale,
 								iOrigin.iX + aRect.iBr.iX * iScale, iOrigin.iY + aRect.iBr.iY * iScale) : aRect;
 		}
+	// whether the windows it shows now leave nothing of aScreen open. (Not iBounds: a program that hid its pages and shows
+	// only a note over another program's window does not cover that one.)
+	TBool Covers(const TRect& aScreen) const
+		{
+		RRegionBuf<16> open(aScreen);
+		for (TInt t = 0; t < iTops && !open.IsEmpty(); ++t)
+			if (iTop[t].iShown)
+				open.SubRect(iTop[t].iRect);
+		const TBool covers = !open.CheckError() && open.IsEmpty();
+		open.Close();
+		return covers;
+		}
 	TBool AddTop(const MWsWindowTreeNode& aNode, const TRect& aRect)
 		{
 		if (iTops == iTopRoom)
@@ -636,16 +648,12 @@ void CPheCompStage::Prune(const TSize& aSize)
 			g->iDropped = EFalse;
 			Repaint(*g);
 			}
-		TBool shown = EFalse;
-		for (TInt t = 0; t < g->iTops && !shown; ++t)
-			shown = g->iTop[t].iShown;
 		// a window that draws with an alpha channel (the task switcher's) lets what is behind it show: the groups behind stay
 		TBool alphaFull = EFalse;
 		for (TInt t = 0; t < g->iTops; ++t)
 			if (g->iTop[t].iShown && g->iTop[t].iAlpha && g->iTop[t].iRect.Width() >= aSize.iWidth / 2 && g->iTop[t].iRect.Height() >= aSize.iHeight / 2)
 				alphaFull = ETrue;
-		if (shown && !tile && g->iTarget && g->iUid && g->iBounds.Contains(TPoint(0, 0)) && !alphaFull
-			&& g->iBounds.Width() >= aSize.iWidth && g->iBounds.Height() >= aSize.iHeight)
+		if (!tile && g->iTarget && g->iUid && !alphaFull && g->Covers(TRect(aSize)))
 			covered = ETrue;
 		}
 	}
@@ -717,6 +725,8 @@ void CPheCompStage::UpdateTarget(TGroup& aGroup)
 			return;
 	DropTarget(aGroup.iTarget, aGroup.iSource);
 	RDebug::Printf("PH: [phecomp] group %d: nothing shown, target freed (%d targets)", aGroup.iId, --iTargets);
+	if (iRedraw)
+		iRedraw->ScheduleRender(0);		// what it covered may have to repaint, and nothing else asks for a frame
 	}
 
 // a tile: half the width less a margin, the screen's aspect, moved by dragging
