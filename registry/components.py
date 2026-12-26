@@ -1530,6 +1530,8 @@ COMPONENTS = {
     # security and SI/SL content handlers are ECom plug-ins no import reaches) + what the push MTM links
     "miscpushmsgutils": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.messagingmw/messagingfw/wappushfw/MiscPushMsgUtils/group/Miscpushmsgutils.mmp"),
     "wapmsgcli": dict(mmp="oss.FCL.sf.os.cellularsrv/wapstack/wapmessageapi/group/wapmsgcli.mmp"),
+    # its plug-in, reached through ECom only: without it nothing listens on the WAP push ports (service messages, the announcement of a multimedia message)
+    "swapmsg": dict(mmp="oss.FCL.sf.os.cellularsrv/wapstack/wapmessageapi/group/swapmsg.mmp"),
     "watcher": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.messagingmw/messagingfw/watcherfw/group/watcher.mmp"),   # debugging the watchers: add drop=["watcherlog.cpp"], extra=["toolchain/shims/watcher_dbg/watcherlog.cpp"] (their log -> the serial log, "[wlog]")
     "wappushutils": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.messagingmw/messagingfw/wappushfw/pushutils/group/pushutils.mmp"),
     # Send As (the client + its server): imported by applications that offer "share by message" -- 10 games of one set
@@ -2983,6 +2985,14 @@ COMPONENTS = {
     "class0sms": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.messagingmw/messagingfw/biomsgfw/BioWatchers/class0sms.mmp"),
     "smsgetdetdescdefault": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/mobilemessaging/smsmtm/smsgetdetdescdefault/group/smsgetdetdescdefault.mmp"),
     "mcesettings": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/messagingappbase/mcesettings/group/MceSettings.mmp"),   # <- mce.mmp; ALSO: oss.FCL.sf.app.messaging/messagingappbase/mcesettings/group/MceSettings.mmp
+    # multimedia messages: the server part, loaded by name from mmsdatatypes / the MTM's resource by the message server, its transport over HTTP,
+    # and the plug-ins of the message watcher and of the WAP push handler that fetch an announced message
+    "mmstransport": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/mmsengine/mmshttptransport/bld/mmstransport.mmp"),
+    # (mmssrv_gcc: a function that returned a reference to a temporary; force-included, its guard wins over the exported header)
+    "mmssrv": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/mmsengine/mmsserver/bld/mmsserver.mmp",
+                   flags=["-include", os.path.join(OS_ROOT, "toolchain/shims/mmssrv_gcc/mmssettings.h")]),
+    "mmswatcher": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/mmsengine/mmswatcher/bld/mmswatcher.mmp"),
+    "mmspushhandler": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/mmsengine/mmspushhandler/bld/mmspushhandler.mmp"),
     # e-mail: the server parts, loaded by name from imap4.rsc, pop3.rsc and smtp.rsc by the message server; autosend sends the waiting mail
     "imaputils": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/email/imap4mtm/imaputils/group/imaputils.mmp"),
     "imapsettings": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/email/imap4mtm/imapsettings/group/imapsettings.mmp"),

@@ -37,34 +37,30 @@ void CPheMusicFetch::SetHeadingL(const TDesC& aHeading)
 	iHeading = heading;
 	}
 
-/** Shows the list until a sound is chosen that the caller accepts (ETrue) or the user goes back (EFalse). */
+/** Shows the list once: ETrue = a sound is chosen and the caller accepts it. A sound the caller refuses ends the selection: the caller
+has just shown a note that says why, and a list opened again would cover it. */
 TBool CPheMusicFetch::LaunchL(CDesCArray& aSelectedFiles, TMediaFileType /*aMediaType*/)
 	{
 	HBufC* name = HBufC::NewLC(KMaxFileName);
-	TBool chosen = EFalse;
-	for (TBool again = ETrue; again; )
+	CMediaFileList* list = CMediaFileList::NewL();		// good for one showing: its dialog deletes itself
+	CleanupStack::PushL(list);
+	if (iHeading)
 		{
-		CMediaFileList* list = CMediaFileList::NewL();		// good for one showing: its dialog deletes itself
-		CleanupStack::PushL(list);
-		if (iHeading)
-			{
-			list->SetAttrL(CMediaFileList::EAttrTitle, *iHeading);
-			}
-		list->SetAttrL(CMediaFileList::EAttrExcludeFolder, CMediaFileList::EFolderVideos);
-		TPtr file = name->Des();
-		TInt nullItem = KErrNotFound;
-		chosen = list->ShowMediaFileListL(&file, &nullItem, NULL, NULL);
-		CleanupStack::PopAndDestroy(list);
-		again = EFalse;
-		if (chosen)
+		list->SetAttrL(CMediaFileList::EAttrTitle, *iHeading);
+		}
+	list->SetAttrL(CMediaFileList::EAttrExcludeFolder, CMediaFileList::EFolderVideos);
+	TPtr file = name->Des();
+	TInt nullItem = KErrNotFound;
+	TBool chosen = list->ShowMediaFileListL(&file, &nullItem, NULL, NULL);
+	CleanupStack::PopAndDestroy(list);
+	if (chosen)
+		{
+		aSelectedFiles.Reset();
+		aSelectedFiles.AppendL(*name);
+		if (iVerifier && !iVerifier->VerifySelectionL(&aSelectedFiles))
 			{
 			aSelectedFiles.Reset();
-			aSelectedFiles.AppendL(*name);
-			if (iVerifier && !iVerifier->VerifySelectionL(&aSelectedFiles))
-				{
-				aSelectedFiles.Reset();
-				again = ETrue;
-				}
+			chosen = EFalse;
 			}
 		}
 	CleanupStack::PopAndDestroy(name);
