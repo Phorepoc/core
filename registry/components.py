@@ -1160,8 +1160,12 @@ COMPONENTS = {
     # (no language cores/keymap data in the ROM yet -> it comes up with zero languages)
     # the ECom FEP 0x101FD65A that the FEP framework repository names as default: the REAL AknFep
     # stack below -- UniEditor, and any touch text entry, needs the pen-input server
-    "avkonfep": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.inputmethods/fep/aknfep/group/AknFep.mmp", defs=UNRELEASED_FEATURES),
-    "ptiengine": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.inputmethods/textinput/ptienginev2/group/ptienginev2.mmp"),
+    "avkonfep": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.inputmethods/fep/aknfep/group/AknFep.mmp", defs=UNRELEASED_FEATURES,
+                     # Shift stayed on for one key too many while Fn is locked ("+4" typed "+$" in a number field)
+                     drop=["aknfepfnkeymanager.cpp"], extra=["toolchain/shims/aknfep_fnlock/AknFepFnKeyManager.cpp"]),
+    "ptiengine": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.inputmethods/textinput/ptienginev2/group/ptienginev2.mmp",
+                      # '=' and the backslash of a PC keyboard: the key after a shifted one was shifted too ("+a" typed "+A")
+                      drop=["ptiengineimpl.cpp"], extra=["toolchain/shims/ptiengine_pckeys/PtiEngineImpl.cpp"]),
     # keymap DATA plug-in (English): without one CPtiDefaultCore::InitializeL leaves KErrCorrupt
     # ("cannot function without keymapping data") -> akncapserver raises the "System error." note
     "ptikeymappings_itut_01": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.inputmethods/textinput/ptienginev2/languages/PtiKeymappings_ITUT_01.mmp",
