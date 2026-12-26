@@ -247,7 +247,7 @@ void CPheVidThumb::ReadKeyL()
 		User::Leave(KErrCorrupt);
 		}
 	const TInt heads = (TInt)iMovie.ParameterSetsSize();
-	const TInt prefix = (TInt)iMovie.iNalLenSize;		// 0 = MPEG-4 part 2, which has start codes already
+	const TInt prefix = (TInt)iMovie.iNalLenSize;		// 0 = MPEG-4 part 2 and H.263, which have start codes already
 	TInt total = heads;
 	for (TInt pass = 0; pass < 2; ++pass)
 		{
@@ -320,10 +320,15 @@ void CPheVidThumb::DecodeL()
 	iPlay = CMMFDevVideoPlay::NewL(*this);
 	_LIT8(KAvc, "video/H264");
 	_LIT8(KMpeg4, "video/mp4v-es");
+	_LIT8(KH263, "video/H263-2000");
 	TPtrC8 mime(KMpeg4);
 	if (iMovie.iNalLenSize)
 		{
 		mime.Set(KAvc);
+		}
+	else if (iMovie.IsH263())
+		{
+		mime.Set(KH263);
 		}
 	RArray<TUid> decoders;
 	CleanupClosePushL(decoders);

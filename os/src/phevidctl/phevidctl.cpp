@@ -35,6 +35,7 @@
 #include "rphedeov.h"		// the display's video plane (src/phorepoc/inc): used when the board's kernel has one
 
 _LIT8(KMimeH264, "video/H264");
+_LIT8(KMimeH263, "video/H263-2000");		// old 3GP files: decoded in software (phevdecsw)
 _LIT8(KMimeMp4v, "video/mp4v-es");		// MPEG-4 Part 2 (game intro clips): decoded in software (phevdecsw)
 const TInt KReadChunk = 0x10000;			// file reads (the moov box is read in pieces of this size)
 const TInt KMaxMoov = 32 * 1024 * 1024;
@@ -48,6 +49,7 @@ class CPheVidCtl;
 typedef void* (*TAacOpen)(const TUint8* aAsc, TInt aAscLen);
 typedef TInt (*TAacDecode)(void* aH, const TUint8* aPkt, TInt aLen, TInt16* aPcm, TInt aMaxFrames, TInt* aRate, TInt* aCh);
 typedef void (*TAacClose)(void* aH);
+typedef void* (*TAudOpen)(TInt aCodec, const TUint8* aConfig, TInt aLen);	// ordinal 10 (not in the first codec packs): mp4::TMovie::TAudioCodec
 typedef TInt (*TAacSetOut)(void* aH, TInt aRate, TInt aCh);	// ordinal 5: convert the output (swresample) to aRate / aCh
 const TInt KPcmMaxFrames = 8192;			// per access unit (AAC 1024, HE-AAC 2048; x48000/8000 when resampled up)
 const TInt KOutRate = 48000;				// DevSound is always 48 kHz stereo: the one config every sound driver must take
@@ -248,6 +250,7 @@ private:
 	static bool AudioSampleCb(void* aCtx, const mp4::TSample& aSample);
 	void PrepareAudioL();
 	void CloseAac();
+	void* OpenAudioDecoder();
 	void TryCompleteInit();
 	void StartAudioL(TInt64 aPosUs);
 	void StopAudio();
@@ -270,10 +273,12 @@ private:
 	RLibrary iFf;
 	TBool iFfLoaded;
 	TAacOpen iAacOpen;
+	TAudOpen iAudOpen;
 	TAacDecode iAacDecode;
 	TAacClose iAacClose;
 	TAacSetOut iAacSetOut;
 	void* iAac;
+	TBool iAMore;					// the last packet may hold more frames (AMR)
 	RArray<TSampleRec> iASamples;
 	HBufC8* iARaw;					// scratch: one raw AAC access unit
 	HBufC8* iPcm;					// the decoded PCM of the current access unit (S16, interleaved)
@@ -551,7 +556,7 @@ void CPheVidCtl::OpenClipL()
 			}
 		}
 	const TUint32 ps = iMovie.ParameterSetsSize();
-	if (!ps)
+	if (!ps && !iMovie.IsH263())
 		User::Leave(KErrCorrupt);
 	iPsets = HBufC8::NewL(ps);
 	iMovie.ParameterSets((TUint8*)iPsets->Ptr(), ps);
@@ -704,7 +709,7 @@ void CPheVidCtl::PrepareVideoL()
 	if (none == KErrNotFound)
 		none = KErrNotSupported;				// (not found would be shown as "File not found")
 	User::LeaveIfError(none);
-	RDebug::Printf("PH: vc devvideo decoders for %s: %d", iMovie.iNalLenSize ? "H.264" : "MPEG-4 Part 2", decoders.Count());
+	RDebug::Printf("PH: vc devvideo decoders for %s: %d", iMovie.iNalLenSize ? "H.264" : iMovie.IsH263() ? "H.263" : "MPEG-4 Part 2", decoders.Count());
 	TBool ok = EFalse;
 	for (TInt i = 0; i < decoders.Count() && !ok; ++i)
 		{
@@ -807,6 +812,16 @@ void CPheVidCtl::CloseAac()
 	if (iAac && iAacClose)
 		iAacClose(iAac);
 	iAac = NULL;
+	iAMore = EFalse;
+	}
+
+// A decoder for the film's sound; NULL without memory, or when the installed codec pack does not know the codec.
+void* CPheVidCtl::OpenAudioDecoder()
+	{
+	const TInt codec = iMovie.AudioCodec();
+	if (codec == mp4::TMovie::EAac)
+		return iAacOpen(iMovie.iAsc, (TInt)iMovie.iAscLen);
+	return iAudOpen ? iAudOpen(codec, NULL, 0) : NULL;
 	}
 
 void CPheVidCtl::PrepareAudioL()
@@ -821,10 +836,11 @@ void CPheVidCtl::PrepareAudioL()
 	iAacDecode = (TAacDecode)iFf.Lookup(3);
 	iAacClose = (TAacClose)iFf.Lookup(4);
 	iAacSetOut = (TAacSetOut)iFf.Lookup(5);
+	iAudOpen = (TAudOpen)iFf.Lookup(10);
 	if (!iAacOpen || !iAacDecode || !iAacClose || !iAacSetOut)
 		User::Leave(KErrNotFound);
 	// probe: the real output rate / channels (HE-AAC doubles the rate) from the first access unit(s)
-	void* h = iAacOpen(iMovie.iAsc, (TInt)iMovie.iAscLen);
+	void* h = OpenAudioDecoder();
 	if (!h)
 		User::Leave(KErrNotSupported);
 	TInt rate = 0, ch = 0, n = 0;
@@ -890,7 +906,7 @@ void CPheVidCtl::AudioFailed(TInt aError)
 
 void CPheVidCtl::StartAudioL(TInt64 aPosUs)
 	{
-	iAac = iAacOpen(iMovie.iAsc, (TInt)iMovie.iAscLen);
+	iAac = OpenAudioDecoder();
 	if (!iAac)
 		User::Leave(KErrNotSupported);
 	if (iAacSetOut(iAac, KOutRate, KOutCh) != 0)
@@ -939,13 +955,22 @@ TInt CPheVidCtl::FillPcmL(TDes8& aDst, TBool& aLast)
 			iPcmOff += n;
 			continue;
 			}
-		if (iANext >= iASamples.Count())
-			break;
-		const TSampleRec& r = iASamples[iANext++];
-		if (ReadAt(r.iOffset, (TUint8*)iARaw->Ptr(), (TInt)r.iSize) != (TInt)r.iSize)
-			User::Leave(KErrCorrupt);
-		TInt rate = 0, ch = 0;
-		const TInt n = iAacDecode(iAac, iARaw->Ptr(), (TInt)r.iSize, (TInt16*)iPcm->Ptr(), KPcmMaxFrames, &rate, &ch);
+		TInt rate = 0, ch = 0, n = 0;
+		if (iAMore)								// the other frames of the last packet
+			{
+			n = iAacDecode(iAac, NULL, 0, (TInt16*)iPcm->Ptr(), KPcmMaxFrames, &rate, &ch);
+			iAMore = n > 0;
+			}
+		if (!iAMore)
+			{
+			if (iANext >= iASamples.Count())
+				break;
+			const TSampleRec& r = iASamples[iANext++];
+			if (ReadAt(r.iOffset, (TUint8*)iARaw->Ptr(), (TInt)r.iSize) != (TInt)r.iSize)
+				User::Leave(KErrCorrupt);
+			n = iAacDecode(iAac, iARaw->Ptr(), (TInt)r.iSize, (TInt16*)iPcm->Ptr(), KPcmMaxFrames, &rate, &ch);
+			iAMore = n > 0 && iMovie.AudioCodec() != mp4::TMovie::EAac;
+			}
 		if (n < 0)
 			{
 			RDebug::Printf("PH: vc audio packet %d decode error %d (skipped)", iANext - 1, n);
@@ -963,7 +988,7 @@ TInt CPheVidCtl::FillPcmL(TDes8& aDst, TBool& aLast)
 			iPcmOff = k * frameBytes;
 			}
 		}
-	aLast = iANext >= iASamples.Count() && iPcmOff >= iPcmLen;
+	aLast = iANext >= iASamples.Count() && iPcmOff >= iPcmLen && !iAMore;
 	return KErrNone;
 	}
 
@@ -1387,7 +1412,7 @@ TInt CPheVidCtl::FillInputL(const TSampleRec& aRec, TVideoInputBuffer*& aBuf, TB
 	// size
 	TInt total = aRec.iSync || iNext == 0 ? iPsets->Length() : 0;
 	if (!L)
-		total += n;							// MPEG-4 Part 2: the sample as is (start codes in band)
+		total += n;							// MPEG-4 Part 2, H.263: the sample as is (start codes in band)
 	for (TInt p = 0; L && p < n;)
 		{
 		if (p + L > n)
@@ -1854,7 +1879,7 @@ void CPheVidCtl::MvcGetVideoMimeTypeL(TDes8& aMimeType) { aMimeType.Copy(VideoMi
 
 const TDesC8& CPheVidCtl::VideoMime() const
 	{
-	return iMovie.iNalLenSize ? (const TDesC8&)KMimeH264 : (const TDesC8&)KMimeMp4v;
+	return iMovie.iNalLenSize ? (const TDesC8&)KMimeH264 : iMovie.IsH263() ? (const TDesC8&)KMimeH263 : (const TDesC8&)KMimeMp4v;
 	}
 
 // The first Draw used to pay for creating the DSA double-buffer bitmap (a chunk) and the scratch rows while the clock already ran: measured on x32 (stage

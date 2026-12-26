@@ -62,13 +62,17 @@ public:
 	uint32_t iNalLenSize;		// 1..4: the length prefix of the NAL units in the samples
 	const uint8_t* iAvcC;		// the AVCDecoderConfigurationRecord (payload of the avcC box)
 	uint32_t iAvcCLen;
-	uint32_t iVideoFourCC;	// the video sample entry: 'avc1' / 'avc3' (H.264) or 'mp4v' (MPEG-4 Part 2)
+	uint32_t iVideoFourCC;	// the video sample entry: 'avc1' / 'avc3' (H.264), 'mp4v' (MPEG-4 Part 2) or 's263' (H.263)
+	bool IsH263() const;		// no parameter sets, iNalLenSize 0: every sample is one picture with its own header
 	const uint8_t* iVol;		// mp4v: the esds DecoderSpecificInfo (VOS / VOL headers); iNalLenSize is then 0
 	uint32_t iVolLen;
 	bool iHasAudio;			// an audio ('soun') track exists
 	uint32_t iAudioFourCC;	// its sample entry type ('mp4a', ...)
-	// the first 'mp4a' audio track with an esds AAC AudioSpecificConfig is usable (iAudioOk); other audio is noted and skipped
+	// the first audio track is usable (iAudioOk) when it is 'mp4a' with an esds AAC AudioSpecificConfig, 'samr' or 'sawb'; other
+	// audio is noted and skipped
 	bool iAudioOk;
+	enum TAudioCodec { EAac = 0, EAmrNb = 1, EAmrWb = 2 };	// AMR: no iAsc, and a sample may hold several frames of 20 ms
+	int AudioCodec() const;
 	uint32_t iAudioTimescale;
 	uint64_t iAudioDuration;	// mdhd, iAudioTimescale units
 	uint32_t iAudioSampleCount;

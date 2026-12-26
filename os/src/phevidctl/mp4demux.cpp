@@ -305,7 +305,8 @@ int TMovie::Parse(const uint8_t* aMoov, uint32_t aLen)
 				continue;				// (only the first audio track is considered)
 			iHasAudio = true;
 			iAudioFourCC = entryType;
-			if (entryType != FOURCC('m', 'p', '4', 'a'))
+			const bool amr = entryType == FOURCC('s', 'a', 'm', 'r') || entryType == FOURCC('s', 'a', 'w', 'b');
+			if (entryType != FOURCC('m', 'p', '4', 'a') && !amr)
 				continue;
 			// AudioSampleEntry: 8-byte box header, 28 bytes (QuickTime sound version 1: +16), then child boxes (esds)
 			const uint8_t* e = stsd.iPayload + 8;
@@ -325,12 +326,18 @@ int TMovie::Parse(const uint8_t* aMoov, uint32_t aLen)
 			const uint8_t* asc = 0;
 			uint32_t timescale = 0;
 			uint64_t duration = 0;
-			if (!FindChild(entryBoxes, FOURCC('e', 's', 'd', 's'), esds) || !Esds(esds, oti, avg, asc, ascLen) ||
-				!(oti == 0x40 || (oti >= 0x66 && oti <= 0x68)) || !Mdhd(mdia, timescale, duration) ||
-				LoadTables(stbl.iPayload, stbl.iLen, iA) != KOk || !iA.iSampleCount)
+			if (!amr && (!FindChild(entryBoxes, FOURCC('e', 's', 'd', 's'), esds) || !Esds(esds, oti, avg, asc, ascLen) ||
+				!(oti == 0x40 || (oti >= 0x66 && oti <= 0x68))))
+				continue;
+			if (!Mdhd(mdia, timescale, duration) || LoadTables(stbl.iPayload, stbl.iLen, iA) != KOk || !iA.iSampleCount)
 				continue;
 			iAudioChannels = Be16(e + 8 + 16);
 			iAudioRate = Be32(e + 8 + 24) >> 16;
+			if (amr)
+				{
+				iAudioChannels = 1;			// (the entry's own numbers are fixed by the standard and often wrong)
+				iAudioRate = entryType == FOURCC('s', 'a', 'm', 'r') ? 8000 : 16000;
+				}
 			iAudioObjectType = oti;
 			iAudioAvgBitrate = avg;
 			iAsc = asc;
@@ -360,8 +367,9 @@ int TMovie::Parse(const uint8_t* aMoov, uint32_t aLen)
 		if (found || handler != FOURCC('v', 'i', 'd', 'e'))
 			continue;
 		const bool mp4v = entryType == FOURCC('m', 'p', '4', 'v');
-		if (entryType != FOURCC('a', 'v', 'c', '1') && entryType != FOURCC('a', 'v', 'c', '3') && !mp4v)
-			continue;						// another video codec: skipped (H.264 and MPEG-4 Part 2 so far)
+		const bool h263 = entryType == FOURCC('s', '2', '6', '3');
+		if (entryType != FOURCC('a', 'v', 'c', '1') && entryType != FOURCC('a', 'v', 'c', '3') && !mp4v && !h263)
+			continue;						// another video codec: skipped
 
 		// the sample entry: VisualSampleEntry (78 bytes after its 8-byte header) then child boxes (avcC)
 		const uint8_t* e = stsd.iPayload + 8;
@@ -387,7 +395,7 @@ int TMovie::Parse(const uint8_t* aMoov, uint32_t aLen)
 				|| !vol || !volLen)
 				return KErrCorrupt;
 			}
-		else if (!FindChild(entryBoxes, FOURCC('a', 'v', 'c', 'C'), avcc) || avcc.iLen < 7)
+		else if (!h263 && (!FindChild(entryBoxes, FOURCC('a', 'v', 'c', 'C'), avcc) || avcc.iLen < 7))
 			return KErrCorrupt;
 
 		uint32_t timescale = 0;
@@ -404,6 +412,8 @@ int TMovie::Parse(const uint8_t* aMoov, uint32_t aLen)
 			iVolLen = volLen;
 			iNalLenSize = 0;		// the samples are plain MPEG-4 Visual frames (start codes in band)
 			}
+		else if (h263)
+			iNalLenSize = 0;
 		else
 			{
 			iAvcC = avcc.iPayload;
@@ -418,6 +428,16 @@ int TMovie::Parse(const uint8_t* aMoov, uint32_t aLen)
 		found = true;
 		}
 	return found ? KOk : KErrNoVideo;
+	}
+
+bool TMovie::IsH263() const
+	{
+	return iVideoFourCC == FOURCC('s', '2', '6', '3');
+	}
+
+int TMovie::AudioCodec() const
+	{
+	return iAudioFourCC == FOURCC('s', 'a', 'm', 'r') ? EAmrNb : iAudioFourCC == FOURCC('s', 'a', 'w', 'b') ? EAmrWb : EAac;
 	}
 
 // the SPS / PPS of the avcC as Annex B
