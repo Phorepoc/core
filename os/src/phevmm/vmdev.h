@@ -119,4 +119,33 @@ private:
 	TVm32 iImsc, iTx, iCr, iLcr, iIbrd, iFbrd, iIfls;
 	bool iLevel;
 	};
+
+// the real-time clock PL031: seconds since 1970, no alarm. A guest that sets it moves its own clock, never the device's
+class MVmClock { public: virtual TVm32 Seconds() = 0; };
+class TPl031 : public TVmDevice
+	{
+public:
+	TPl031() : iClock(0), iOffset(0) {}
+	void Set(MVmClock* aClock) { iClock = aClock; }
+	TVm64 Read(TVm32 aOff, int)
+		{
+		switch (aOff & 0xFFC)
+			{
+			case 0x000: return (TVm32)(iClock->Seconds() + iOffset);
+			case 0x00C: return 1;			// running
+			case 0xFE0: return 0x31;		// the identification: PL031, PrimeCell
+			case 0xFE4: return 0x10;
+			case 0xFE8: return 0x04;
+			case 0xFF0: return 0x0D;
+			case 0xFF4: return 0xF0;
+			case 0xFF8: return 0x05;
+			case 0xFFC: return 0xB1;
+			default: return 0;
+			}
+		}
+	void Write(TVm32 aOff, int, TVm64 aVal) { if ((aOff & 0xFFC) == 0x008) iOffset = (TVm32)aVal - iClock->Seconds(); }
+private:
+	MVmClock* iClock;
+	TVm32 iOffset;
+	};
 #endif

@@ -12,10 +12,12 @@
 //   disk=<image file>       up to 4; a file that cannot be written is a read-only disk
 //   console=debug|serial    the kernel's debug port (output only), or the first serial port (Ctrl-A x ends the machine)
 //   stats=<seconds>         print what the virtual processors did, that often
-//   selftest=1              the self test first, then the guest (2 = only the self test)
+//   selftest=1              the self test first, then the guest (n > 1: only the self test, n - 1 times, the
+//                           drivers loaded and freed for each)
 //
 // The devices are plain logic in vmdev.h and virtio.h, the start of the guest is in armboot.h; both have a host test.
 // Provenance: derived: new code (Phorepoc). not-read: kvmtool, KVM (GPL).
+#include <e32hal.h>
 #include <e32std.h>
 #include <e32std_private.h>
 #include <e32base.h>
@@ -137,12 +139,24 @@ private:
 	RFile iFile;
 	};
 
+struct TClock : public MVmClock
+	{
+	TVm32 Seconds()
+		{
+		TTime t;
+		t.UniversalTime();
+		return (TVm32)((t.Int64() - TTime(TDateTime(1970, EJanuary, 0, 0, 0, 0, 0)).Int64()) / 1000000);
+		}
+	};
+
 // everything a guest talks to; made anew for each start
 struct TMachine
 	{
 	TConsoleOut iOut[2];
 	TLine iUartLine, iLines[KMaxVirtio];
 	TPl011 iUart;
+	TClock iClock;
+	TPl031 iRtc;
 	TVirtioConsole iCon;
 	TVirtioBlk iBlk[KMaxDisks];
 	TFileDisk iFiles[KMaxDisks];
@@ -155,6 +169,7 @@ static TVmDevice* Device(TUint64 aAddr, TUint& aOff)
 	{
 	aOff = (TUint)aAddr & (KVmWindow - 1);
 	if (aAddr - KVmUart < KVmWindow) return &M->iUart;
+	if (aAddr - KVmRtc < KVmWindow) return &M->iRtc;
 	const TUint64 n = (aAddr - KVmVirtio) / KVmWindow;
 	return aAddr >= KVmVirtio && n < (TUint64)M->iCount ? M->iVirtio[(TInt)n] : NULL;
 	}
@@ -342,6 +357,7 @@ static TInt CreateDevices()
 	if (!M) return KErrNoMemory;
 	M->iUartLine.iLine = KVmUartLine;
 	M->iUart.Set(&M->iOut[0], &M->iUartLine);
+	M->iRtc.Set(&M->iClock);
 	TGuestMem g;
 	g.iHost = Ram; g.iBase = KVmRamBase; g.iSize = (TUint64)Cfg.iMem << 20;
 	M->iCon.SetOut(&M->iOut[1]);
@@ -437,8 +453,18 @@ static TVmEnd RunOnce()
 static const TText8* const KPdds[] = { (const TText8*)"arm64" };		// phehv_<name>.pdd; more architectures follow here
 const TInt KPddCount = sizeof(KPdds) / sizeof(KPdds[0]);
 
+static TInt FreeRamKB()
+	{
+	TMemoryInfoV1Buf b;
+	return UserHal::MemoryInfo(b) == KErrNone ? (TInt)(b().iFreeRamInBytes >> 10) : 0;
+	}
+static TInt RamBefore;
+static TBool Loaded;
+
 static TInt LoadBackEnds()
 	{
+	RamBefore = FreeRamKB();
+	Loaded = ETrue;
 	TInt any = KErrNotFound;
 	for (TInt i = 0; i < KPddCount; ++i)
 		{
@@ -462,6 +488,8 @@ static TInt LoadMachineDriver()
 
 static void FreeDrivers()			// (another monitor may still use them: they stay then)
 	{
+	if (!Loaded) return;
+	Loaded = EFalse;
 	TInt r = User::FreeLogicalDevice(KPheHvName);
 	for (TInt i = 0; i < KPddCount; ++i)
 		{
@@ -473,7 +501,7 @@ static void FreeDrivers()			// (another monitor may still use them: they stay th
 		const TInt p = User::FreePhysicalDevice(n);
 		if (r == KErrNone) r = p;
 		}
-	Print(_L8("drivers freed: %d"), r);
+	Print(_L8("drivers freed: %d; free RAM %d KB, before %d KB"), r, FreeRamKB(), RamBefore);
 	}
 
 // ---- the settings
@@ -631,7 +659,7 @@ static TInt Run()
 		}
 	delete args;
 	delete word;
-	if (!Cfg.iKernel.Length()) { Print(_L8("no guest: give --kernel=, or a \\phevmm\\guest.cfg")); return KErrArgument; }
+	if (!Cfg.iKernel.Length() && Cfg.iSelfTest < 2) { Print(_L8("no guest: give --kernel=, or a \\phevmm\\guest.cfg")); return KErrArgument; }
 	if (Cfg.iSerial)
 		{
 		SerialWanted = 1;
@@ -640,9 +668,16 @@ static TInt Run()
 		const TInt r = SerialResult;
 		if (r != KErrNone) Print(_L8("the serial port: error %d; output goes to the debug port"), r);
 		}
-	TInt l = LoadBackEnds();
+	TInt l = KErrNone;
+	for (TInt n = 1; n < Cfg.iSelfTest; ++n)
+		{
+		l = LoadBackEnds();
+		if (l == KErrNone) l = SelfTest();
+		FreeDrivers();
+		if (l != KErrNone || n == Cfg.iSelfTest - 1) return l;
+		}
+	l = LoadBackEnds();
 	if (l == KErrNone && Cfg.iSelfTest) l = SelfTest();
-	if (Cfg.iSelfTest > 1) return l;
 	if (l == KErrNone) l = LoadMachineDriver();
 	if (l != KErrNone) return l;
 	TVmEnd e;

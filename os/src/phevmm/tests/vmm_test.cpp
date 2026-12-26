@@ -176,6 +176,17 @@ static void Uart()
 	TVm8 many[400]; memset(many, 'q', 400); CHECK(u.Input(many, 400) == 255);
 	}
 
+struct TClk : public MVmClock { TVm32 t; TVm32 Seconds() { return t; } };
+static void Rtc()
+	{
+	TClk c; TPl031 r;
+	c.t = 1798243200; r.Set(&c);
+	CHECK((r.Read(0xFE0, 4) | r.Read(0xFE4, 4) << 8 | r.Read(0xFE8, 4) << 16 | r.Read(0xFEC, 4) << 24) == 0x00041031);
+	CHECK(r.Read(0, 4) == 1798243200 && r.Read(0xC, 4) == 1);
+	r.Write(8, 4, 1000); CHECK(r.Read(0, 4) == 1000);
+	c.t += 5; CHECK(r.Read(0, 4) == 1005);
+	}
+
 static void Boot(const char* aDtb)
 	{
 	TVm8 h[64]; memset(h, 0, 64);
@@ -231,7 +242,7 @@ static void Fuzz()
 int main(int, char** argv)
 	{
 	memset(Mem + KSize, 0xA5, 64);
-	Block(); Console(); Uart(); Boot(argv[1]); Fuzz();
+	Block(); Console(); Uart(); Rtc(); Boot(argv[1]); Fuzz();
 	printf("VMM TEST %s: %d checks, %d failures\n", Fails ? "FAIL" : "PASS", Checks, Fails);
 	return Fails != 0;
 	}

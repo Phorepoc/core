@@ -80,7 +80,7 @@ private:
 // ---- the machine a guest finds
 
 const TVm64 KVmGicd = 0x08000000, KVmGicc = 0x08010000;		// (the kernel's: phehv.h KHvArm64Gicd, KHvArm64Gicc)
-const TVm64 KVmUart = 0x09000000, KVmVirtio = 0x0A000000;
+const TVm64 KVmUart = 0x09000000, KVmRtc = 0x09010000, KVmVirtio = 0x0A000000;
 const TVm32 KVmWindow = 0x1000;								// each device's registers
 const int KVmUartLine = 1, KVmVirtioLine = 16;				// the first device's interrupt line; the next one's follows
 const TVm64 KVmRamBase = 0x40000000;
@@ -131,6 +131,9 @@ inline int ArmDeviceTree(TVm8* aBuf, int aSize, const TArmBoot& aB)
 	f.Prop("compatible", "arm,pl011\0arm,primecell", 24); f.Reg(KVmUart, KVmWindow);
 	const TVm32 ui[3] = { 0, (TVm32)KVmUartLine, 4 }, clk[2] = { 2, 2 };
 	f.Cells("interrupts", ui, 3); f.Cells("clocks", clk, 2); f.Prop("clock-names", "uartclk\0apb_pclk", 17);
+	f.End();
+	f.Begin("pl031@9010000");			// no interrupt: it has no alarm
+	f.Prop("compatible", "arm,pl031\0arm,primecell", 24); f.Reg(KVmRtc, KVmWindow); f.U32("clocks", 2); f.Str("clock-names", "apb_pclk");
 	f.End();
 	for (int i = 0; i < aB.iVirtio; ++i)
 		{
