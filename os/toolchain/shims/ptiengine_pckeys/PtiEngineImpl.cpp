@@ -76,7 +76,8 @@ const TPtiKey qwertyKeys[] =
     EPtiKeyQwertyO, EPtiKeyQwertyP, EPtiKeyQwertyQ, EPtiKeyQwertyR, EPtiKeyQwertyS,
     EPtiKeyQwertyT, EPtiKeyQwertyU, EPtiKeyQwertyV, EPtiKeyQwertyW, EPtiKeyQwertyX,
     EPtiKeyQwertyY, EPtiKeyQwertyZ, EPtiKeyQwertyAtCharacter,
-    (TPtiKey)EStdKeyEquals, (TPtiKey)EStdKeyBackSlash,		// PHOREPOC: see IsValidKey
+    (TPtiKey)EStdKeyEquals, (TPtiKey)EStdKeyBackSlash, (TPtiKey)EStdKeyXXX,		// PHOREPOC: see IsValidKey
+    (TPtiKey)EStdKeyNkpPlus, (TPtiKey)EStdKeyNkpMinus, (TPtiKey)EStdKeyNkpAsterisk,
     (TPtiKey)0
 	};	
 
@@ -3008,10 +3009,11 @@ TBool CPtiEngineImpl::IsValidKey(TPtiKey aKey) const
 		    }
 		        
         // Also allow these		        
-		// PHOREPOC (marked change to RCL_3's file): '=' and the backslash of a PC keyboard. The list was made for the keyboards
+		// PHOREPOC (marked change to RCL_3's file): '=', the backslash, the key left of 1 and + - * of a PC keyboard's number block. The list was made for the keyboards
 		// of phones; a key it lacks went past the engine, so its Shift was still pending for the next character
 		// ("+a" typed "+A").
-		if (aKey == EStdKeyEquals || aKey == EStdKeyBackSlash)
+		if (aKey == EStdKeyEquals || aKey == EStdKeyBackSlash || aKey == EStdKeyXXX ||
+		    aKey == EStdKeyNkpPlus || aKey == EStdKeyNkpMinus || aKey == EStdKeyNkpAsterisk)
 		    {
 		    return ETrue;
 		    }
