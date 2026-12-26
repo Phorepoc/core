@@ -188,6 +188,7 @@ CArrayFix<TCoeHelpContext>* CImagicAppUi::HelpContextL() const
     CleanupStack::Pop(array);
     return array;
     */
+    return NULL;	// no help topics; without a return the program ran on into the next function
     }
 
 void CImagicAppUi::CImagicAppUiReady()
