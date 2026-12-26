@@ -2078,7 +2078,9 @@ COMPONENTS = {
                                    incs_first=["toolchain/shims/thumbnailserver_board", "toolchain/shims/picture_turn"], arm_incs_first=True),
     # OURS: the same for videos (H.264 and MPEG-4 in MP4 and 3GP, through any DevVideo decoder: on a PC the codec pack's)
     "phevidthumb": dict(mmp=os.path.join(OS_ROOT, "src/phevidthumb/phevidthumb.mmp"),
-                        flags=["-I", os.path.join(SYMBIAN, "symbian-2010/oss.FCL.sf.mw.imghandling/imagehandlingutilities/thumbnailmanager/inc")]),
+                        extra=["toolchain/shims/picture_turn/pictureturn.cpp"],
+                        flags=["-I", os.path.join(SYMBIAN, "symbian-2010/oss.FCL.sf.mw.imghandling/imagehandlingutilities/thumbnailmanager/inc"),
+                               "-I", os.path.join(OS_ROOT, "toolchain/shims/picture_turn")]),
     "filemanagerview": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.files/filemanager/group/FileManagerView.mmp"),   # <- filemanager
     "filemanagerengine": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.files/filemanager/group/FileManagerEngine.mmp"),   # <- filemanagerview
     "gflm": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.files/filemanager/group/GFLM.mmp"),   # <- filemanagerengine

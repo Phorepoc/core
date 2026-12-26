@@ -16,6 +16,7 @@
 
 #include "thumbnailprovider.h"
 #include "mp4demux.h"
+#include "pictureturn.h"
 
 namespace
 	{
@@ -536,10 +537,13 @@ void CPheVidThumb::TakeL(const TVideoPicture& aPicture)
 	bitmap->UnlockHeap();
 	const TInt average = (TInt)(sum / (size.iWidth * size.iHeight));
 	iDark = high - low < 24 || average < 28;			// one colour, or nearly black (16 = black)
+	static const TUint8 KExif[4] = { 1, 6, 3, 8 };		// the same turns as the photos' notes count them
+	const TInt turn = KExif[iMovie.iTurn & 3];
+	PictureTurn::TurnL(*bitmap, turn);
 	CleanupStack::Pop(bitmap);
 	delete iBitmap;
 	iBitmap = bitmap;
-	iOriginalSize = crop.Size();
+	iOriginalSize = PictureTurn::Lying(turn) ? TSize(crop.Height(), crop.Width()) : crop.Size();
 	}
 
 // --------------------------------------------------------------------------------------------------------------------

@@ -53,8 +53,11 @@ public:
 	int WalkAudio(TSampleFn aFn, void* aCtx) const;
 
 	uint32_t iTimescale;		// video track
-	uint64_t iDuration;		// video track, in iTimescale units (from the mdhd; the tkhd/mvhd are not consulted)
-	uint32_t iWidth, iHeight;	// from the sample entry
+	uint64_t iDuration;		// video track, in iTimescale units (from the mdhd)
+	uint32_t iWidth, iHeight;	// from the sample entry: the picture as stored
+	uint32_t iTurn;				// quarter turns clockwise that bring the stored picture upright (tkhd matrix; phones held upright write 1)
+	uint32_t ShownWidth() const { return iTurn & 1 ? iHeight : iWidth; }
+	uint32_t ShownHeight() const { return iTurn & 1 ? iWidth : iHeight; }
 	uint32_t iSampleCount;
 	uint32_t iNalLenSize;		// 1..4: the length prefix of the NAL units in the samples
 	const uint8_t* iAvcC;		// the AVCDecoderConfigurationRecord (payload of the avcC box)

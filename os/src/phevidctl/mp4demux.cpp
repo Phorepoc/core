@@ -235,6 +235,27 @@ static bool Esds(const TBoxRef& aEsds, uint32_t& aOti, uint32_t& aAvgBitrate, co
 	return true;
 	}
 
+// tkhd -> quarter turns clockwise. Its matrix { a b u, c d v, x y w } takes (p, q) to (a p + c q + x, b p + d q + y); only the
+// four plain turns are told apart, a mirrored or slanted picture is shown as stored.
+static uint32_t Turn(const TBoxRef& aTrak)
+	{
+	TBoxRef tkhd;
+	if (!FindChild(aTrak, FOURCC('t', 'k', 'h', 'd'), tkhd) || tkhd.iLen < 4)
+		return 0;
+	const uint32_t at = tkhd.iPayload[0] == 1 ? 52 : 40;
+	if (tkhd.iLen < at + 36)
+		return 0;
+	const uint8_t* m = tkhd.iPayload + at;
+	const int32_t a = (int32_t)Be32(m), b = (int32_t)Be32(m + 4), c = (int32_t)Be32(m + 12), d = (int32_t)Be32(m + 16);
+	if (!a && !d && b > 0 && c < 0)
+		return 1;
+	if (!b && !c && a < 0 && d < 0)
+		return 2;
+	if (!a && !d && b < 0 && c > 0)
+		return 3;
+	return 0;
+	}
+
 int TMovie::Parse(const uint8_t* aMoov, uint32_t aLen)
 	{
 	iBase = aMoov;
@@ -242,6 +263,7 @@ int TMovie::Parse(const uint8_t* aMoov, uint32_t aLen)
 	iTimescale = 0;
 	iDuration = 0;
 	iWidth = iHeight = iSampleCount = 0;
+	iTurn = 0;
 	iNalLenSize = 4;
 	iAvcC = 0;
 	iAvcCLen = 0;
@@ -350,6 +372,7 @@ int TMovie::Parse(const uint8_t* aMoov, uint32_t aLen)
 		if (esize < 8 + 78 || esize > eAvail)
 			return KErrCorrupt;
 		const uint32_t width = Be16(e + 32), height = Be16(e + 34);
+		iTurn = Turn(trak);
 		TBoxRef entryBoxes, avcc;
 		entryBoxes.iType = 0;
 		entryBoxes.iPayload = e + 8 + 78;

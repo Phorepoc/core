@@ -230,7 +230,7 @@ private:
 	TBool PresentOne();
 	TBool Draw(const TVideoPicture& aPic);
 	TBool DrawSurface(const TVideoPicture& aPic);
-	TBool MakeScratch(TInt aPitch, TInt aDestWidth, const TRect& aCrop);
+	TBool MakeScratch(TInt aPitch, const TSize& aDest, const TRect& aCrop);
 	void ConvertRect(const TPictureData& aData, const TRect& aCrop, const TRect& aDest, const TRect& aPart, TUint8* aOut, TInt aLinePitch, TInt aBytes);
 	void OpenSurface();
 	void CloseSurface();
@@ -1808,7 +1808,7 @@ void CPheVidCtl::MvpcGetRotationL(TVideoRotation& aRotation) { aRotation = EVide
 void CPheVidCtl::MvpcSetScaleFactorL(TReal32 aW, TReal32 aH, TBool) { RDebug::Printf("PH: vc SetScaleFactor %d,%d (accepted, ignored)", (TInt)aW, (TInt)aH); }
 void CPheVidCtl::MvpcGetScaleFactorL(TReal32& aW, TReal32& aH, TBool& aAa) { aW = aH = 100; aAa = EFalse; }
 void CPheVidCtl::MvpcSetCropRegionL(const TRect& aR) { RDebug::Printf("PH: vc SetCropRegion %d,%d-%d,%d (accepted, ignored)", aR.iTl.iX, aR.iTl.iY, aR.iBr.iX, aR.iBr.iY); }
-void CPheVidCtl::MvpcGetCropRegionL(TRect& aCrop) { aCrop = TRect(0, 0, iMovie.iWidth, iMovie.iHeight); }
+void CPheVidCtl::MvpcGetCropRegionL(TRect& aCrop) { aCrop = TRect(0, 0, iMovie.ShownWidth(), iMovie.ShownHeight()); }
 void CPheVidCtl::MvpcGetFrameL(MMMFVideoFrameMessage& aMessage) { aMessage.FrameReady(KErrNotSupported); }
 void CPheVidCtl::MvpcGetAudioEnabledL(TBool& aEnabled) { aEnabled = iMovie.iAudioOk && iAudioOut && (!iPrepared || iAudioReady || iAudioActive); }
 void CPheVidCtl::MvsdSetInitScreenNumber(TInt aScreenNumber) { iScreenNumber = aScreenNumber; }
@@ -1848,7 +1848,7 @@ void CPheVidCtl::MvcGetVideoFrameSizeL(TSize& aSize)
 	{
 	if (!iClip)
 		User::Leave(KErrNotReady);
-	aSize = TSize(iMovie.iWidth, iMovie.iHeight);
+	aSize = TSize(iMovie.ShownWidth(), iMovie.ShownHeight());
 	}
 void CPheVidCtl::MvcGetVideoMimeTypeL(TDes8& aMimeType) { aMimeType.Copy(VideoMime()); }
 
@@ -1863,7 +1863,7 @@ void CPheVidCtl::PrimeBitmap()
 	{
 	if (iBench || !iDsaOn || iDerived.CheckError() || iDerived.IsEmpty() || iScreenRect.IsEmpty() || iMovie.iWidth <= 0 || iMovie.iHeight <= 0)
 		return;
-	const TInt sw = iMovie.iWidth, sh = iMovie.iHeight;
+	const TInt sw = iMovie.ShownWidth(), sh = iMovie.ShownHeight();
 	TInt dw = iScreenRect.Width(), dh = dw * sh / sw;
 	if (dh > iScreenRect.Height())
 		{
@@ -1908,9 +1908,11 @@ void CPheVidCtl::PrimeBitmap()
 	vis.Close();
 	}
 
-// The scratch rows and the column map of a picture shown aDestWidth pixels wide; EFalse without memory.
-TBool CPheVidCtl::MakeScratch(TInt aPitch, TInt aDestWidth, const TRect& aCrop)
+// The scratch rows and the column map of a picture shown at aDest pixels; EFalse without memory. The map leads from the shown pixels
+// along a stored row (the columns, or the lines of a picture turned by a quarter) to the stored columns.
+TBool CPheVidCtl::MakeScratch(TInt aPitch, const TSize& aDest, const TRect& aCrop)
 	{
+	const TInt along = iMovie.iTurn & 1 ? aDest.iHeight : aDest.iWidth;
 	if (!iRowY || !iRowUV || iRowY->Des().MaxLength() < aPitch)
 		{
 		delete iRowY;
@@ -1921,20 +1923,25 @@ TBool CPheVidCtl::MakeScratch(TInt aPitch, TInt aDestWidth, const TRect& aCrop)
 		if (!iRowY || !iRowUV)
 			return EFalse;
 		}
-	if (iXMapLen < aDestWidth)
+	if (iXMapLen < along)
 		{
 		delete[] iXMap;
-		iXMap = new TInt[aDestWidth];
-		iXMapLen = iXMap ? aDestWidth : 0;
+		iXMap = new TInt[along];
+		iXMapLen = iXMap ? along : 0;
 		}
 	if (!iXMap)
 		return EFalse;
-	for (TInt x = 0; x < aDestWidth; ++x)
-		iXMap[x] = aCrop.iTl.iX + x * aCrop.Width() / aDestWidth;
+	const TBool back = iMovie.iTurn >= 2;
+	for (TInt x = 0; x < along; ++x)
+		{
+		const TInt at = x * aCrop.Width() / along;
+		iXMap[x] = aCrop.iTl.iX + (back ? aCrop.Width() - 1 - at : at);
+		}
 	return ETrue;
 	}
 
 // Converts aPart of a picture whose aCrop fills aDest; aOut is where the first pixel of aPart goes. MakeScratch comes first.
+// The stored picture is read row by row also when it is turned: a row then becomes a column.
 void CPheVidCtl::ConvertRect(const TPictureData& aData, const TRect& aCrop, const TRect& aDest, const TRect& aPart, TUint8* aOut, TInt aLinePitch, TInt aBytes)
 	{
 	const TInt pitch = aData.iDataSize.iWidth;
@@ -1943,9 +1950,19 @@ void CPheVidCtl::ConvertRect(const TPictureData& aData, const TRect& aCrop, cons
 	TUint8* ry = (TUint8*)iRowY->Ptr();
 	TUint8* ruv = (TUint8*)iRowUV->Ptr();
 	TInt haveSy = -1, haveSuv = -1;
-	for (TInt y = aPart.iTl.iY; y < aPart.iBr.iY; ++y, aOut += aLinePitch)
+	const TBool quarter = iMovie.iTurn & 1;
+	const TBool up = iMovie.iTurn == 1 || iMovie.iTurn == 2;		// the last stored row comes first
+	const TInt first = quarter ? aPart.iTl.iX - aDest.iTl.iX : aPart.iTl.iY - aDest.iTl.iY;
+	const TInt lines = quarter ? aPart.Width() : aPart.Height();
+	const TInt across = quarter ? aDest.Width() : aDest.Height();
+	const TInt start = quarter ? aPart.iTl.iY - aDest.iTl.iY : aPart.iTl.iX - aDest.iTl.iX;
+	const TInt end = start + (quarter ? aPart.Height() : aPart.Width());
+	const TInt lineStep = quarter ? aBytes : aLinePitch;
+	const TInt pixelStep = quarter ? aLinePitch : aBytes;
+	for (TInt line = 0; line < lines; ++line, aOut += lineStep)
 		{
-		const TInt sy = aCrop.iTl.iY + (y - aDest.iTl.iY) * aCrop.Height() / aDest.Height();
+		const TInt at = (first + line) * aCrop.Height() / across;
+		const TInt sy = aCrop.iTl.iY + (up ? aCrop.Height() - 1 - at : at);
 		if (sy != haveSy)
 			{
 			Mem::Copy(ry, y0 + sy * pitch, pitch);			// one burst read of the uncached picture per row
@@ -1957,9 +1974,9 @@ void CPheVidCtl::ConvertRect(const TPictureData& aData, const TRect& aCrop, cons
 			haveSuv = sy >> 1;
 			}
 		TUint8* out = aOut;
-		for (TInt x = aPart.iTl.iX; x < aPart.iBr.iX; ++x, out += aBytes)
+		for (TInt i = start; i < end; ++i, out += pixelStep)
 			{
-			const TInt sx = iXMap[x - aDest.iTl.iX];
+			const TInt sx = iXMap[i];
 			const TInt c = 298 * (ry[sx] - 16), d = ruv[sx & ~1] - 128, e = ruv[sx | 1] - 128;
 			TInt rr = (c + 409 * e + 128) >> 8, g = (c - 100 * d - 208 * e + 128) >> 8, b = (c + 516 * d + 128) >> 8;
 			rr = rr < 0 ? 0 : rr > 255 ? 255 : rr;
@@ -1986,7 +2003,7 @@ void CPheVidCtl::MvpssUseSurfacesL()
 // Creates the surface once the film's size is known and tells the client, which then asks for its parameters.
 void CPheVidCtl::OpenSurface()
 	{
-	if (!iSurface.IsOpen() && iSurface.Create(TSize(iMovie.iWidth, iMovie.iHeight), iScreenNumber) == KErrNone)
+	if (!iSurface.IsOpen() && iSurface.Create(TSize(iMovie.ShownWidth(), iMovie.ShownHeight()), iScreenNumber) == KErrNone)
 		SendEvent(KMMFEventCategoryVideoSurfaceCreated, KErrNone);
 	}
 
@@ -2018,7 +2035,7 @@ TBool CPheVidCtl::DrawSurface(const TVideoPicture& aPic)
 		return EFalse;
 	const TRect crop = aPic.iOptions & TVideoPicture::ECropRect ? aPic.iCropRect : TRect(pd.iDataSize);
 	const TRect dest(iSurface.Size());
-	if (crop.Width() <= 0 || crop.Height() <= 0 || !MakeScratch(pd.iDataSize.iWidth, dest.Width(), crop))
+	if (crop.Width() <= 0 || crop.Height() <= 0 || !MakeScratch(pd.iDataSize.iWidth, dest.Size(), crop))
 		return EFalse;
 	const TUint32 t0 = User::FastCounter();
 	ConvertRect(pd, crop, dest, dest, iSurface.Buffer(), iSurface.Stride(), 4);
@@ -2039,7 +2056,7 @@ TBool CPheVidCtl::Draw(const TVideoPicture& aPic)
 		return EFalse;
 	const TInt pitch = pd.iDataSize.iWidth, ah = pd.iDataSize.iHeight;
 	const TRect crop = aPic.iOptions & TVideoPicture::ECropRect ? aPic.iCropRect : TRect(0, 0, pitch, ah);
-	const TInt sw = crop.Width(), sh = crop.Height();
+	const TInt sw = iMovie.iTurn & 1 ? crop.Height() : crop.Width(), sh = iMovie.iTurn & 1 ? crop.Width() : crop.Height();
 	if (sw <= 0 || sh <= 0)
 		return EFalse;
 	// fit
@@ -2090,7 +2107,7 @@ TBool CPheVidCtl::Draw(const TVideoPicture& aPic)
 		vis.Close();
 		return EFalse;
 		}
-	if (!MakeScratch(pitch, dw, crop))
+	if (!MakeScratch(pitch, dest.Size(), crop))
 		{
 		vis.Close();
 		return ETrue;							// (BeginUpdate is balanced by the caller's EndUpdate; nothing drawn)
@@ -2150,8 +2167,8 @@ void CPheVidCtl::OverlayOff()
 
 TBool CPheVidCtl::OverlayShow(const TVideoPicture& aPic, const TRect& aCrop, const TRect& aDest)
 	{
-	if (iOvState == 2)
-		return EFalse;
+	if (iOvState == 2 || iMovie.iTurn)
+		return EFalse;						// (the plane cannot turn a picture)
 	if (iOvState == 0)
 		{
 		const TInt r = iOv.Open();
