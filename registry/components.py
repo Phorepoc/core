@@ -2057,7 +2057,10 @@ COMPONENTS = {
     "iaupdateapi": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.appinstall/iaupdate/IAD/api/group/iaupdateapi.mmp"),   # <- clockapp
     "iaupdatetools": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.appinstall/iaupdate/IAD/tools/group/iaupdatetools.mmp"),   # <- iaupdateapi
     "thumbnailmanager": dict(mmp="oss.FCL.sf.mw.imghandling/imagehandlingutilities/thumbnailmanager/thumbnailclient/group/thumbnailmanager.mmp", flags=OST_OFF),   # <- clockapp
-    "ihl": dict(mmp="oss.FCL.sf.mw.imghandling/imagehandlinglib/Group/IHL.mmp"),   # <- thumbnailserver
+    # the pages of a message show a photo upright
+    "ihl": dict(mmp="oss.FCL.sf.mw.imghandling/imagehandlinglib/Group/IHL.mmp",   # <- thumbnailserver
+                drop=["CIHLFileImage.cpp"], extra=["toolchain/shims/ihl_fix/CIHLFileImage.cpp", "toolchain/shims/picture_turn/pictureturn.cpp"],
+                incs_first=["toolchain/shims/ihl_fix", "toolchain/shims/picture_turn"], arm_incs_first=True),
     "iclextjpegapi": dict(mmp="oss.FCL.sf.os.mmimaging/imagingextensions/imageadaptationextensions/iclextjpegapi/group/IclExtJpegApi.mmp"),   # <- ihl
     "jpegimageframeplugin": dict(mmp="oss.FCL.sf.os.mmimaging/imaging/imagingfws/group/JPEGImageFramePlugin.mmp"),   # <- iclextjpegapi
     "jpegexifplugin": dict(mmp="oss.FCL.sf.os.mmimaging/imaging/imagingfws/group/JPEGExifPlugin.mmp"),   # <- jpegimageframeplugin
