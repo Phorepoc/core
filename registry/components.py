@@ -993,6 +993,15 @@ COMPONENTS = {
                          rom="sensorserver.exe"),   # KSensrvExeName
     # Symbian Foundation's no-audio stem (incubator.stemkit/breakdeps) + our one-hunk tone-player fix stood in
     # (toolchain/shims/stems/mmfclienttoneplayer.cpp, retired with it)
+    # the multimedia framework's file recogniser (WAV, MP4/3GP, AAC, AMR, MIDI, AVI, Matroska, Ogg, FLAC ...): without it such files have no
+    # type at all ("application/octet-stream") for the message editor, the file manager, mail attachments and received files
+    "mmruf": dict(mmp="oss.FCL.sf.os.mmaudio/mmlibs/mmfw/Recogniser/mmpfiles/mmruf.mmp"),
+    # the same for pictures (every format a decoder plug-in declares), SVG drawings, text files, web pages and saved links
+    "recicl": dict(mmp="oss.FCL.sf.os.mmimaging/imaging/imagingfws/group/RecIcl.mmp"),
+    "svgrecog": dict(mmp="oss.FCL.sf.mw.svgt/svgtopt/SVG/SVGRecog/Group/SvgRecog.MMP"),
+    "txtrecog": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.organizer/notepad/txtrecog/group/TxtRecog.mmp"),
+    "recweb": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.appsupport/contenthandling/webrecognisers/recweb/RECWEB.MMP"),
+    "weburlrec": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.appsupport/contenthandling/webrecognisers/weburlrec/weburlrec.mmp"),
     "mediaclientaudio": dict(mmp="oss.FCL.sf.os.mmaudio/mmlibs/mmfw/MMPFiles/client/MediaClientAudio.mmp",
                              rom="mediaclientaudio.dll"),
     # the common notifier app server (app UID 0x10281EF2): hosts CAknCommonNotifierWrapper plug-ins (the S60
