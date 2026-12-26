@@ -286,7 +286,10 @@ COMPONENTS = {
                               drop=["glxfullscreenview.cpp"], extra=["toolchain/shims/glx_plain/glxplainfullscreenview.cpp", "toolchain/shims/glx_plain/glxplainpicture.cpp"]),
     "glxfullscreenviewplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/viewframework/plugins/fullscreenviewplugin/group/glxfullscreenviewplugin.mmp"),
     "glxfullscreenviewpluginbase": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/viewframework/plugins/fullscreenviewpluginbase/group/glxfullscreenviewpluginbase.mmp"),
-    "glxgridview": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/viewframework/views/gridview/group/glxgridview.mmp"),
+    "glxgridview": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/viewframework/views/gridview/group/glxgridview.mmp",
+                        # a file without a picture does not keep the others from being drawn
+                        drop=["glxgridviewmlobserver.cpp", "glxgridviewcontainer.cpp"],
+                        extra=["toolchain/shims/glx_gridfix/glxgridviewmlobserver.cpp", "toolchain/shims/glx_gridfix/glxgridviewcontainer.cpp"]),
     "glxgridviewplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/viewframework/plugins/gridviewplugin/group/glxgridviewplugin.mmp"),
     "glxgridviewpluginbase": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/viewframework/plugins/gridviewpluginbase/group/glxgridviewpluginbase.mmp"),
     "glximageviewermanager": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/controllers/imageviewer/group/glximageviewermanager.mmp"),
