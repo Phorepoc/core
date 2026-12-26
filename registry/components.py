@@ -1172,7 +1172,10 @@ COMPONENTS = {
     # stack below -- UniEditor, and any touch text entry, needs the pen-input server
     "avkonfep": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.inputmethods/fep/aknfep/group/AknFep.mmp", defs=UNRELEASED_FEATURES,
                      # Shift stayed on for one key too many while Fn is locked ("+4" typed "+$" in a number field)
-                     drop=["aknfepfnkeymanager.cpp"], extra=["toolchain/shims/aknfep_fnlock/AknFepFnKeyManager.cpp"]),
+                     # and Shift held at an automatic capital gave a small letter
+                     drop=["aknfepfnkeymanager.cpp", "aknfepuiinputstateqwerty.cpp"],
+                     extra=["toolchain/shims/aknfep_fnlock/AknFepFnKeyManager.cpp",
+                            "toolchain/shims/aknfep_fnlock/AknFepUiInputStateQwerty.cpp"]),
     "ptiengine": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.inputmethods/textinput/ptienginev2/group/ptienginev2.mmp",
                       # '=' and the backslash of a PC keyboard: the key after a shifted one was shifted too ("+a" typed "+A")
                       drop=["ptiengineimpl.cpp"], extra=["toolchain/shims/ptiengine_pckeys/PtiEngineImpl.cpp"]),
