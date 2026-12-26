@@ -344,7 +344,9 @@ void CGlxGridViewMLObserver::HandleErrorL()
         TInt thumbnailError = GlxErrorManager::HasAttributeErrorL(
                 item.Properties(), KGlxMediaIdThumbnail );
         
-        if (KErrNone != thumbnailError)
+        // Phorepoc: the media list remembers an error for a while after the picture did arrive (a film once its codec is
+        // installed); such an item keeps its picture when another item fails.
+        if (KErrNone != thumbnailError && !HasRelevantThumbnail(i))
             {
             switch (thumbnailError)
                 {
@@ -509,11 +511,7 @@ TBool CGlxGridViewMLObserver::HasRelevantThumbnail(TInt aIndex)
         GLX_DEBUG1("GridMLObserver::HasRelevantThumbnail() - TN avail");                 
         return ETrue;
         }
-    // Phorepoc: the screen is drawn again only when the first and the last item on it have a picture. One whose picture
-    // failed (a damaged file, a film without a decoder) gets none, and the others stayed undrawn: it counts as settled.
-    TInt error = KErrNone;
-    TRAPD(r, error = GlxErrorManager::HasAttributeErrorL(item.Properties(), KGlxMediaIdThumbnail));
-    return r == KErrNone && error != KErrNone;
+    return EFalse;
     }
 
 
@@ -531,64 +529,25 @@ void CGlxGridViewMLObserver::RefreshScreenL(TInt aItemIndex,
     firstIndex = (firstIndex<0 ? 0 : firstIndex);
     TInt lastOnScreen = firstIndex + iHgGrid->ItemsOnScreen() - 1;
     lastOnScreen = (lastOnScreen >mediaCount-1? mediaCount-1:lastOnScreen);
-    if (mediaCount < iItemsPerPage || aItemIndex == firstIndex)
+    // Phorepoc: every item on the screen is drawn when its picture arrives, or when that failed. The release waited until the
+    // first and the last item on the screen had a picture; with a damaged file or a film without a decoder in one of these
+    // two places, pictures that had arrived stayed undrawn. (RefreshScreen asks for one deferred redraw, however often called.)
+    TIdentityRelation< TMPXAttribute > match ( &TMPXAttribute::Match );
+    const TBool thumbnail = KErrNotFound != aAttributes.Find(iQualityTnAttrib, match) ||
+        KErrNotFound != aAttributes.Find(iSpeedTnAttrib, match);
+    if (aItemIndex >= firstIndex && aItemIndex <= lastOnScreen && (thumbnail || mediaCount < iItemsPerPage))
         {
-        if (aItemIndex == firstIndex && HasRelevantThumbnail(firstIndex)
-                && HasRelevantThumbnail(lastOnScreen))
-            {
-            GLX_DEBUG2("## GridMLObserver::HandleAttributesAvailableL()"
-                     " RefreshScreen - firstIndex(%d)", firstIndex);
-            iHgGrid->RefreshScreen(firstIndex);
-            }
-        else if (aItemIndex > firstIndex && aItemIndex <= lastOnScreen)
-            {
-            if (HasRelevantThumbnail(lastOnScreen) && HasRelevantThumbnail(
-                    firstIndex))
-                {
-                GLX_DEBUG2("GridMLObserver::HandleAttributesAvailableL()"
-                        " RefreshScreen - aItemIndex(%d)", aItemIndex);					
-                iHgGrid->RefreshScreen(aItemIndex);
-                }
-            }
-        
-        if (!iIsDefaultIconSet)
-            {
-            GLX_DEBUG1("GridMLObserver::HandleAttributesAvailableL()"
-                     " SetDefaultIconL() - 1");
-            SetDefaultIconL(EFalse);
-            }
+        GLX_DEBUG2("GridMLObserver::HandleAttributesAvailableL()"
+                   " RefreshScreen - aItemIndex(%d)", aItemIndex);
+        iHgGrid->RefreshScreen(aItemIndex);
         }
-    else if (aItemIndex > firstIndex && aItemIndex <= lastOnScreen)
+    if (!iIsDefaultIconSet && (mediaCount < iItemsPerPage || aItemIndex == firstIndex ||
+        (thumbnail && aItemIndex > firstIndex && aItemIndex <= lastOnScreen)))
         {
-        TIdentityRelation< TMPXAttribute > match ( &TMPXAttribute::Match );
-        if (KErrNotFound != aAttributes.Find(iQualityTnAttrib, match) ||
-            KErrNotFound != aAttributes.Find(iSpeedTnAttrib, match) )
-            {
-            if ( HasRelevantThumbnail(firstIndex) )
-                {
-                if ( HasRelevantThumbnail(lastOnScreen) )
-                    {
-                    GLX_DEBUG2("GridMLObserver::HandleAttributesAvailableL()"
-                        " RefreshScreen - aItemIndex(%d)", aItemIndex);					
-                    iHgGrid->RefreshScreen(aItemIndex);
-                    }
-                else if (aItemIndex == lastOnScreen)
-                    {
-                    GLX_DEBUG2("GridMLObserver::HandleAttributesAvailableL()"
-                           " RefreshScreen - lastOnScreen(%d)", lastOnScreen); 
-                    iHgGrid->RefreshScreen(lastOnScreen);
-                    }
-                }
-            
-            if (!iIsDefaultIconSet)
-                {
-                GLX_DEBUG1("GridMLObserver::HandleAttributesAvailableL()"
-                         " SetDefaultIconL() - 2");
-                SetDefaultIconL(EFalse);
-                }
-            }
+        GLX_DEBUG1("GridMLObserver::HandleAttributesAvailableL() SetDefaultIconL()");
+        SetDefaultIconL(EFalse);
         }
-    
+
     if (iModifiedIndexes.Count() > 0)        
         {
         for(TInt index = 0;index<iModifiedIndexes.Count();index++)

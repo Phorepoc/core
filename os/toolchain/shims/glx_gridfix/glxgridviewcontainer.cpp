@@ -289,12 +289,10 @@ void CGlxGridViewContainer::RequestL(TInt aRequestStart, TInt aRequestEnd)
 			lastOnScreen = (lastOnScreen >mediaCount-1? mediaCount-1:lastOnScreen);
 			if (i == lastOnScreen || (i == aRequestEnd && i < lastOnScreen))
 				{
-				if (HasRelevantThumbnail(i))
-					{
-					GLX_LOG_INFO1("CGlxGridViewContainer::Request - RefreshScreen"
-							"  lastOnScreen / aRequestEnd i(%d)", i);
-					iHgGrid->RefreshScreen(i);
-					}
+				// (Phorepoc: also when this last item has no picture; the others may have one)
+				GLX_LOG_INFO1("CGlxGridViewContainer::Request - RefreshScreen"
+						"  lastOnScreen / aRequestEnd i(%d)", i);
+				iHgGrid->RefreshScreen(i);
 				}
 			}
 		}
@@ -317,11 +315,7 @@ TBool CGlxGridViewContainer::HasRelevantThumbnail(TInt aIndex)
 		GLX_LOG_INFO("CGlxGridViewContainer::HasRelevantThumbnail() - TN avail");
 		return ETrue;
 		}
-	// Phorepoc: the screen is drawn again only when the first and the last item on it have a picture. One whose picture
-	// failed (a damaged file, a film without a decoder) gets none, and the others stayed undrawn: it counts as settled.
-	TInt error = KErrNone;
-	TRAPD(r, error = GlxErrorManager::HasAttributeErrorL(item.Properties(), KGlxMediaIdThumbnail));
-	return r == KErrNone && error != KErrNone;
+	return EFalse;
 	}
     
 // ---------------------------------------------------------------------------
