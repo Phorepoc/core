@@ -16,12 +16,12 @@ const TInt KHvMaxVcpus = 8;
 
 enum THvArch { EHvArchNone = 0, EHvArchArm64 = 1, EHvArchVmx = 2, EHvArchSvm = 3 };
 
-// what this machine can do; iArch EHvArchNone = no virtual machines here (iWhy says why)
+// what this machine can do
 struct THvCaps
 	{
 	TUint32 iVersion;
-	TUint32 iArch;
-	TInt32 iWhy;				// EHvArchNone: KErrNotSupported (no hardware), KErrPermissionDenied (firmware keeps it) ...
+	TUint32 iArch;				// THvArch. A machine that cannot have one has no channel: Open says why
+	TInt32 iSpare1;
 	TUint32 iMaxVcpus;
 	TUint32 iPhysBits;			// the size of the guest physical space
 	TUint32 iIrqLines;			// interrupt lines a monitor may drive (SetIrq 0..iIrqLines-1)
@@ -100,8 +100,7 @@ enum THvControl
 	EHvCtlSetReg = 4,			// THvRegArg* in; only while the vCPU does not run (KErrInUse)
 	EHvCtlGetReg = 5,			// THvRegArg* in and out
 	EHvCtlSetIrq = 6,			// line, level
-	EHvCtlStats = 7,			// vCPU, THvStats* out
-	EHvCtlSelfTest = 8			// the kernel's own test of the world switch -> KErrNone; details in the kernel's log
+	EHvCtlStats = 7				// vCPU, THvStats* out
 	};
 
 struct THvRegArg { TUint32 iVcpu; TUint32 iReg; TUint64 iValue; };
@@ -124,7 +123,15 @@ public:
 		{ THvRegArg a = { (TUint32)aVcpu, aReg, 0 }; const TInt r = DoControl(EHvCtlGetReg, &a); aValue = a.iValue; return r; }
 	TInt SetIrq(TUint aLine, TBool aLevel) { return DoControl(EHvCtlSetIrq, (TAny*)(TIntPtr)aLine, (TAny*)(TIntPtr)aLevel); }
 	TInt Stats(TInt aVcpu, THvStats& aStats) { return DoControl(EHvCtlStats, (TAny*)(TIntPtr)aVcpu, &aStats); }
-	TInt SelfTest() { return DoControl(EHvCtlSelfTest); }
+	};
+
+// the test of an architecture's back end: phehvtest.ldd, small guests without a monitor. Not in a normal image. It is loaded in
+// place of phehv.ldd and has its name, because a logical device gets only the physical ones named after it
+class RPheHvTest : public RBusLogicalChannel
+	{
+public:
+	TInt Open() { return DoCreate(KPheHvName, TVersion(KHvVersion, 0, 0), KNullUnit, NULL, NULL, EOwnerProcess); }
+	TInt Run() { return DoControl(0); }			// KErrNone = passed; the details are in the kernel's log
 	};
 #endif
 #endif

@@ -1271,7 +1271,7 @@ COMPONENTS = {
     # OURS: the WLAN regression benchmark (scan, available IAPs, an application's connection, DNS/HTTP/latency/throughput,
     # the idle disconnect + reconnect, N cycles); "[phewlantest] RESULT"
     "phewlantest": dict(mmp=os.path.join(OS_ROOT, "src/phewlantest/phewlantest.mmp"), flags=["-I", os.path.join(SYMBIAN, "symbian-rcl3/oss.FCL.sf.os.wlan/wlan_plat/wlan_management_api/inc")]),
-    # OURS: the monitor program of a virtual machine (kernel-lp64 os/kernel/hv; docs in the mmp and phevmm.cpp). Built only when
+    # OURS: the monitor program of a virtual machine (kernel-lp64 os/drivers/hv; docs in the mmp and phevmm.cpp). Built only when
     # named: no image carries it by default
     "phevmm": dict(mmp=os.path.join(OS_ROOT, "src/phevmm/phevmm.mmp"), package_only=True),
     "phewhere": dict(mmp=os.path.join(OS_ROOT, "src/phewhere/phewhere.mmp")),

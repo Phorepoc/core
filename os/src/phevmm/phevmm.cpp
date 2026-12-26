@@ -4,7 +4,7 @@
 // phevmm.cpp -- the monitor program of a virtual machine: it makes the machine through the kernel's driver (phehv.h), loads
 // an arm64 Linux kernel, answers the guest's device accesses and runs one thread per virtual processor.
 //
-//   phevmm --selftest                      the hypervisor's own test, no guest needed
+//   phevmm --selftest                      the hypervisor's own test, no guest needed (the image must have phehvtest.ldd)
 //   phevmm --caps                          what this machine can do
 //   phevmm [--config=<file>] [--key=value ...]
 // Without --config the first \phevmm\guest.cfg on C:, E:, D: or Z: is read: one key=value per line, # starts a comment.
@@ -12,6 +12,7 @@
 //   disk=<image file>       up to 4; a file that cannot be written is a read-only disk
 //   console=debug|serial    the kernel's debug port (output only), or the first serial port (Ctrl-A x ends the machine)
 //   stats=<seconds>         print what the virtual processors did, that often
+//   selftest=1              the self test first, then the guest (2 = only the self test)
 //
 // The devices are plain logic in vmdev.h and virtio.h, the start of the guest is in armboot.h; both have a host test.
 // Provenance: derived: new code (Phorepoc). not-read: kvmtool, KVM (GPL).
@@ -38,7 +39,7 @@ struct TVmConfig
 	{
 	TFileName iKernel, iInitrd, iDisk[KMaxDisks];
 	TBuf8<1024> iCmdLine;
-	TInt iDisks, iMem, iCpus, iStats;
+	TInt iDisks, iMem, iCpus, iStats, iSelfTest;
 	TBool iSerial;
 	};
 
@@ -49,57 +50,51 @@ static TUint8* Ram;
 static RMutex Lock;							// the devices
 static RSemaphore Done;						// a thread has something for the main one
 static volatile TInt End;					// TVmEnd
-static volatile TInt Kernel1st;				// ms from the start of the program to the guest's first instruction
 static TUint StartTick;
+struct TMachine;
 
-// ---- messages and the guest's output: a ring that one thread empties, so that a slow line does not hold a processor
+// ---- the console thread: it empties a ring of messages and guest output into the line and brings characters back. It alone
+// uses the serial port (the driver completes every request to the thread that opened it), and a slow line holds no processor
 
-const TInt KRing = 0x4000;
+const TInt KRing = 0x10000, KRingHigh = 0x4000;
 static TUint8 Ring[KRing];
 static volatile TInt RingHead, RingTail;
-static RSemaphore RingSem;
 static RFastLock RingLock;
-static RBusDevComm Comm;
-static TBool CommOpen;
+static RThread ConThread;
+static TRequestStatus ConWake;
+static volatile TUint32 ConArmed;
+static volatile TInt SerialWanted;			// 1 = open the port
+static volatile TInt SerialResult = KRequestPending;
+static TMachine* volatile InputTo;			// the guest that takes characters (under Lock)
+static volatile TInt LastOut;				// the console it wrote to last (0 PL011, 1 virtio): what is typed goes there
 
-static void Emit(const TDesC8& aText)
+static TInt Queued() { const TInt n = RingHead - RingTail; return n < 0 ? n + KRing : n; }
+
+static void WakeConsole()
 	{
-	if (!CommOpen) { RDebug::RawPrint(aText); return; }
-	TRequestStatus s;
-	Comm.Write(s, aText);
-	User::WaitForRequest(s);
+	if (!__atomic_exchange_n(&ConArmed, 0, __ATOMIC_SEQ_CST)) return;
+	TRequestStatus* s = &ConWake;
+	ConThread.RequestComplete(s, KErrNone);
 	}
 
 static void Queue(const TUint8* aData, TInt aLen)
 	{
 	RingLock.Wait();
-	const TBool wake = RingHead == RingTail;
+	TInt h = RingHead;
 	for (TInt i = 0; i < aLen; ++i)
 		{
-		const TInt next = (RingHead + 1) % KRing;
-		while (next == RingTail) { RingSem.Signal(); User::After(2000); }		// full: the guest waits for the line
-		Ring[RingHead] = aData[i];
-		__atomic_store_n(&RingHead, next, __ATOMIC_RELEASE);
+		const TInt next = (h + 1) % KRing;
+		if (next == RingTail) break;		// (WaitForLine keeps a guest from getting here)
+		Ring[h] = aData[i];
+		h = next;
 		}
+	__atomic_store_n(&RingHead, h, __ATOMIC_RELEASE);
 	RingLock.Signal();
-	if (wake) RingSem.Signal();
+	WakeConsole();
 	}
 
-static TInt OutThread(TAny*)
-	{
-	for (;;)
-		{
-		RingSem.Wait();
-		for (;;)
-			{
-			const TInt head = __atomic_load_n(&RingHead, __ATOMIC_ACQUIRE), tail = RingTail;
-			if (head == tail) break;
-			const TInt n = Min(head > tail ? head - tail : KRing - tail, 128);
-			Emit(TPtrC8(Ring + tail, n));
-			__atomic_store_n(&RingTail, (tail + n) % KRing, __ATOMIC_RELEASE);
-			}
-		}
-	}
+// a guest that prints faster than the line waits here, with no lock held
+static void WaitForLine() { while (Queued() > KRingHigh) User::After(5000); }
 
 static void Print(TRefByValue<const TDesC8> aFmt, ...)
 	{
@@ -112,10 +107,10 @@ static void Print(TRefByValue<const TDesC8> aFmt, ...)
 	Queue(b.Ptr(), b.Length());
 	}
 
-static void DrainOutput() { for (TInt i = 0; i < 100 && RingHead != RingTail; ++i) User::After(20000); User::After(20000); }
+static void DrainOutput() { for (TInt i = 0; i < 100 && Queued(); ++i) User::After(20000); User::After(20000); }
 static TInt Ms() { return (TInt)(User::NTickCount() - StartTick); }		// (the nanokernel's tick: 1 ms)
 
-class TConsoleOut : public MVmOut { public: void Out(const TVm8* aData, int aLen) { Queue(aData, aLen); } };
+class TConsoleOut : public MVmOut { public: void Out(const TVm8* aData, int aLen) { LastOut = iWhich; Queue(aData, aLen); } TInt iWhich; };
 class TLine : public MVmLine { public: void Line(bool aLevel) { Hv.SetIrq(iLine, aLevel); } TInt iLine; };
 
 // ---- the disks
@@ -145,7 +140,7 @@ private:
 // everything a guest talks to; made anew for each start
 struct TMachine
 	{
-	TConsoleOut iOut;
+	TConsoleOut iOut[2];
 	TLine iUartLine, iLines[KMaxVirtio];
 	TPl011 iUart;
 	TVirtioConsole iCon;
@@ -192,6 +187,7 @@ static TInt VcpuThread(TAny* aIndex)
 				else if (e.iWrite) d->Write(off, e.iSize, e.iData);
 				else e.iData = d->Read(off, e.iSize);
 				Lock.Signal();
+				WaitForLine();
 				if (!d && ++strays <= 5)
 					Print(_L8("processor %d: nothing at %Lx (%d bytes, write %d), pc %Lx"), i, e.iAddr, e.iSize, e.iWrite, e.iPc);
 				break;
@@ -207,33 +203,72 @@ static TInt VcpuThread(TAny* aIndex)
 	return KErrNone;
 	}
 
-// characters from the serial port to the guest's console
-static TInt InputThread(TAny*)
+// what is typed goes to the console the guest last wrote to. The number of characters it took
+static TInt Input(const TDesC8& aText)
 	{
-	TBool escape = EFalse;
+	TInt n = aText.Length();
+	Lock.Wait();
+	TMachine* m = InputTo;
+	if (m) n = LastOut ? m->iCon.Input(aText.Ptr(), aText.Length()) : m->iUart.Input(aText.Ptr(), aText.Length());
+	Lock.Signal();
+	return n;
+	}
+
+static TInt OpenSerial(RBusDevComm& aComm)
+	{
+	User::LoadPhysicalDevice(_L("EUART"));			// (built into many kernels: the errors say nothing)
+	User::LoadLogicalDevice(_L("ECOMM"));
+	TInt r = aComm.Open(0);
+	if (r != KErrNone) return r;
+	TCommConfig cfg;
+	aComm.Config(cfg);
+	TCommConfigV01& c = cfg();
+	c.iRate = EBps115200; c.iDataBits = EData8; c.iStopBits = EStop1; c.iParity = EParityNone; c.iHandshake = 0; c.iTerminatorCount = 0;
+	r = aComm.SetConfig(cfg);
+	if (r != KErrNone) aComm.Close();
+	return r;
+	}
+
+static TInt ConsoleThread(TAny*)
+	{
+	RBusDevComm comm;
+	TBool open = EFalse, reading = EFalse, writing = EFalse, escape = EFalse;
+	TRequestStatus rd(KErrNone), wr(KErrNone);
+	TBuf8<64> in, typed;
+	TInt sent = 0;
 	for (;;)
 		{
-		TBuf8<64> b;
-		TRequestStatus s;
-		Comm.ReadOneOrMore(s, b);
-		User::WaitForRequest(s);
-		if (s.Int() != KErrNone) { User::After(100000); continue; }
-		TBuf8<64> out;
-		for (TInt i = 0; i < b.Length(); ++i)
+		ConWake = KRequestPending;
+		__atomic_store_n(&ConArmed, 1, __ATOMIC_SEQ_CST);
+		if (SerialWanted && SerialResult == KRequestPending) { const TInt r = OpenSerial(comm); open = r == KErrNone; SerialResult = r; }
+		if (writing && wr != KRequestPending)
 			{
-			if (escape) { escape = EFalse; if (b[i] == 'x') { Finish(EVmUser); return KErrNone; } }
-			else if (b[i] == 1) { escape = ETrue; continue; }
-			out.Append(b[i]);
+			writing = EFalse;
+			__atomic_store_n(&RingTail, (RingTail + sent) % KRing, __ATOMIC_RELEASE);
 			}
-		for (TInt at = 0, tries = 0; at < out.Length() && tries < 200; ++tries)
-			{	// a console that the guest has not opened takes nothing
-			Lock.Wait();
-			TInt n = M->iCon.Input(out.Ptr() + at, out.Length() - at);
-			if (!n) n = M->iUart.Input(out.Ptr() + at, out.Length() - at);
-			Lock.Signal();
-			at += n;
-			if (!n) User::After(10000);
+		while (!writing)
+			{
+			const TInt head = __atomic_load_n(&RingHead, __ATOMIC_ACQUIRE), tail = RingTail;
+			if (head == tail) break;
+			sent = Min(head > tail ? head - tail : KRing - tail, 128);
+			const TPtrC8 text(Ring + tail, sent);
+			if (open) { static TPtrC8 out; out.Set(text); comm.Write(wr, out); writing = ETrue; }
+			else { RDebug::RawPrint(text); __atomic_store_n(&RingTail, (tail + sent) % KRing, __ATOMIC_RELEASE); }
 			}
+		if (reading && rd != KRequestPending)
+			{
+			reading = EFalse;
+			for (TInt i = 0; rd == KErrNone && i < in.Length(); ++i)
+				{
+				if (escape) { escape = EFalse; if (in[i] == 'x') { Finish(EVmUser); continue; } }
+				else if (in[i] == 1) { escape = ETrue; continue; }
+				typed.Append(in[i]);
+				}
+			}
+		if (typed.Length()) typed.Delete(0, Input(typed));
+		if (typed.Length()) { User::After(5000); WakeConsole(); }		// the guest has not read what came before
+		else if (open && !reading) { in.Zero(); comm.ReadOneOrMore(rd, in); reading = ETrue; }
+		User::WaitForAnyRequest();
 		}
 	}
 
@@ -306,12 +341,13 @@ static TInt CreateDevices()
 	M = new TMachine;
 	if (!M) return KErrNoMemory;
 	M->iUartLine.iLine = KVmUartLine;
-	M->iUart.Set(&M->iOut, &M->iUartLine);
+	M->iUart.Set(&M->iOut[0], &M->iUartLine);
 	TGuestMem g;
 	g.iHost = Ram; g.iBase = KVmRamBase; g.iSize = (TUint64)Cfg.iMem << 20;
-	M->iCon.SetOut(&M->iOut);
+	M->iCon.SetOut(&M->iOut[1]);
+	M->iOut[0].iWhich = 0; M->iOut[1].iWhich = 1;
 	M->iVirtio[0] = &M->iCon;
-	M->iCount = 1;
+	M->iCount = 1; M->iOpen = 0;
 	for (TInt i = 0; i < Cfg.iDisks; ++i)
 		{
 		TVm64 size; TBool ro;
@@ -361,8 +397,7 @@ static TVmEnd RunOnce()
 	if (r == KErrNone) r = LoadGuest(entry, dtb);
 	if (r == KErrNone) r = Hv.SetReg(0, EHvArm64Pc, entry);
 	if (r == KErrNone) r = Hv.SetReg(0, EHvArm64X0, dtb);
-	Kernel1st = Ms();
-	if (r == KErrNone) Print(_L8("%d MB, %d processors; the guest starts %d ms after the monitor"), Cfg.iMem, Cfg.iCpus, Kernel1st);
+	if (r == KErrNone) Print(_L8("%d MB, %d processors; the guest starts %d ms after the monitor"), Cfg.iMem, Cfg.iCpus, Ms());
 	for (TInt i = 0; i < Cfg.iCpus && r == KErrNone; ++i)
 		{
 		TBuf<8> n;
@@ -372,15 +407,12 @@ static TVmEnd RunOnce()
 		if (r == KErrNone) { ++threads; t[i].SetPriority(KVcpuPriority); t[i].Resume(); }
 		}
 	if (r != KErrNone) { Print(_L8("the guest was not started: error %d"), r); End = EVmFailed; }
-	RThread in;
-	TBool haveIn = EFalse;
-	if (r == KErrNone && CommOpen && in.Create(_L("vmin"), &InputThread, KVmStack, NULL, NULL) == KErrNone) { haveIn = ETrue; in.Resume(); }
+	InputTo = M;
 	while (End == EVmRunning)
 		{
 		if (!Cfg.iStats) { Done.Wait(); continue; }
 		if (Done.Wait(Cfg.iStats * 1000000) == KErrTimedOut) PrintStats(t, threads, last, Cfg.iStats);
 		}
-	if (haveIn) { Comm.ReadCancel(); in.Kill(KErrNone); in.Close(); }
 	for (TInt i = 0; i < threads; ++i)
 		{
 		TRequestStatus s;
@@ -391,12 +423,57 @@ static TVmEnd RunOnce()
 		}
 	PrintStats(t, threads, last, 0);
 	for (TInt i = 0; i < threads; ++i) t[i].Close();
+	Lock.Wait(); InputTo = NULL; Lock.Signal();
 	Hv.Close();						// the machine ends here; the memory with the last handle
 	ram.Close();
 	if (M) { for (TInt i = 0; i < M->iOpen; ++i) M->iFiles[i].Close(); }
 	delete M;
 	M = NULL;
 	return (TVmEnd)End;
+	}
+
+// ---- the drivers: files that this program loads and frees. The physical ones that do not fit the machine refuse it
+
+static const TText8* const KPdds[] = { (const TText8*)"arm64" };		// phehv_<name>.pdd; more architectures follow here
+const TInt KPddCount = sizeof(KPdds) / sizeof(KPdds[0]);
+
+static TInt LoadBackEnds()
+	{
+	TInt any = KErrNotFound;
+	for (TInt i = 0; i < KPddCount; ++i)
+		{
+		TBuf<32> n(_L("phehv_"));
+		TBuf<16> a; a.Copy(TPtrC8(KPdds[i]));
+		n.Append(a);
+		const TInt r = User::LoadPhysicalDevice(n);
+		if (r == KErrNone || r == KErrAlreadyExists) any = KErrNone; else if (any == KErrNotFound) any = r;
+		}
+	if (any != KErrNone) Print(_L8("no driver for this architecture (phehv_*.pdd): error %d"), any);
+	return any;
+	}
+
+static TInt LoadMachineDriver()
+	{
+	const TInt r = User::LoadLogicalDevice(_L("phehv"));
+	if (r == KErrNone || r == KErrAlreadyExists) return KErrNone;
+	Print(_L8("the driver phehv.ldd: error %d"), r);
+	return r;
+	}
+
+static void FreeDrivers()			// (another monitor may still use them: they stay then)
+	{
+	TInt r = User::FreeLogicalDevice(KPheHvName);
+	for (TInt i = 0; i < KPddCount; ++i)
+		{
+		TBuf<32> n(KPheHvName), a;
+		a.Copy(TPtrC8(KPdds[i]));
+		a[0] = (TText)User::UpperCase(a[0]);
+		n.Append('.');
+		n.Append(a);
+		const TInt p = User::FreePhysicalDevice(n);
+		if (r == KErrNone) r = p;
+		}
+	Print(_L8("drivers freed: %d"), r);
 	}
 
 // ---- the settings
@@ -422,6 +499,7 @@ static TInt Setting(const TDesC8& aText)
 	if (Is(key, _L8("mem"))) { if (n < 16 || n > 2047) return KErrArgument; Cfg.iMem = n; return KErrNone; }
 	if (Is(key, _L8("cpus"))) { if (n < 1 || n > KHvMaxVcpus) return KErrArgument; Cfg.iCpus = n; return KErrNone; }
 	if (Is(key, _L8("stats"))) { if (n < 0 || n > 1000) return KErrArgument; Cfg.iStats = n; return KErrNone; }
+	if (Is(key, _L8("selftest"))) { Cfg.iSelfTest = n; return KErrNone; }
 	return KErrNotFound;
 	}
 
@@ -472,39 +550,34 @@ static TInt ShowCaps()
 	TInt r = Hv.Open();
 	if (r == KErrNone) r = Hv.Caps(c);
 	Hv.Close();
-	if (r != KErrNone) Print(_L8("the kernel has no virtual machine driver, or this program may not use it: error %d"), r);
-	else if (c.iArch == EHvArchNone) { Print(_L8("this machine cannot run virtual machines: error %d"), c.iWhy); r = c.iWhy; }
+	if (r != KErrNone) Print(_L8("no virtual machines on this device: error %d"), r);
 	else Print(_L8("virtual machines: architecture %d, up to %d processors, %d address bits, %d interrupt lines"), c.iArch, c.iMaxVcpus, c.iPhysBits, c.iIrqLines);
 	return r;
 	}
 
 static TInt SelfTest()
 	{
-	TInt r = Hv.Open();
-	if (r == KErrNone) r = Hv.SelfTest();
-	Hv.Close();
-	if (r == KErrNone) Print(_L8("self test passed"));
-	else Print(_L8("self test: error %d (the kernel's log has the details)"), r);
+	RPheHvTest t;
+	TInt r = User::LoadLogicalDevice(_L("phehvtest"));		// (it stands in for phehv.ldd: not while that is loaded)
+	if (r == KErrNotFound) { Print(_L8("this image has no phehvtest.ldd")); return r; }
+	if (r == KErrNone)
+		{
+		r = t.Open();
+		if (r != KErrNone) Print(_L8("no virtual machines on this device: error %d"), r);
+		else
+			{
+			r = t.Run();
+			if (r == KErrNone) Print(_L8("self test passed"));
+			else Print(_L8("self test: error %d (the kernel's log has the details)"), r);
+			}
+		t.Close();
+		}
+	else Print(_L8("the driver phehvtest.ldd: error %d"), r);
+	User::FreeLogicalDevice(KPheHvName);
 	return r;
 	}
 
-static TInt OpenSerial()
-	{
-	User::LoadPhysicalDevice(_L("EUART"));			// (built into many kernels: the errors say nothing)
-	User::LoadLogicalDevice(_L("ECOMM"));
-	TInt r = Comm.Open(0);
-	if (r != KErrNone) return r;
-	TCommConfig cfg;
-	Comm.Config(cfg);
-	TCommConfigV01& c = cfg();
-	c.iRate = EBps115200; c.iDataBits = EData8; c.iStopBits = EStop1; c.iParity = EParityNone; c.iHandshake = 0; c.iTerminatorCount = 0;
-	r = Comm.SetConfig(cfg);
-	CommOpen = r == KErrNone;
-	if (!CommOpen) Comm.Close();
-	return r;
-	}
-
-static TInt Main()
+static TInt Run()
 	{
 	Cfg.iMem = 128;
 	Cfg.iCpus = 1;
@@ -523,8 +596,13 @@ static TInt Main()
 		while (NextWord(lex, w))
 			{
 			TInt r = KErrNone;
-			if (w == _L8("--selftest")) return SelfTest();
-			if (w == _L8("--caps")) return ShowCaps();
+			if (w == _L8("--selftest") || w == _L8("--caps"))
+				{
+				TInt e = LoadBackEnds();
+				if (e == KErrNone && w == _L8("--selftest")) return SelfTest();
+				if (e == KErrNone) e = LoadMachineDriver();
+				return e != KErrNone ? e : ShowCaps();
+				}
 			if (w.Left(9) == _L8("--config=")) { if (w.Length() - 9 <= config.MaxLength()) config.Copy(w.Mid(9)); }
 			else if (w.Left(2) != _L8("--")) r = KErrArgument;
 			else if (pass)
@@ -556,9 +634,17 @@ static TInt Main()
 	if (!Cfg.iKernel.Length()) { Print(_L8("no guest: give --kernel=, or a \\phevmm\\guest.cfg")); return KErrArgument; }
 	if (Cfg.iSerial)
 		{
-		const TInt r = OpenSerial();
+		SerialWanted = 1;
+		WakeConsole();
+		while (SerialResult == KRequestPending) User::After(1000);
+		const TInt r = SerialResult;
 		if (r != KErrNone) Print(_L8("the serial port: error %d; output goes to the debug port"), r);
 		}
+	TInt l = LoadBackEnds();
+	if (l == KErrNone && Cfg.iSelfTest) l = SelfTest();
+	if (Cfg.iSelfTest > 1) return l;
+	if (l == KErrNone) l = LoadMachineDriver();
+	if (l != KErrNone) return l;
 	TVmEnd e;
 	do {
 		e = RunOnce();
@@ -573,13 +659,12 @@ TInt E32Main()
 	StartTick = User::NTickCount();
 	Lock.CreateLocal();
 	Done.CreateLocal(0);
-	RingSem.CreateLocal(0);
 	RingLock.CreateLocal();
-	RThread out;
-	TInt r = out.Create(_L("vmout"), &OutThread, KVmStack, NULL, NULL);
+	TInt r = ConThread.Create(_L("vmconsole"), &ConsoleThread, KVmStack, NULL, NULL);
 	if (r != KErrNone) return r;
-	out.Resume();
-	r = Main();
+	ConThread.Resume();
+	r = Run();
+	FreeDrivers();
 	DrainOutput();
 	return r;
 	}
