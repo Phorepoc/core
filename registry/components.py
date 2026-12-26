@@ -2068,6 +2068,7 @@ COMPONENTS = {
     "etel3rdparty": dict(mmp="oss.FCL.sf.os.cellularsrv/telephonyutils/etel3rdpartyapi/Group/Etel3rdParty.mmp"),   # <- thumbnailserver
     # the thumbnail server (CThumbnailManagerImpl connects at construction: Clock exited -1)
     "thumbnailserver": dict(mmp="oss.FCL.sf.mw.imghandling/imagehandlingutilities/thumbnailmanager/thumbnailserver/group/thumbnailserver.mmp", flags=OST_OFF,
+                         stack=0x20000,		# phevidthumb decodes a video picture in this thread: as much as the player's thread has
                          drop=["thumbnailserver.cpp"], extra=["toolchain/shims/thumbnailserver_board/thumbnailserver.cpp"]),
     # the server resolves an ECOM provider per MIME type; without one every request leaves KErrNotSupported (Photos: placeholder icons)
     "thumbnailimageprovider": dict(mmp="oss.FCL.sf.mw.imghandling/imagehandlingutilities/thumbnailmanager/plugins/image/group/thumbnailimageprovider.mmp", flags=OST_OFF,
@@ -2075,6 +2076,9 @@ COMPONENTS = {
                                    drop=["thumbnailimagedecoder.cpp"], extra=["toolchain/shims/thumbnailserver_board/thumbnailimagedecoder.cpp",
                                                                               "toolchain/shims/picture_turn/pictureturn.cpp"],
                                    incs_first=["toolchain/shims/thumbnailserver_board", "toolchain/shims/picture_turn"], arm_incs_first=True),
+    # OURS: the same for videos (H.264 and MPEG-4 in MP4 and 3GP, through any DevVideo decoder: on a PC the codec pack's)
+    "phevidthumb": dict(mmp=os.path.join(OS_ROOT, "src/phevidthumb/phevidthumb.mmp"),
+                        flags=["-I", os.path.join(SYMBIAN, "symbian-2010/oss.FCL.sf.mw.imghandling/imagehandlingutilities/thumbnailmanager/inc")]),
     "filemanagerview": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.files/filemanager/group/FileManagerView.mmp"),   # <- filemanager
     "filemanagerengine": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.files/filemanager/group/FileManagerEngine.mmp"),   # <- filemanagerview
     "gflm": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.files/filemanager/group/GFLM.mmp"),   # <- filemanagerengine

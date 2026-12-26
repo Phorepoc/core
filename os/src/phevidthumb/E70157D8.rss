@@ -1,0 +1,30 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
+
+// E70157D8.rss -- OURS: ECOM registration of phevidthumb with the thumbnail server
+#include <ecom/registryinfov2.rh>
+
+RESOURCE REGISTRY_INFO theInfo
+    {
+    resource_format_version = RESOURCE_FORMAT_VERSION_2;
+    dll_uid = 0xE70157D8;
+    interfaces =
+        {
+        INTERFACE_INFO
+            {
+            interface_uid = 0x102830A9;
+            implementations =
+                {
+                IMPLEMENTATION_INFO
+                    {
+                    implementation_uid = 0xE70157D9;
+                    version_no = 1;
+                    display_name = "Phorepoc video previews";
+                    default_data = "";
+                    opaque_data = "video/*";
+                    rom_only = 0;
+                    }
+                };
+            }
+        };
+    }

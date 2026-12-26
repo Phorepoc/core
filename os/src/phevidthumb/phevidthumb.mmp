@@ -1,0 +1,24 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
+
+// phevidthumb.mmp -- OURS: preview pictures of videos for the thumbnail server (ECOM plug-in, interface 0x102830A9).
+TARGET			phevidthumb.dll
+TARGETTYPE		PLUGIN
+UID				0x10009D8D 0xE70157D8
+CAPABILITY		All -TCB
+VENDORID		0
+
+OS_LAYER_SYSTEMINCLUDE_SYMBIAN
+OS_LAYER_LIBC_SYSTEMINCLUDE
+USERINCLUDE		. ../phevidctl
+SOURCEPATH		.
+SOURCE			phevidthumb.cpp
+SOURCEPATH		../phevidctl
+SOURCE			mp4demux.cpp
+
+SOURCEPATH		.
+START RESOURCE	E70157D8.rss
+TARGET			phevidthumb.rsc
+END
+
+LIBRARY			euser.lib ecom.lib efsrv.lib fbscli.lib devvideo.lib
