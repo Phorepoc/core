@@ -36,6 +36,46 @@
 #endif
 	
 const TUid KUidMsvSMSHeaderStream		= {0x10001834};
+
+#if (defined SYMBIAN_MESSAGESTORE_HEADER_BODY_USING_SQLDB)
+// OURS (2026-12-26): recipients, flags and message kind of a header that has no database row (see StoreL)
+const TUid KUidSmsHeaderPartsStream	= {0xE7017D21};
+const TInt16 KSmsHeaderPartsVersion	= 1;
+
+static void StorePartsL(CMsvStore& aStore, const CArrayPtrFlat<CSmsNumber>& aRecipients, TUint32 aFlags, TInt aKind)
+	{
+	RMsvWriteStream out;
+	out.AssignLC(aStore, KUidSmsHeaderPartsStream);
+	out.WriteInt16L(KSmsHeaderPartsVersion);
+	out.WriteInt32L(aRecipients.Count());
+	for (TInt i = 0; i < aRecipients.Count(); i++)
+		aRecipients[i]->ExternalizeL(out);
+	out.WriteUint32L(aFlags);
+	out.WriteInt8L(aKind);
+	out.CommitL();
+	CleanupStack::PopAndDestroy(&out);
+	}
+
+static void RestorePartsL(CMsvStore& aStore, CArrayPtrFlat<CSmsNumber>& aRecipients, TUint32& aFlags, TInt& aKind)
+	{
+	RMsvReadStream in;
+	in.OpenLC(aStore, KUidSmsHeaderPartsStream);
+	in.ReadInt16L();
+	aRecipients.ResetAndDestroy();
+	TInt count = in.ReadInt32L();
+	while (count-- > 0)
+		{
+		CSmsNumber* recipient = CSmsNumber::NewL();
+		CleanupStack::PushL(recipient);
+		recipient->InternalizeL(in);
+		aRecipients.AppendL(recipient);
+		CleanupStack::Pop(recipient);
+		}
+	aFlags = in.ReadUint32L();
+	aKind = in.ReadInt8L();
+	CleanupStack::PopAndDestroy(&in);
+	}
+#endif
 const TInt16 KMsvSmsHeaderVersion		= 1;
 const TInt KSmcmRecipientsGranularity	= 8;
 #if (defined SYMBIAN_MESSAGESTORE_HEADER_BODY_USING_SQLDB)
@@ -567,7 +607,17 @@ EXPORT_C void CSmsHeader::RestoreL(CMsvStore& aStore)
 	InternalizeL(in);
 	CleanupStack::PopAndDestroy(&in);
 	if (!dbStore)
+		{
+		if (aStore.IsPresentL(KUidSmsHeaderPartsStream))
+			{
+			TUint32 flags = 0;
+			TInt kind = 0;
+			RestorePartsL(aStore, iRecipients, flags, kind);
+			iFlags = flags;
+			iBioMsgIdType = (TBioMsgIdType) kind;
+			}
 		iEmailFields->RestoreL(aStore);
+		}
 #else
 
 	RMsvReadStream in;
@@ -595,7 +645,9 @@ EXPORT_C void CSmsHeader::StoreL(CMsvStore& aStore) const
 #if (defined SYMBIAN_MESSAGESTORE_HEADER_BODY_USING_SQLDB)
 	// OURS: only a DB-backed store has a header table for the entry's MTM (CMsvCachedStore isDbStore =
 	// DoesHeaderTableExist). UniEditor saves SMS drafts under its own MTM (0x102072D6, no header table) ->
-	// StoreDbL left KErrNotFound = "Feature not supported"; the stream below still stores the header.
+	// StoreDbL left KErrNotFound = "Feature not supported"; the stream below still stores the header, but in this configuration
+	// only the message part of it: recipients, flags and message kind are columns of the table. Without a row they go to a stream
+	// of their own (2026-12-26: every message written in the editor lost its recipients = "Message sending failed").
 	TBool dbStore = aStore.IsDbStore();
 	if (dbStore)
 		StoreDbL(aStore);
@@ -605,7 +657,12 @@ EXPORT_C void CSmsHeader::StoreL(CMsvStore& aStore) const
 	out.CommitL();
 	CleanupStack::PopAndDestroy(&out);
 	if (!dbStore)
+		{
+		StorePartsL(aStore, iRecipients, iFlags, iBioMsgIdType);
 		iEmailFields->StoreL(aStore);
+		}
+	else if (aStore.IsPresentL(KUidSmsHeaderPartsStream))
+		aStore.Remove(KUidSmsHeaderPartsStream);
 
 #else
 	RMsvWriteStream out;
