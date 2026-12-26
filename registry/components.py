@@ -173,6 +173,8 @@ _WRTXML = dict(_XDOM, flags=_XDOM["flags"] + [a for d in ("stdapis/libxml2", "xm
 # the sbase tools built for zsh (os/src/phesbase/gen_tools.sh TOOLS, same order: UID3 = 0xE7017000 + the index)
 SBASE_TOOLS = ["ls", "cat", "head", "tail", "cp", "mv", "rm", "mkdir", "rmdir", "wc", "grep", "sort", "uniq", "cut", "tr", "touch", "du", "tee", "sed", "find", "basename", "dirname", "env", "sleep", "date", "od", "cmp", "seq", "nl", "rev", "xargs", "which", "chmod", "ln", "md5sum", "sha256sum", "cksum", "split", "paste", "fold", "strings", "expr", "echo", "printf", "true", "false", "pwd", "yes", "tar", "dd", "ed", "readlink", "mktemp", "tty", "test", "whoami", "logname", "comm", "join", "cal", "expand", "unexpand", "sha1sum", "sha512sum", "sync", "unlink", "uuencode", "uudecode", "sponge", "tsort", "cols", "time"]
 
+_WALLPAPER_TURN = ["toolchain/shims/aknskinsrv_fix/aknssrvwallpaperscaling.cpp", "toolchain/shims/picture_turn/pictureturn.cpp"]
+
 COMPONENTS = {
     # --- tier 1: euser-only leaves ------------------------------------------
     "palette": dict(mmp=f"{G}/graphicsdeviceinterface/colourpalette/group/palette.mmp"),
@@ -558,10 +560,14 @@ COMPONENTS = {
     "aknswallpaperplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.uiresources/skins/AknSkins/group/aknswallpaperplugin.mmp"),
     "aknskinsrv": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.uiresources/skins/AknSkins/group/AknSkinSrv.mmp", defs=["AKNS_TRACING_ENABLED_ERROR"]
                        + (["__SOP64_LP64_SHARED__"] if os.environ.get("SOP64_LP64_SHARED") == "1" else []),
+                       # a photo used as wallpaper is turned as its camera noted it
+                       flags=["-I" + os.path.join(OS_ROOT, "toolchain/shims/picture_turn")],
                        # SoP64: the arm64 server's chunk layout, forced first (srvinc headers include their sibling copy)
                        **(dict(arm_flags=["-include", os.path.join(OS_ROOT, "toolchain/shims/aknskins_sop64/AknsSrvItemDef.h")],
-                               drop=["AknsSrvChunkLookup.cpp"], extra=["toolchain/shims/aknskins_sop64/AknsSrvChunkLookup.cpp"])
-                          if os.environ.get("SOP64_LP64_SHARED") == "1" else {})),
+                               drop=["aknssrvwallpaperscaling.cpp", "AknsSrvChunkLookup.cpp"],
+                               extra=["toolchain/shims/aknskins_sop64/AknsSrvChunkLookup.cpp"] + _WALLPAPER_TURN)
+                          if os.environ.get("SOP64_LP64_SHARED") == "1" else
+                          dict(drop=["aknssrvwallpaperscaling.cpp"], extra=_WALLPAPER_TURN))),
     # SoP64 twins (see _SOP64TWIN): the 32-bit graphics clients reading the LP64 FBSERV's shared heap, the 32-bit skin
     # server client walking the LP64 skin chunk. NGA variants where the 64-bit image's 32-bit set needs NGA (bitgdi).
     "gdi_sop64": dict(mmp=f"{G}/graphicsdeviceinterface/gdi/group/GDI.MMP", drop=["FONT.CPP"],
@@ -2063,8 +2069,9 @@ COMPONENTS = {
     # the server resolves an ECOM provider per MIME type; without one every request leaves KErrNotSupported (Photos: placeholder icons)
     "thumbnailimageprovider": dict(mmp="oss.FCL.sf.mw.imghandling/imagehandlingutilities/thumbnailmanager/plugins/image/group/thumbnailimageprovider.mmp", flags=OST_OFF,
                                    # pictures are turned as their camera noted it (the header, with more members, is a copy as well)
-                                   drop=["thumbnailimagedecoder.cpp"], extra=["toolchain/shims/thumbnailserver_board/thumbnailimagedecoder.cpp"],
-                                   incs_first=["toolchain/shims/thumbnailserver_board"], arm_incs_first=True),
+                                   drop=["thumbnailimagedecoder.cpp"], extra=["toolchain/shims/thumbnailserver_board/thumbnailimagedecoder.cpp",
+                                                                              "toolchain/shims/picture_turn/pictureturn.cpp"],
+                                   incs_first=["toolchain/shims/thumbnailserver_board", "toolchain/shims/picture_turn"], arm_incs_first=True),
     "filemanagerview": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.files/filemanager/group/FileManagerView.mmp"),   # <- filemanager
     "filemanagerengine": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.files/filemanager/group/FileManagerEngine.mmp"),   # <- filemanagerview
     "gflm": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.files/filemanager/group/GFLM.mmp"),   # <- filemanagerengine
@@ -2116,7 +2123,10 @@ COMPONENTS = {
     "aknjapanesereading": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.classicui/uiutils/AknJapaneseReading/group/AknJapaneseReading.mmp"),   # pbk2uicontrols
     "drmparsers": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.drm/omadrm/drmengine/group/DrmParsers.mmp"),   # pbk2uicontrols
     "dcfrep": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.drm/omadrm/drmengine/group/DcfRep.mmp"),   # drmparsers
-    "pbk2presentation": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.contacts/phonebookui/Phonebook2/group/Pbk2Presentation.mmp"),   # pbk2uicontrols
+    "pbk2presentation": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.contacts/phonebookui/Phonebook2/group/Pbk2Presentation.mmp",
+                            # the photo of a contact is turned as its camera noted it
+                            flags=["-I" + os.path.join(OS_ROOT, "toolchain/shims/picture_turn")], drop=["CPbk2ImageReader.cpp"],
+                            extra=["toolchain/shims/pbk2presentation_fix/CPbk2ImageReader.cpp", "toolchain/shims/picture_turn/pictureturn.cpp"]),   # pbk2uicontrols
     "psserverclientapi": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.contacts/predictivesearch/PcsServerClientAPI/group/PsServerClientAPI.mmp"),   # pbk2presentation
     "pcsutils": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.contacts/predictivesearch/PcsUtils/group/PcsUtils.mmp"),   # psserverclientapi
     "bsclient": dict(mmp="oss.FCL.sf.mw.imsrv/brandingserver/group/bsclient.mmp"),   # pbk2presentation
@@ -2153,7 +2163,10 @@ COMPONENTS = {
     "speeddial": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.contacts/phonebookui/Speeddial/group/SpeedDial.mmp"),   # the root
     "speeddialgsplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.contacts/phonebookui/Speeddial/speeddialgsplugin/group/speeddialgsplugin.mmp"),   # the root
     "cmsclient": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.contacts/ccservices/cmsservices/cmsengine/Client/group/cmsclient.mmp"),   # <- ccaapp.mmp
-    "ccapputil": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.contacts/phonebookui/Phonebook2/ccapplication/ccapp/ccapputil/group/ccapputil.mmp"),   # <- ccaapp.mmp
+    "ccapputil": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.contacts/phonebookui/Phonebook2/ccapplication/ccapp/ccapputil/group/ccapputil.mmp",
+                      # the photo on the contact card is turned as its camera noted it
+                      flags=["-I" + os.path.join(OS_ROOT, "toolchain/shims/picture_turn")], drop=["ccappimagedecoding.cpp"], libs=["efsrv.lib"],
+                      extra=["toolchain/shims/ccapputil_fix/ccappimagedecoding.cpp", "toolchain/shims/picture_turn/pictureturn.cpp"]),   # <- ccaapp.mmp
     "vcard": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.organizer/pimappsupport/vcardandvcal/group/VCard.MMP"),   # <- vpbkvcardeng; ALSO: oss.FCL.sf.app.organizer/pimappsupport/vcardandvcal/group/VCard.MMP
     "sortutil": dict(mmp="oss.FCL.sf.os.textandloc/textandlocutils/sortutil/group/SortUtil.mmp"),   # <- pbk2uipolicy
     "pbk2rclsetting": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.contacts/phonebookui/Phonebook2/remotecontactlookup/settingplugin/group/pbk2rclsetting.mmp"),   # its .rsg <- pbk2rclengine
@@ -3136,7 +3149,11 @@ COMPONENTS = {
     "remconcoreapi": dict(mmp="oss.FCL.sf.os.devicesrv/accessoryservices/remotecontrolfw/client/coreapi/group/remconcoreapi.mmp", rtti=True),   # <- smilplayer
     "unipluginapi": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/mobilemessaging/unieditor/pluginapi/bld/UniPluginApi.mmp"),   # <- UniEditor.mmp
     "unidatamodel": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/mobilemessaging/unieditor/model/bld/UniDataModel.mmp", flags=["-I" + os.path.join(OS_ROOT, "toolchain/shims/newfileservice_inc")]),   # <- UniEditor.mmp
-    "uniutils": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/mobilemessaging/unieditor/utils/bld/UniUtils.mmp", flags=["-I" + os.path.join(OS_ROOT, "toolchain/shims/newfileservice_inc")]),   # <- UniEditor.mmp
+    "uniutils": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/mobilemessaging/unieditor/utils/bld/UniUtils.mmp", flags=["-I" + os.path.join(OS_ROOT, "toolchain/shims/newfileservice_inc"),
+                                                                                                                                                  "-I" + os.path.join(OS_ROOT, "toolchain/shims/picture_turn")],
+                     # a photo that is made smaller for a message is turned as its camera noted it
+                     drop=["UniImageProcessor.cpp"], extra=["toolchain/shims/uniutils_fix/UniImageProcessor.cpp",
+                                                            "toolchain/shims/picture_turn/pictureturn.cpp"]),   # <- UniEditor.mmp
     "msgeditormediacontrol": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/messagingappbase/msgeditor/mediacontrol/MsgEditorMediaControl.mmp"),   # <- uniutils
     "videoconversionapi": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/mobilemessaging/unieditor/videoconversionapi/bld/VideoConversionApi.mmp"),   # <- UniEditor.mmp
     "mmssettings": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/mobilemessaging/mmsui/settings/MmsSettings.mmp"),   # <- UniMmsPlugin.mmp

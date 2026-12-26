@@ -19,8 +19,7 @@
 * Description:  Image thumbnail decoder
 *
 * Changed by The Phorepoc Authors: a JPEG, and the preview its camera put into it, is turned upright as the camera noted it (EXIF
-* orientation); the release showed it lying on its side. The finished small bitmap is turned, not the picture while it is decoded:
-* the decoder's own EOptionAutoRotate needs 21 s for 12 megapixels where the plain decoding needs less than 0.1 s.
+* orientation, see picture_turn); the release showed it lying on its side.
  *
 */
 
@@ -34,6 +33,7 @@
 
 #include <IclExtJpegApi.h>
 #include "thumbnailimagedecoder.h"
+#include "pictureturn.h"
 #include "thumbnaillog.h"
 #include "thumbnailpanic.h"
 #include "OstTraceDefinitions.h"
@@ -60,8 +60,6 @@ _LIT( KSvgMime, "image/svg+xml" );
 
 
 // ============================ MEMBER FUNCTIONS ===============================
-
-_LIT8( KExifHead, "Exif\0\0" );
 
 // ---------------------------------------------------------------------------
 // CThumbnailImageDecoder::CThumbnailImageDecoder()
@@ -115,7 +113,7 @@ void CThumbnailImageDecoder::CreateL( RFile64& aFile, MThumbnailProviderObserver
         }
     iFrameInfoFlags = info.iFlags;
     iOriginalSize = info.iOverallSizeInPixels;
-    if ( iOrientation >= 5 )
+    if ( PictureTurn::Lying( iOrientation ) )
         {
         // from here on all sizes are those of the upright picture
         iOriginalSize.SetSize( info.iOverallSizeInPixels.iHeight, info.iOverallSizeInPixels.iWidth );
@@ -153,7 +151,7 @@ void CThumbnailImageDecoder::CreateL( const TDesC8* aBuffer, MThumbnailProviderO
         }
     iFrameInfoFlags = info.iFlags;
     iOriginalSize = info.iOverallSizeInPixels;
-    if ( iOrientation >= 5 )
+    if ( PictureTurn::Lying( iOrientation ) )
         {
         // from here on all sizes are those of the upright picture
         iOriginalSize.SetSize( info.iOverallSizeInPixels.iHeight, info.iOverallSizeInPixels.iWidth );
@@ -263,7 +261,7 @@ void CThumbnailImageDecoder::DecodeL( const TDisplayMode aDisplayMode, const CTh
         OstTraceExt3( TRACE_NORMAL, DUP7_CTHUMBNAILIMAGEDECODER_DECODEL, "CThumbnailImageDecoder::DecodeL;loadSize.iWidth=%d;loadSize.iHeight=%d;reductionFactor=%d", loadSize.iWidth, loadSize.iHeight, reductionFactor );
         }
 
-    if ( iOrientation >= 5 )
+    if ( PictureTurn::Lying( iOrientation ) )
         {
         loadSize.SetSize( loadSize.iHeight, loadSize.iWidth );    // decoded as stored, turned in RunL
         }
@@ -340,7 +338,7 @@ void CThumbnailImageDecoder::RunL()
     TInt status( iStatus.Int() );
     if ( status == KErrNone && iOrientation > 1 )
         {
-        TRAP( status, TurnL() );
+        TRAP( status, PictureTurn::TurnL( *iBitmap, iOrientation ) );
         }
     // This call takes ownership of iBitmap
     iObserver->ThumbnailProviderReady( status, iBitmap, iOriginalSize, iEXIF, iPortrait );
@@ -401,7 +399,7 @@ void CThumbnailImageDecoder::CreateDecoderL( CThumbnailManager::TThumbnailQualit
     iOrientation = 1;
     if ( IsJpeg() )
         {
-        TRAP_IGNORE( ReadOrientationL() );    // most files have none
+        iOrientation = iBuffer ? PictureTurn::Orientation( *iBuffer ) : PictureTurn::Orientation( iFile );
         }
     
     // If the image is in jpeg format, try to get thumbnail from EXIF data (if EOptimizeForQuality not set)
@@ -704,175 +702,6 @@ void CThumbnailImageDecoder::LeaveIfCorruptL(const TInt aError )
         {
         User::Leave( aError );
         }
-    }
-
-// -----------------------------------------------------------------------------
-// CThumbnailImageDecoder::ReadOrientationL()
-// -----------------------------------------------------------------------------
-//
-void CThumbnailImageDecoder::ReadOrientationL()
-    {
-    if ( iBuffer )
-        {
-        iOrientation = Orientation( *iBuffer );
-        return;
-        }
-    TInt64 size( 0 );
-    User::LeaveIfError( iFile.Size( size ) );
-    const TInt readSize = Min( size, KJpegLoadBufferSize );
-    HBufC8* head = HBufC8::NewLC( readSize );
-    TPtr8 ptr( head->Des() );
-    User::LeaveIfError( iFile.Read( 0, ptr, readSize ) );
-    // CreateExifDecoderL reads on from the start of the file
-    TInt64 start( 0 );
-    User::LeaveIfError( iFile.Seek( ESeekStart, start ) );
-    iOrientation = Orientation( *head );
-    CleanupStack::PopAndDestroy( head );
-    }
-
-
-// -----------------------------------------------------------------------------
-// CThumbnailImageDecoder::Orientation()
-// Looks for the one tag in the start of a JPEG file. CExifRead is no help here: it refuses a file without the Exif directory or
-// (by default) without every mandatory tag, and many edited pictures have only the orientation.
-// -----------------------------------------------------------------------------
-//
-TUint16 CThumbnailImageDecoder::Orientation( const TDesC8& aJpeg )
-    {
-    const TInt length( aJpeg.Length() );
-    TInt pos( 2 );    // behind the SOI marker
-    while ( pos + 4 <= length && aJpeg[pos] == 0xFF )
-        {
-        const TInt marker( aJpeg[pos + 1] );
-        const TInt segment( aJpeg[pos + 2] << 8 | aJpeg[pos + 3] );
-        if ( marker == 0xDA || segment < 2 )
-            {
-            break;    // the picture itself starts, or nonsense
-            }
-        if ( marker == 0xE1 && pos + 18 <= length && aJpeg.Mid( pos + 4, 6 ) == KExifHead() )
-            {
-            const TPtrC8 tiff( aJpeg.Mid( pos + 10, Min( segment - 8, length - pos - 10 ) ) );
-            if ( tiff.Length() < 8 )
-                {
-                break;
-                }
-            const TBool little( tiff[0] == 'I' );
-            const TUint32 first( Number( tiff, 4, 4, little ) );
-            if ( first > TUint32( tiff.Length() - 2 ) )
-                {
-                break;
-                }
-            const TInt tags( Number( tiff, first, 2, little ) );
-            for ( TInt i = 0; i < tags; ++i )
-                {
-                const TInt tag( first + 2 + i * 12 );
-                if ( tag + 12 > tiff.Length() )
-                    {
-                    break;
-                    }
-                if ( Number( tiff, tag, 2, little ) == 0x0112 )
-                    {
-                    const TUint32 value( Number( tiff, tag + 8, 2, little ) );
-                    return value >= 1 && value <= 8 ? value : 1;
-                    }
-                }
-            break;
-            }
-        pos += 2 + segment;
-        }
-    return 1;
-    }
-
-
-// -----------------------------------------------------------------------------
-// CThumbnailImageDecoder::Number()
-// A number of the TIFF structure; the caller has checked that it lies inside.
-// -----------------------------------------------------------------------------
-//
-TUint32 CThumbnailImageDecoder::Number( const TDesC8& aData, TInt aPos, TInt aBytes, TBool aLittle )
-    {
-    TUint32 value( 0 );
-    for ( TInt i = 0; i < aBytes; ++i )
-        {
-        value = value << 8 | aData[aLittle ? aPos + aBytes - 1 - i : aPos + i];
-        }
-    return value;
-    }
-
-
-// -----------------------------------------------------------------------------
-// CThumbnailImageDecoder::TurnL()
-// Each pixel of the decoded bitmap goes to its place in the upright one. EXIF: 2 = mirrored, 3 = upside down, 4 = both,
-// 5 = mirrored and lying, 6 = to be turned clockwise, 7 = mirrored and lying the other way, 8 = to be turned anticlockwise
-// -----------------------------------------------------------------------------
-//
-void CThumbnailImageDecoder::TurnL()
-    {
-    TInt bytes( 0 );
-    switch ( iBitmap->DisplayMode() )
-        {
-        case EColor4K:
-        case EColor64K:
-            bytes = 2;
-            break;
-        case EColor16M:
-            bytes = 3;
-            break;
-        case EColor16MU:
-        case EColor16MA:
-        case EColor16MAP:
-            bytes = 4;
-            break;
-        default:
-            User::Leave( KErrNotSupported );
-        }
-    const TSize from( iBitmap->SizeInPixels() );
-    const TBool lying( iOrientation >= 5 );
-    CFbsBitmap* turned = new( ELeave )CFbsBitmap();
-    CleanupStack::PushL( turned );
-    User::LeaveIfError( turned->Create( lying ? TSize( from.iHeight, from.iWidth ) : from, iBitmap->DisplayMode() ) );
-    const TInt fromStride( iBitmap->DataStride() );
-    const TInt toStride( turned->DataStride() );
-    const TInt right( from.iWidth - 1 );
-    const TInt bottom( from.iHeight - 1 );
-    // where the pixel (0,0) goes, and the steps for the next pixel and the next line
-    TPoint origin;
-    TPoint stepX;
-    TPoint stepY;
-    switch ( iOrientation )
-        {
-        case 2: origin.SetXY( right, 0 );      stepX.SetXY( -1, 0 ); stepY.SetXY( 0, 1 );  break;
-        case 3: origin.SetXY( right, bottom ); stepX.SetXY( -1, 0 ); stepY.SetXY( 0, -1 ); break;
-        case 4: origin.SetXY( 0, bottom );     stepX.SetXY( 1, 0 );  stepY.SetXY( 0, -1 ); break;
-        case 5: origin.SetXY( 0, 0 );          stepX.SetXY( 0, 1 );  stepY.SetXY( 1, 0 );  break;
-        case 6: origin.SetXY( bottom, 0 );     stepX.SetXY( 0, 1 );  stepY.SetXY( -1, 0 ); break;
-        case 7: origin.SetXY( bottom, right ); stepX.SetXY( 0, -1 ); stepY.SetXY( -1, 0 ); break;
-        default: origin.SetXY( 0, right );     stepX.SetXY( 0, -1 ); stepY.SetXY( 1, 0 );  break;
-        }
-    iBitmap->BeginDataAccess();
-    turned->BeginDataAccess();
-    const TUint8* source = reinterpret_cast<const TUint8*>( iBitmap->DataAddress() );
-    TUint8* target = reinterpret_cast<TUint8*>( turned->DataAddress() );
-    const TInt nextPixel( stepX.iX * bytes + stepX.iY * toStride );
-    for ( TInt y = 0; y < from.iHeight; ++y )
-        {
-        const TUint8* read = source + y * fromStride;
-        TUint8* write = target + ( origin.iX + y * stepY.iX ) * bytes + ( origin.iY + y * stepY.iY ) * toStride;
-        for ( TInt x = 0; x < from.iWidth; ++x )
-            {
-            for ( TInt i = 0; i < bytes; ++i )
-                {
-                write[i] = read[i];
-                }
-            read += bytes;
-            write += nextPixel;
-            }
-        }
-    turned->EndDataAccess();
-    iBitmap->EndDataAccess( ETrue );
-    CleanupStack::Pop( turned );
-    delete iBitmap;
-    iBitmap = turned;
     }
 
 //End of file

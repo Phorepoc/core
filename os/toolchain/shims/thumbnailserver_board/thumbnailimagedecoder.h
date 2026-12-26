@@ -117,18 +117,6 @@ public:
      */
     void LeaveIfCorruptL(const TInt aError );
 
-    /**
-     * Reads which way up the camera held the picture (EXIF orientation 1..8; 1 = as stored).
-     */
-    void ReadOrientationL();
-    static TUint16 Orientation( const TDesC8& aJpeg );
-    static TUint32 Number( const TDesC8& aData, TInt aPos, TInt aBytes, TBool aLittle );
-
-    /**
-     * Turns the decoded bitmap upright.
-     */
-    void TurnL();
-
 private:
     /**
      * Used to release reserved resources.
@@ -258,7 +246,7 @@ private:
     TBool iPortrait;
 
     // EXIF orientation of the picture, 1 = as stored
-    TUint16 iOrientation;
+    TInt iOrientation;
 };
 
 #endif // THUMBNAILIMAGEDECODER_H
