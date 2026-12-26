@@ -209,6 +209,7 @@ private:
 	CPheVidCtl() {}
 	void ConstructL();
 	void OpenClipL();
+	void ReleaseClip();
 	TInt ReadAt(TInt64 aPos, TUint8* aDst, TInt aLen);
 	static int ReadCb(void* aCtx, uint64_t aPos, uint8_t* aDst, uint32_t aLen);
 	static bool SampleCb(void* aCtx, const mp4::TSample& aSample);
@@ -511,6 +512,27 @@ bool CPheVidCtl::SampleCb(void* aCtx, const mp4::TSample& aS)
 	return true;
 	}
 
+/** Forget the film: after a failed open the framework deletes the source, and another one may follow. */
+void CPheVidCtl::ReleaseClip()
+	{
+	iClip = NULL;
+	iSamples.Reset();
+	iASamples.Reset();
+	Mem::FillZ(&iMovie, sizeof(iMovie));		// (plain data; it points into iMoov)
+	delete iRead;
+	iRead = NULL;
+	delete iMoov;
+	iMoov = NULL;
+	delete iPsets;
+	iPsets = NULL;
+	delete iConv;
+	iConv = NULL;
+	delete iARaw;
+	iARaw = NULL;
+	delete iPcm;
+	iPcm = NULL;
+	}
+
 void CPheVidCtl::OpenClipL()
 	{
 	iRead = CMMFDescriptorBuffer::NewL(KReadChunk);
@@ -587,11 +609,19 @@ void CPheVidCtl::AddDataSourceL(MDataSource& aDataSource)
 		User::Leave(KErrAlreadyExists);
 	if (aDataSource.DataSourceType() != KUidMmfFileSource)
 		User::Leave(KErrNotSupported);
+	ReleaseClip();			// (what an earlier film left)
 	iClip = static_cast<CMMFFile*>(&aDataSource);
-	User::LeaveIfError(iClip->SourceThreadLogon(*iEventHandler));
-	iClip->SourcePrimeL();
-	OpenClipL();
-	SendEvent(KMMFEventCategoryVideoOpenComplete, KErrNone);
+	TInt r = iClip->SourceThreadLogon(*iEventHandler);
+	if (r == KErrNone)
+		{
+		TRAP(r, iClip->SourcePrimeL(); OpenClipL());
+		}
+	if (r != KErrNone)
+		ReleaseClip();
+	// The error goes out both ways: the video player does not look at what AddDataSource returns and waits for this event (without
+	// it the player said "Loading" for ever); CVideoPlayerUtility takes the return value, to try the next controller.
+	SendEvent(KMMFEventCategoryVideoOpenComplete, r);
+	User::LeaveIfError(r);
 	}
 
 void CPheVidCtl::AddDataSinkL(MDataSink& aDataSink)
