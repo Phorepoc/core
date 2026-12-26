@@ -20,6 +20,7 @@ _LIT(KExtVcs, ".vcs");
 _LIT(KExtCer, ".cer");
 _LIT(KExtCrt, ".crt");
 _LIT(KExtDer, ".der");
+_LIT(KExtPem, ".pem");
 _LIT(KExtP12, ".p12");
 _LIT(KExtPfx, ".pfx");
 _LIT(KExtM4v, ".m4v");
@@ -67,7 +68,7 @@ private:
             {
             iDataType = TDataType(KTypeVCal);
             }
-        else if (HasExt(aName, KExtCer) || HasExt(aName, KExtCrt) || HasExt(aName, KExtDer))
+        else if (HasExt(aName, KExtCer) || HasExt(aName, KExtCrt) || HasExt(aName, KExtDer) || HasExt(aName, KExtPem))
             {
             iDataType = TDataType(KTypeCert);
             }

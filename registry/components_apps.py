@@ -240,10 +240,11 @@ COMPONENTS = {
     "vcalbc": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/messagingappbase/smartmessaging/vcalbc/group/VCalBC.mmp"),
     # .mp4 .m4a .3gp .3gpp .3ga .3g2: tells films from sounds; without it File manager could not open a film
     "3gpaudioplaycontrollerrecognizer": dict(mmp="oss.FCL.sf.mw.mmmw/mmfenh/advancedaudiocontroller/audiocontrollerpluginsvariant/3gpaudioplaycontroller/Group/3GPAudioPlayControllerRecognizer.mmp"),
-    # OURS: the apparc recogniser that gives .vcf/.vcs/.cer/.crt/.der/.p12/.pfx files the MIME types BVA and CertSaver register for
+    # OURS: the apparc recogniser that gives .vcf/.vcs/.cer/.crt/.der/.pem/.p12/.pfx files the MIME types BVA and CertSaver register for
     "pherecfiles": dict(mmp=os.path.join(OS_ROOT, "src/pherecfiles/group/pherecfiles.mmp")),
     # --- Certificate saver (mw.securitysrv RCL_3: opens a .cer/.crt from a file or a message) and the touch-screen calibration app
-    "certsaver": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.securitysrv/pkiutilities/CertSaver/group/CertSaver.mmp"),
+    # (certparser.cpp: a corrected copy, reads the text form of a certificate too)
+    "certsaver": dict(drop=["certparser.cpp"], extra=["toolchain/shims/certsaver_pem/certparser.cpp"], mmp="../symbian-rcl3/oss.FCL.sf.mw.securitysrv/pkiutilities/CertSaver/group/CertSaver.mmp"),
     "touchscreencalib": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.settingsuis/systemswuis/touchscreencalib/group/TouchScreenCalib.mmp"),
     # --- FM Radio (app.radio RCL_3 + mmmw radioutility). The application is only in images of a board with a tuner (layer fmtuner; none so
     # far): without one it closes at once and says nothing
