@@ -3003,18 +3003,23 @@ COMPONENTS = {
     "imapsettings": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/email/imap4mtm/imapsettings/group/imapsettings.mmp"),
     "imapmailstore": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/email/imap4mtm/imapmailstore/group/imapmailstore.mmp"),
     "transporthandler": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/email/imap4mtm/imaptransporthandler/group/transporthandler.mmp"),
-    "imapsession": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/email/imap4mtm/imapsession/group/imapsession.mmp"),
+    "imapsession": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/email/imap4mtm/imapsession/group/imapsession.mmp",
+                        # corrected copy (email_login): servers that ask for "User Name"
+                        drop=["cimapauthhelpers.cpp"], extra=["toolchain/shims/email_login/cimapauthhelpers.cpp"]),
     "imapsyncmanager": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/email/imap4mtm/imapsyncmanager/group/imapsyncmanager.mmp"),
     "imapofflinecontrol": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/email/imap4mtm/imapofflinecontrol/group/imapofflinecontrol.mmp"),
     "impapprotocolcontroller": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/email/imap4mtm/imapprotocolcontroller/group/imapprotocolcontroller.mmp"),
     "imps": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/email/imap4mtm/imapservermtm/group/imps.mmp"),
     "pops": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/email/pop3andsmtpmtm/popservermtm/group/POPS.mmp"),
-    "smts": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/email/pop3andsmtpmtm/smtpservermtm/group/SMTS.mmp"),
+    "smts": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/email/pop3andsmtpmtm/smtpservermtm/group/SMTS.mmp",
+                 # corrected copy (email_login): servers that ask for "User Name"
+                 drop=["smtpauthhelpers.cpp"], extra=["toolchain/shims/email_login/smtpauthhelpers.cpp"]),
     "autosend": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/email/pop3andsmtpmtm/autosend/group/autosend.mmp"),
     # corrected copies (email_touch): the first page of the mailbox wizard keeps its "Start" key (IMSSettingsUi.cpp); the lists of
     # the wizard, of the mailbox settings and of the folder subscriptions, and below those of the mail options and attachments,
     # react to a single tap like the other screens of Messages (they knew the double tap only)
     "imumutils": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/email/imum/Utils/Group/ImumUtils.mmp",
+                      rsc_incs=["toolchain/shims/texts_fix"],   # the name of the APOP setting
                       drop=["imssettingsui.cpp", "imswradiobuttonpage.cpp", "imsfoldersubscription.cpp",
                             "imssettingsdialog.cpp", "muiudynamicsettingsdialog.cpp"],
                       extra=["toolchain/shims/email_touch/IMSSettingsUi.cpp", "toolchain/shims/email_touch/IMSWRadiobuttonPage.cpp",
