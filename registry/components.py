@@ -388,6 +388,16 @@ COMPONENTS = {
     # OURS: the serial monitor (os/src/phemon): the first program of a kernel-only image, a tool in a larger one. Built only when
     # named: the images with a user interface do not carry it
     "phemon": dict(mmp=os.path.join(OS_ROOT, "src/phemon/phemon.mmp"), package_only=True),
+    # OURS: the file commands beside it (drives, dir, type, write, copy, del, check), for an image with a file server
+    "phefile": dict(mmp=os.path.join(OS_ROOT, "src/phemon/phefile.mmp"), package_only=True),
+    # the file server's start program for a headless image: the "e32strt" sources, built with the release's own switch that
+    # leaves the domain manager out (no domaincli, no domainmgr process). It mounts the drives, then runs the system starter,
+    # z:\\sys\\bin\\sysstart.exe. Built only when named
+    "e32strt_headless": dict(mmp="oss.FCL.sf.os.kernelhwsrv/userlibandfileserver/fileserver/estart/estart.mmp",
+                             rom="e32strt_headless.exe", package_only=True,
+                             drop=["estart.cpp"], extra=["toolchain/shims/estart_board/estart.cpp"],
+                             flags=["-DSYMBIAN_EXCLUDE_ESTART_DOMAIN_MANAGER", "-iquote",
+                                    os.path.join(SYMBIAN, "symbian-2010/oss.FCL.sf.os.kernelhwsrv/userlibandfileserver/fileserver/estart")]),
     # OURS: user-side exception delivery test (a handled software exception + a handled page fault); SSM_TEST=pheexctest
     "pheexctest": dict(mmp=os.path.join(OS_ROOT, "src/pheexctest/pheexctest.mmp"), test=True),
     # OURS: the C++ exception runtime test (throw/unwind/catch/rethrow through pheeh.dll); SSM_TEST=phecxxtest

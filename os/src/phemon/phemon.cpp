@@ -549,6 +549,8 @@ static void CmdHelp()
 	Print(_L8("ps, threads          processes; threads with their processor time"));
 	Print(_L8("files                the programs in the ROM"));
 	Print(_L8("run <program> [args] start a program"));
+	if (!gInit)
+		Print(_L8("run phefile          the file commands: drives, dir, type, write, copy, del, check"));
 	Print(_L8("kill <id>            end a process"));
 	Print(_L8("crash <kind>         test the crash report"));
 	Print(_L8("restart, off         restart, power off"));
