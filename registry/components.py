@@ -598,10 +598,11 @@ COMPONENTS = {
     # panics 'PhSrvStartUp' -- run the emergency-call detector with a null CPhCltEmergencyCall
     # avkonu_later.def: the exports a later S60 release added after the RCL_3 .def's 4604 (CAknTasHook's performance markers, AknTasTimestamp.cpp)
     "avkon": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.classicui/uifw/AvKon/group/avkon.mmp",
-                  drop=["aknecs.cpp", "AknAppUi.cpp", "AknAdaptiveSearchGrid.cpp", "AknDef.cpp", "akndiscreetpopupcontrol.cpp", "AknSkinnableClockFace.cpp"],
+                  drop=["aknecs.cpp", "AknAppUi.cpp", "AknAdaptiveSearchGrid.cpp", "AknDef.cpp", "akndiscreetpopupcontrol.cpp", "AknSkinnableClockFace.cpp", "AknSmileyUtils.cpp"],
                   extra=["toolchain/shims/stems/AknEcs.cpp", "src/phorepoc/avkon_trace/AknAppUi.cpp", "src/phorepoc/avkon_layout/AknAdaptiveSearchGrid.cpp",
                          "src/phorepoc/avkon_later/AknTasTimestamp.cpp", "toolchain/shims/avkon_idle/AknDef.cpp",
-                         "src/phorepoc/avkon_fix/akndiscreetpopupcontrol.cpp", "src/phorepoc/avkon_fix/aknlistsinst.cpp", "src/phorepoc/avkon_fix/AknSkinnableClockFace.cpp"],
+                         "src/phorepoc/avkon_fix/akndiscreetpopupcontrol.cpp", "src/phorepoc/avkon_fix/aknlistsinst.cpp", "src/phorepoc/avkon_fix/AknSkinnableClockFace.cpp",
+                         "src/phorepoc/avkon_fix/AknSmileyUtils.cpp"],
                   **{"def": extended_def("symbian-rcl3/oss.FCL.sf.mw.classicui/uifw/AvKon/EABI/AVKONU.DEF",
                                          "src/phorepoc/avkon_later/eabi/avkonu_later.def", "avkonu.def")},
                   import_typeinfo=True),   # the AppUi typeinfo chain: CEikAppUi's real typeinfo from eikcore (see eikcore)
@@ -1480,7 +1481,9 @@ COMPONENTS = {
                              allow_wsd=True, defs=["_GOOM_DEBUG"],
                              flags=["-include", os.path.join(OS_ROOT, "toolchain/shims/goom_trace/tracedefs_ph.h")],
                              rom_data=[r"private\10207218\goomconfig.xml=baseline/symbian-2010/oss.FCL.sf.mw.uiaccelerator/uiacceltk/hitchcock/goommonitor/data/goomconfig.xml"]),
-    "alftranseffectplugin": dict(mmp=_ALF + "plugins/alftranseffect/alftranseffectplugin/group/alftranseffectplugin.mmp", alf=3, **_ALFFX),
+    "alftranseffectplugin": dict(mmp=_ALF + "plugins/alftranseffect/alftranseffectplugin/group/alftranseffectplugin.mmp", alf=3,
+                                 # (alfpolicy_gcc: three functions of the list effects returned references to temporaries)
+                                 **{**_ALFFX, "flags": ["-include", os.path.join(OS_ROOT, "toolchain/shims/alfpolicy_gcc/alfpolicy.h")] + _ALFFX.get("flags", [])}),
     "tfxsrvplugin": dict(mmp=_ALF + "plugins/alftranseffect/alftfxserverplugin/group/AlfTfxSrvPlugin.mmp", alf=3, **_ALFFX),
     # the REAL transition-effects adapter (GfxTransEffect -> the alf tfx server plug-in) in place of classicui's
     # GfxTransAdapterStub: matrixmenu/avkon BeginFullScreen covers view and app switches with it (without it a

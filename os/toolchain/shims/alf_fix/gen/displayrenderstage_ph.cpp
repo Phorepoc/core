@@ -1318,6 +1318,7 @@ TInt CDisplayRenderStage::Flush()
         {
         iWindowFlushObserver->Flush();
         }
+    return KErrNone;	//OURS (2026-12-26): no return in the release; GCC lets the code run on into the next function
     }
     
 
