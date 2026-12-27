@@ -255,7 +255,8 @@ static TInt OpenTty(RPheTty& aTty, TInt& aId)
 	{
 	TInt r = aTty.ConnectNoStart();
 	if (r != KErrNone) return r;
-	aId = aTty.TtyOf((TUint)RProcess().Id());
+	// (a shell gives a program to its terminal just after it has started it)
+	for (TInt i = 0; (aId = aTty.TtyOf((TUint)RProcess().Id())) == KErrNotFound && i < 25; ++i) User::After(20000);
 	if (aId < 0) aTty.Close();
 	return aId < 0 ? aId : KErrNone;
 	}
@@ -753,6 +754,7 @@ static TInt Run()
 
 TInt E32Main()
 	{
+	RProcess::Rendezvous(KErrNone);				// posix_spawn (zsh) waits for this before the program gets its terminal
 	StartTick = User::NTickCount();
 	Lock.CreateLocal();
 	Done.CreateLocal(0);

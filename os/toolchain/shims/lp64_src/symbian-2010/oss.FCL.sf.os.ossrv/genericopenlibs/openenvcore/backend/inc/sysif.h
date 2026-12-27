@@ -256,7 +256,7 @@ public:
 
 	int SetEcho(int aFd, TUint8 aEcho, int& aErrno);
 
-	void DoTransferAll(RSemaphore &sem,TDesC& name);
+	void DoTransferAll(RSemaphore &sem,TDesC& name,RProcess& aChild);
 	TInt GetFileCount() const
 		{
 		return iFids.Count();

@@ -871,7 +871,7 @@ int CFileTable::popen(const wchar_t* aFile, const wchar_t* aCmd,
    	childproc.Resume();
    	TBuf<20> name(KFDTransferSvr);
    	name.AppendNum(childproc.Id(), EHex);
-	DoTransferAll(sem,name);
+	DoTransferAll(sem,name,childproc);
 
 
 	TChild tchild(childproc);
@@ -1039,7 +1039,7 @@ int CFileTable::popen3 (const wchar_t *aFile, const wchar_t *aCmd,
 	childproc.Resume();
 	TBuf<20> name(KFDTransferSvr);
 	name.AppendNum(childproc.Id(), EHex);
-	DoTransferAll(sem,name);
+	DoTransferAll(sem,name,childproc);
 
 	// Add to iChildren array and close handle
 	TChild tchild(childproc);
@@ -1237,7 +1237,7 @@ int CFileTable::system(const wchar_t* aCmd, const wchar_t* aCmdArg, int& anErrno
 
 		TBuf<20> name(KFDTransferSvr);
 		name.AppendNum(childproc.Id(), EHex);
-		DoTransferAll(sem,name);
+		DoTransferAll(sem,name,childproc);
 
 		// end critical section
 		iFidLock.Signal();
@@ -1345,7 +1345,7 @@ int CFileTable::posix_spawn(int* aPid, const wchar_t* aFile,
 
 	TBuf<20> name(KFDTransferSvr);
 	name.AppendNum(childproc.Id(), EHex);
-	DoTransferAll(sem,name);
+	DoTransferAll(sem,name,childproc);
 	// Phorepoc: a posix_spawn_file_actions close marks the fd's DESCRIPTION "not for the child" (shared by every dup
 	// of it) and 2010 never cleared it: every later spawn skipped that pipe or file, and a dup of it handed over in
 	// the same spawn was skipped too. Clear it once this child has its fds.
@@ -1795,12 +1795,22 @@ void CFileTable::CheckOrigins(wchar_t**& aEnvp, int& aCount)
 			break;
 		}
 	}
-void CFileTable::DoTransferAll(RSemaphore &sem,TDesC& name)
+void CFileTable::DoTransferAll(RSemaphore &sem,TDesC& name,RProcess& aChild)
 {
-   //coverity[unchecked_value]
    // Phorepoc: the child signals once its fd-transfer server runs. 2010 waited 100 ms and then gave up silently, so
    // a child slower to start (an emulator, a loaded system) got none of the parent's fds (pipes, files). Wait 10 s.
-   if (sem.Wait(10000000) != KErrNone)
+   // A program that does not use this C library never signals: its end, or its rendezvous, ends the wait too.
+   TRequestStatus ready;
+   aChild.Rendezvous(ready);			// (completes when the process ends as well)
+   TInt r = KErrTimedOut;
+   for (TInt i = 0; i < 500 && r == KErrTimedOut && ready == KRequestPending; ++i)
+       r = sem.Wait(20000);
+   const TBool noServer = r != KErrNone && ready != KRequestPending && sem.Wait(1) != KErrNone;
+   aChild.RendezvousCancel(ready);
+   User::WaitForRequest(ready);
+   if (noServer)
+       return;
+   if (r == KErrTimedOut && ready == KErrCancel)
        RDebug::Printf("PH: [spawn] child did not start its fd-transfer server in 10 s: no fds handed over");
 
    RFileDesTransferSession session;
