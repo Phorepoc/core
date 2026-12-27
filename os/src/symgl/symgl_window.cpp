@@ -314,10 +314,9 @@ namespace
 		// The frame is window drawing, so it follows the window server's redraw convention and belongs to the window's owner.
 		// Inside the owner's BeginRedraw..EndRedraw (a Qt GL widget paints, and swaps, from its paint event) the frame joins that
 		// redraw; a bracket of our own would nest in it and the server panics the client (WSERV 69,
-		// EWservPanicDrawCommandsInvalidState, CWsRedrawMsgWindow::BeginRedraw). Outside a redraw (a game that swaps from a timer or
-		// an idle loop) the window server stores the drawing as a non-redraw segment of the window and adds the window's visible
-		// region to the screen's redraw regions (CWsRedrawMsgWindow::StoreDrawCommandL -> HandleNonRedrawCommand), so the frame still
-		// reaches the screen and is kept for exposure. Either way no bracket here.
+		// EWservPanicDrawCommandsInvalidState, CWsRedrawMsgWindow::BeginRedraw), so no bracket here. Outside a redraw (a game that swaps
+		// from a timer or an idle loop) the window server drops this blit (StoreDrawCommandL of redrawmsgwindow_nga.cpp) and the frame
+		// never reaches the screen: a caller that can have a window surface takes that (symgl_window_surface) and not this function.
 		gc.Activate(win);
 		gc.BitBlt(TPoint(0, 0), &bmp);
 		gc.Deactivate();
