@@ -10,18 +10,26 @@
 // and when it is 1 s or more, User::SetUTCTime -- which also writes the hardware RTC, so the kernel's
 // own resync (the kernel port's own time sync, where it has one) agrees with it.
 //
-// Command line: [server [interval-seconds]], default pool.ntp.org 1800. Retries a failed sync after
-// 60 s. Every step logs to the debug port; every wait is bounded.
+// Command line: [server [interval-seconds [access-point | any]]], default pool.ntp.org 1800 and the
+// preferred access point. "any" = a phone: a connection may cost money, so none is ever opened for the
+// time; the program looks for one that somebody else opened and watches it (it neither keeps it up nor
+// takes it down). Retries a failed sync after 60 s. Every step logs to the debug port; every wait is
+// bounded. The clock is left alone while "Network time" is off in the Clock's settings.
 #include <e32base.h>
 #include <e32debug.h>
 #include <es_sock.h>
+#include <es_enum.h>
 #include <in_sock.h>
 #include <commdbconnpref.h>
+#include <centralrepository.h>
 
 static const TInt KStepTimeout = 10 * 1000000;
 static const TInt KNtpPort = 123;
 static const TInt KRetrySeconds = 60;
 static const TInt KSetThresholdMs = 1000;
+// the Clock's settings (clockprivatecrkeys.h): the time source in use, 0 = the user switched the automatic update off
+static const TUid KClockSettings = { 0x101F8876 };
+static const TUint32 KActiveProtocol = 1;
 
 static TInt Await(TRequestStatus& aStatus)
 	{
@@ -71,6 +79,15 @@ static void WriteNtp(TUint8* aP, TInt64 aMicro)
 		}
 	}
 
+static TBool AutomaticUpdateL()
+	{
+	CRepository* settings = CRepository::NewLC(KClockSettings);
+	TInt source = 1;
+	const TInt r = settings->Get(KActiveProtocol, source);
+	CleanupStack::PopAndDestroy(settings);
+	return r != KErrNone || source != 0;
+	}
+
 static TInt SyncOnce(RSocketServ& aSs, RConnection& aConn, const TDesC& aServer)
 	{
 	RHostResolver hr;
@@ -86,7 +103,7 @@ static TInt SyncOnce(RSocketServ& aSs, RConnection& aConn, const TDesC& aServer)
 	hr.Close();
 	if (r != KErrNone)
 		{
-		RDebug::Printf("[ntpsync] resolve: %d", r);
+		RDebug::Printf("PH: [ntpsync] resolve: %d", r);
 		return r;
 		}
 	TInetAddr addr(ne().iAddr);
@@ -129,7 +146,7 @@ static TInt SyncOnce(RSocketServ& aSs, RConnection& aConn, const TDesC& aServer)
 			const TInt64 offset = ((T2 - T1) + (T3 - T4)) / 2;
 			const TInt64 delay = (T4 - T1) - (T3 - T2);
 			const TInt64 offMs = offset / 1000;				// 64-bit: a dead CMOS battery is years off
-			RDebug::Printf("[ntpsync] %S stratum %d: offset %Ld ms, round trip %d ms", &a8, resp[1],
+			RDebug::Printf("PH: [ntpsync] %S stratum %d: offset %Ld ms, round trip %d ms", &a8, resp[1],
 						   offMs, TInt(delay / 1000));
 			if (offMs >= KSetThresholdMs || offMs <= -KSetThresholdMs)
 				{
@@ -137,15 +154,45 @@ static TInt SyncOnce(RSocketServ& aSs, RConnection& aConn, const TDesC& aServer)
 				now.UniversalTime();
 				now += TTimeIntervalMicroSeconds(offset);
 				r = User::SetUTCTime(now);
-				RDebug::Printf("[ntpsync] clock set: %d", r);
+				RDebug::Printf("PH: [ntpsync] clock set: %d", r);
 				}
 			}
 		}
 	if (r == KErrTimedOut)
-		RDebug::Printf("[ntpsync] %S: no reply", &a8);
+		RDebug::Printf("PH: [ntpsync] %S: no reply", &a8);
 	else if (r != KErrNone)
-		RDebug::Printf("[ntpsync] %S: %d", &a8, r);
+		RDebug::Printf("PH: [ntpsync] %S: %d", &a8, r);
 	sock.Close();
+	return r;
+	}
+
+// Asks over each connection that is up until one answers; KErrNotFound = nobody is connected
+static TInt SyncOverAny(RSocketServ& aSs, const TDesC& aServer)
+	{
+	RConnection list;
+	TInt r = list.Open(aSs);
+	if (r != KErrNone)
+		return r;
+	TUint count = 0;
+	r = list.EnumerateConnections(count);
+	if (r == KErrNone)
+		r = KErrNotFound;
+	for (TUint i = 1; i <= count && r != KErrNone; ++i)
+		{
+		TPckgBuf<TConnectionInfo> info;
+		if (list.GetConnectionInfo(i, info) != KErrNone)
+			continue;
+		RConnection conn;
+		r = conn.Open(aSs);
+		if (r != KErrNone)
+			break;
+		r = conn.Attach(info, RConnection::EAttachTypeMonitor);
+		if (r == KErrNone)
+			r = SyncOnce(aSs, conn, aServer);
+		RDebug::Printf("PH: [ntpsync] over the open connection of access point %u: %d", info().iIapId, r);
+		conn.Close();
+		}
+	list.Close();
 	return r;
 	}
 
@@ -160,15 +207,24 @@ static void RunL()
 	TInt interval = 1800;
 	TLex(lex.NextToken()).Val(interval);
 	TUint iap = 0;							// 3rd argument: this IAP (e.g. the WLAN), else the preferred one
-	TLex(lex.NextToken()).Val(iap, EDecimal);
+	const TPtrC where = lex.NextToken();
+	const TBool any = where.CompareF(_L("any")) == 0;
+	TLex(where).Val(iap, EDecimal);
 	TBuf8<64> s8;
 	s8.Copy(server.Left(64));
-	RDebug::Printf("[ntpsync] server %S, every %d s", &s8, interval);
+	RDebug::Printf("PH: [ntpsync] server %S, every %d s", &s8, interval);
 	RProcess::Rendezvous(KErrNone);						// a daemon: don't hold the starter up
 
 	RSocketServ ss;
 	User::LeaveIfError(ss.Connect());
 	CleanupClosePushL(ss);
+	while (any)
+		{
+		TBool automatic = ETrue;
+		TRAP_IGNORE(automatic = AutomaticUpdateL());
+		const TInt r = automatic ? SyncOverAny(ss, server) : KErrNone;
+		User::After((r == KErrNone ? interval : KRetrySeconds) * 1000000);
+		}
 	RConnection conn;
 	User::LeaveIfError(conn.Open(ss));
 	CleanupClosePushL(conn);
@@ -193,9 +249,11 @@ static void RunL()
 				conn.Stop();
 			up = (r == KErrNone || r == KErrAlreadyExists);
 			if (!up)
-				RDebug::Printf("[ntpsync] RConnection::Start: %d", r);
+				RDebug::Printf("PH: [ntpsync] RConnection::Start: %d", r);
 			}
-		if (up)
+		TBool automatic = ETrue;
+		TRAP_IGNORE(automatic = AutomaticUpdateL());
+		if (up && automatic)
 			r = SyncOnce(ss, conn, server);
 		User::After((r == KErrNone ? interval : KRetrySeconds) * 1000000);
 		}
@@ -205,7 +263,7 @@ GLDEF_C TInt E32Main()
 	{
 	CTrapCleanup* tc = CTrapCleanup::New();
 	TRAPD(err, RunL());
-	RDebug::Printf("[ntpsync] stopped: %d", err);
+	RDebug::Printf("PH: [ntpsync] stopped: %d", err);
 	delete tc;
 	return err;
 	}
