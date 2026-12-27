@@ -771,6 +771,9 @@ switch ( aType )
        break;
   case KEikMessageUnfadeWindows :
   case KAknsMessageSkinChange :
+       // PHOREPOC: the scroll bar is there only after the texts are loaded (CalculateL); a note or a query that fades or unfades
+       // the windows before that ended the program
+       if ( iSBFrame )
        {
             // window owning scrollbar
             TRAP_IGNORE( iSBFrame->CreateDoubleSpanScrollBarsL( ETrue, EFalse ) ); 
@@ -779,7 +782,7 @@ switch ( aType )
                     CEikScrollBarFrame::EOff,CEikScrollBarFrame::EOn ) );
 	   TRAP_IGNORE(UpdateScrollIndicatorL());
        }
-        
+       // fall through
   default:
        {
        CCoeControl::HandleResourceChange(aType);
