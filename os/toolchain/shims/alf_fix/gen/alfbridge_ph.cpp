@@ -1873,6 +1873,16 @@ void CAlfBridge::HandleVisualVisibility( TInt aScreenNumber )
                     }
                 }
             }
+        // OURS: the same for a closing application: the group below it (ResolveAfterEffectAppearingApplicationL) may have
+        // its whole picture already, and a program without CONE (GTK, SDL) never sends the EndFullscreen that ends the wait.
+        // Without this the closed application stayed on the screen until the server's time limit of 5 s.
+        if (iFSFxData && iFSFxData->iEffectType == CFullScreenEffectState::EExitEffect && iFSFxData->iFromWg > 0
+                && iFSFxData->State() == EWaitEndFullScreen && iFSFxData->iFromSecureId == controlgroup.SecureId()
+                && iFSFxData->iTwoPhaseEffect <= CFullScreenEffectState::ESecondPartActive
+                && iFSFxData->iFromWg == FindClientWindowGroupId(controlgroup))
+            {
+            GfxTriggerEffectWhenFullScreenDrawn(&controlgroup);
+            }
 
         if (fsEffectTarget)
             {
