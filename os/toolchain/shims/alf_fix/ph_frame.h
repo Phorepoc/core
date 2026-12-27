@@ -10,4 +10,7 @@
 inline TUint& PhFrame() { static TUint f; return f; }
 // sampled frames: every 32nd frame from 8 on (a frame reports ~30 visuals)
 inline TBool PhFrameSampled() { return (PhFrame() % 32) == 8; }
+// an effect flag (CHuiFxEffect::SetEffectFlags; Hitchcock's own end at 0x800): the window is drawn as if it had no effect. ph_groupview.cpp sets it while it
+// makes a live picture, HuiCanvasVisual_ph.cpp asks for it
+const TInt KPhEffectOff = 0x40000000;
 #endif

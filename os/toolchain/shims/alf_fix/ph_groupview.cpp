@@ -24,16 +24,20 @@
 #include <uiacceltk/HuiCanvasVisual.h>
 #include <uiacceltk/HuiGc.h>
 #include "HuiFxEngine.h"
+#include "HuiFxEffect.h"
 #include "HuiFxRenderbuffer.h"
 #include "alfbridge.h"
 #include <phorepoc/phegroupview.h>
 #include "../../../src/phegroupview/phegroupviewsrv.h"
 #include "ph_groupview.h"
+#include "ph_frame.h"
 
 namespace
 {
 // a covered window carries one of these: it is not drawn on the display. For a picture it is
 const TInt KCoveredFlags = EHuiVisualFlagInactive | EHuiVisualFlagUnderOpaqueHint;
+// in the list of flags: the window has an effect (dimmed behind a pop-up, or a transition), which is off while the picture is drawn
+const TInt KHadEffect = (TInt)0x80000000;
 
 class CPhGroupServer;
 
@@ -386,9 +390,12 @@ TUint Layout(const CHuiVisual& aVisual, TUint aSum)
 void UncoverL(CHuiVisual& aVisual, RArray<TInt>& aFlags)
 	{
 	const TInt covered = aVisual.Flags() & KCoveredFlags;
-	aFlags.AppendL(covered);
+	CHuiFxEffect* const effect = aVisual.Effect();
+	aFlags.AppendL(covered | (effect ? KHadEffect : 0));
 	if (covered)
 		aVisual.ClearFlags(covered);
+	if (effect)
+		effect->SetEffectFlags(effect->EffectFlags() | KPhEffectOff);
 	for (TInt i = 0; i < aVisual.Count(); ++i)
 		UncoverL(aVisual.Visual(i), aFlags);
 	}
@@ -398,9 +405,12 @@ void Cover(CHuiVisual& aVisual, const RArray<TInt>& aFlags, TInt& aNext)
 	{
 	if (aNext >= aFlags.Count())
 		return;
-	const TInt covered = aFlags[aNext++];
+	const TInt covered = aFlags[aNext] & ~KHadEffect;
+	const TBool effect = aFlags[aNext++] & KHadEffect;
 	if (covered)
 		aVisual.SetFlags(covered);
+	if (effect && aVisual.Effect())
+		aVisual.Effect()->SetEffectFlags(aVisual.Effect()->EffectFlags() & ~KPhEffectOff);
 	for (TInt i = 0; i < aVisual.Count(); ++i)
 		Cover(aVisual.Visual(i), aFlags, aNext);
 	}

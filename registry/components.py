@@ -1452,7 +1452,7 @@ COMPONENTS = {
                                                     "toolchain/shims/alf_fix/huitexturehandle_local.cpp"] + (["toolchain/shims/alf_fix/ph_groupview.cpp"] if _ALFTRACE else []),
                              libs=["libopenvg.lib"]),   # ph_groupview.cpp
     # OURS: live pictures of window groups (phorepoc/phegroupview.h): the client library of ph_groupview.cpp, and its test
-    "phegroupview": dict(mmp=os.path.join(OS_ROOT, "src/phegroupview/phegroupview.mmp"), alf=2),
+    "phegroupview": dict(mmp=os.path.join(OS_ROOT, "src/phegroupview/phegroupview.mmp")),   # (in every image: the task switcher links it)
     "phegvtest": dict(mmp=os.path.join(OS_ROOT, "src/phegroupview/test/phegvtest.mmp"), test=True),
     "inlinetext": dict(mmp="oss.FCL.sf.os.textandloc/textandlocutils/inlinetext/group/InlineText.mmp", alf=2),   # (alfclient.mmp links it)
     # the WSERV render stage (ECOM 200184B5/200184B6, wsini [alf]) -> streams the window draw commands to the alf server
@@ -2539,7 +2539,12 @@ COMPONENTS = {
     "gslauncher": dict(mmp="oss.FCL.sf.mw.gsprofilesrv/gssettingsuis/Gs/gslauncher/group/GSLauncher.mmp"),   # <- mcsplugin.mmp
     "favouritesengine": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.web/browserutilities/favouritesengine/ClientServer/group/FavouritesEngine.mmp"),   # <- mcsplugin.mmp
     "favouritessrv": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.web/browserutilities/favouritesengine/ClientServer/group/FavouritesSrv.mmp"),   # <- favouritesengine (RFavouritesSession starts it)
-    "taskswitcher": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.homescreen/taskswitcher/taskswitcherui/taskswitcherapp/group/tsapp.mmp"),   # the root
+    # its cards show the applications live where ALFRED draws the display (phorepoc/phegroupview.h), else the snapshots as before
+    "taskswitcher": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.homescreen/taskswitcher/taskswitcherui/taskswitcherapp/group/tsapp.mmp",
+                         drop=["tsfastswaparea.cpp", "tsfastswapgrid.cpp"],
+                         extra=["toolchain/shims/taskswitcher_live/tsfastswaparea.cpp", "toolchain/shims/taskswitcher_live/tsfastswapgrid.cpp"],
+                         incs_first=["toolchain/shims/taskswitcher_live"], arm_incs_first=True, flags=["-I", os.path.join(OS_ROOT, "inc")],
+                         libs=["phegroupview.lib"]),   # the root
     "tsappecom": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.homescreen/taskswitcher/taskswitcherui/taskswitcherappecom/group/tsappecom.mmp"),   # the root
     "tsfswserver": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.homescreen/taskswitcher/contextengine/tsfswserver/server/group/tsfswserver.mmp"),   # the root
     "tspreviewprovidercrp": dict(rom="20016bec.dll", mmp="../symbian-rcl3/oss.FCL.sf.app.homescreen/taskswitcher/contextengine/tsfswpreviewprovider/wsplugin/group/previewprovidercrp.mmp"),   # the root
@@ -2548,7 +2553,10 @@ COMPONENTS = {
     "tscontextservicesutils": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.homescreen/taskswitcher/contextengine/tsctxutils/group/tscontextservicesutils.mmp"),   # <- tsapp.mmp
     "tsfswclient": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.homescreen/taskswitcher/contextengine/tsfswserver/client/group/tsfswclient.mmp"),   # <- tsapp.mmp
     "tsfswutils": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.homescreen/taskswitcher/contextengine/tsfswserver/utils/group/tsfswutils.mmp"),   # <- tsfswclient
-    "tsfswengine": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.homescreen/taskswitcher/contextengine/tsfswserver/engine/group/tsfswengine.mmp"),   # <- tsfswserver.mmp
+    # (a snapshot of the Classic renderer shows the whole application)
+    "tsfswengine": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.homescreen/taskswitcher/contextengine/tsfswserver/engine/group/tsfswengine.mmp",   # <- tsfswserver.mmp
+                        drop=["tsfswengine.cpp"], extra=["toolchain/shims/taskswitcher_live/tsfswengine.cpp"], flags=["-I", os.path.join(OS_ROOT, "inc")],
+                        libs=["phegroupview.lib"]),
     # switcher registers with it at start (a null interface otherwise); the widget homescreen's data path
     "cpclient": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.homescreensrv/homescreensrv_plat/sapi_contentpublishing/group/cpclient.mmp"),   # the root
     "cpserver": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.homescreensrv/contentpublishingsrv/contentpublishingserver/cpserver/group/cpserver.mmp"),   # the root

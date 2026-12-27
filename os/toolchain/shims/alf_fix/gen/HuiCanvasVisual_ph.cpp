@@ -463,7 +463,7 @@ void CHuiCanvasVisual::Draw(CHuiGc& aGc) const
     TBool didDrawEffect = EFalse;
     TBool drawChildren = ETrue; // only if didDrawEffect holds
     
-    if (EffectActive())
+    if (EffectActive() && !(Effect()->EffectFlags() & KPhEffectOff))   // OURS: a live picture (ph_groupview.cpp) shows the window without its effects
         {
         TBool refreshCache = EFalse;        
         TBool layer =  EFalse;

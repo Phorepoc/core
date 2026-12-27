@@ -6,3 +6,11 @@ EXPORTS
 	_ZN13RPheGroupView17CancelNextPictureEv @ 5 NONAME
 	_ZN13RPheGroupView14NotifyOnScreenEiiR14TRequestStatus @ 6 NONAME
 	_ZN13RPheGroupView20CancelNotifyOnScreenEv @ 7 NONAME
+	_ZN13CPheLiveViews4NewLER20MPheLiveViewObserver @ 8 NONAME
+	_ZN13CPheLiveViews4ShowERK6RArrayIiE @ 9 NONAME
+	_ZN13CPheLiveViews4StopEv @ 10 NONAME
+	_ZNK13CPheLiveViews7PictureEi @ 11 NONAME
+	_ZN13CPheLiveViews5ScaleER10CFbsBitmapRKS0_RK5TRect @ 12 NONAME
+	_ZN13CPheLiveViewsD0Ev @ 13 NONAME
+	_ZN13CPheLiveViewsD1Ev @ 14 NONAME
+	_ZN13CPheLiveViewsD2Ev @ 15 NONAME
