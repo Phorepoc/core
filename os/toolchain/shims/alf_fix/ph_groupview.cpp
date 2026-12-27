@@ -21,6 +21,7 @@
 #include <uiacceltk/HuiControlGroup.h>
 #include <uiacceltk/HuiControl.h>
 #include <uiacceltk/HuiVisual.h>
+#include <uiacceltk/HuiCanvasVisual.h>
 #include <uiacceltk/HuiGc.h>
 #include "HuiFxEngine.h"
 #include "HuiFxRenderbuffer.h"
@@ -63,6 +64,9 @@ public:
 
 	RPointerArray<CPhGroup> iGroups;
 	RMessagePtr2 iNext;		// the waiting NextPicture
+	RMessagePtr2 iScreen;	// the waiting NotifyOnScreen: the group iScreenId, on or off
+	TInt iScreenId;
+	TBool iScreenOn;
 	TInt iTurn;				// the group looked at first next time, so that a busy group does not starve the others
 	};
 
@@ -91,14 +95,17 @@ public:
 	void Work();
 	void Posted(CHuiVisual& aWindow);
 	void Dispatched(TBool aDrawing);
+	void Refresh();
 	CSession2* NewSessionL(const TVersion& aVersion, const RMessage2& aMessage) const;
 
 	CPhGroupDrawer* iDrawer;
 	RPointerArray<CPhGroupSession> iSessions;
-	TInt iWaiting;			// sessions with a waiting request
+	TInt iWaiting;			// waiting NextPicture requests
+	TInt iScreenWaiting;	// waiting NotifyOnScreen requests
 private:
 	CPhGroupServer(CAlfBridge& aBridge);
 	CHuiControlGroup* Group(TInt aId) const;
+	TBool OnScreen(TInt aId) const;
 	TBool WorkOne(CPhGroupSession& aSession, CPhGroup& aGroup);
 	void DrawL(CPhGroup& aGroup, CHuiVisual& aRoot, const TSize& aSize);
 
@@ -128,6 +135,11 @@ CPhGroupSession::~CPhGroupSession()
 		{
 		iNext.Complete(KErrCancel);
 		--s.iWaiting;
+		}
+	if (!iScreen.IsNull())
+		{
+		iScreen.Complete(KErrCancel);
+		--s.iScreenWaiting;
 		}
 	const TInt i = s.iSessions.Find(this);
 	if (i >= 0)
@@ -187,6 +199,25 @@ void CPhGroupSession::ServiceL(const RMessage2& aMessage)
 				{
 				iNext.Complete(KErrCancel);
 				--Srv().iWaiting;
+				}
+			break;
+		case EPheGroupViewNotifyOnScreen:
+			if (!iScreen.IsNull())
+				{
+				aMessage.Panic(_L("PheGroupView"), KErrInUse);
+				return;
+				}
+			iScreen = aMessage;
+			iScreenId = aMessage.Int0();
+			iScreenOn = aMessage.Int1() != 0;
+			++Srv().iScreenWaiting;
+			Srv().iDrawer->Wake();
+			return;
+		case EPheGroupViewCancelNotifyOnScreen:
+			if (!iScreen.IsNull())
+				{
+				iScreen.Complete(KErrCancel);
+				--Srv().iScreenWaiting;
 				}
 			break;
 		default:
@@ -270,6 +301,32 @@ void CPhGroupServer::Dispatched(TBool aDrawing)
 		iDrawer->Wake();
 	}
 
+// the frame is drawn in the same call of ALFRED's refresh loop: when the drawer runs, it is on the display
+void CPhGroupServer::Refresh()
+	{
+	if (iScreenWaiting > 0)
+		iDrawer->Wake();
+	}
+
+// any window of the tree that has content and is neither covered nor hidden
+TBool Visible(CHuiVisual& aVisual)
+	{
+	if (aVisual.iOpacity.Now() <= 0.0f)
+		return EFalse;
+	if (!(aVisual.Flags() & KCoveredFlags) && static_cast<CHuiCanvasVisual&>(aVisual).HasCommandBuffers(EFalse))
+		return ETrue;
+	for (TInt i = aVisual.Count() - 1; i >= 0; --i)
+		if (Visible(aVisual.Visual(i)))
+			return ETrue;
+	return EFalse;
+	}
+
+TBool CPhGroupServer::OnScreen(TInt aId) const
+	{
+	CHuiControlGroup* const cg = Group(aId);
+	return cg && Visible(cg->Control(0).Visual(0));
+	}
+
 void CPhGroupDrawer::RunL()
 	{
 	iServer.Work();
@@ -280,6 +337,11 @@ void CPhGroupServer::Work()
 	for (TInt s = 0; s < iSessions.Count(); ++s)
 		{
 		CPhGroupSession& ses = *iSessions[s];
+		if (!ses.iScreen.IsNull() && OnScreen(ses.iScreenId) == ses.iScreenOn)
+			{
+			ses.iScreen.Complete(KErrNone);
+			--iScreenWaiting;
+			}
 		if (iMoved)			// kept in the groups: a session without a waiting request looks later
 			for (TInt i = ses.iGroups.Count() - 1; i >= 0; --i)
 				if (ses.iGroups[i]->iSeen)
@@ -513,4 +575,10 @@ void PhGroupViewDispatched(TBool aDrawing)
 	{
 	if (gServer)
 		gServer->Dispatched(aDrawing);
+	}
+
+void PhGroupViewRefresh()
+	{
+	if (gServer)
+		gServer->Refresh();
 	}

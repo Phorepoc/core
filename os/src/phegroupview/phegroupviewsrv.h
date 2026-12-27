@@ -16,7 +16,9 @@ enum TPheGroupViewRequest
 	EPheGroupViewSubscribe,		// 0: window group id
 	EPheGroupViewUnsubscribe,	// 0: window group id
 	EPheGroupViewNext,			// 0: TPheGroupPicture, written on completion
-	EPheGroupViewCancelNext
+	EPheGroupViewCancelNext,
+	EPheGroupViewNotifyOnScreen,	// 0: window group id, 1: on or off
+	EPheGroupViewCancelNotifyOnScreen
 	};
 
 #endif

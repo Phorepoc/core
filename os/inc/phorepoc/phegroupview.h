@@ -44,6 +44,10 @@ public:
 	/// Completes with the next subscribed group whose picture changed. One request at a time
 	IMPORT_C void NextPicture(TPheGroupPicture& aPicture, TRequestStatus& aStatus);
 	IMPORT_C void CancelNextPicture();
+	/// Completes when the group is on the display (aOnScreen) or no longer on it, after the frame that shows it so. For a clean change between
+	/// "this program draws the group's picture" and "ALFRED shows the group itself". At once if it is so already. One request at a time
+	IMPORT_C void NotifyOnScreen(TInt aWindowGroupId, TBool aOnScreen, TRequestStatus& aStatus);
+	IMPORT_C void CancelNotifyOnScreen();
 private:
 	TPtr8 iReply;			// the request in flight writes through it
 	};

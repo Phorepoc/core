@@ -4,8 +4,10 @@
 // phegvtest.cpp -- OURS: the test client of phorepoc/phegroupview.h. It covers the whole display with a window of its own and shows the live
 // pictures of up to four other window groups in it, at half size: what a task switcher or a desktop does.
 //   phegvtest [seconds] [pattern]...      e.g.  phegvtest 40 *Clock* *Calendar*
+//   phegvtest switch [times] [pattern]    shows the group's picture over the whole display, lets ALFRED show the group itself, and back again. The
+//                                         picture on the display must not change at any time
 //   phegvtest watch [seconds]             the load lines only
-//   phegvtest draw [frames per second]    a window behind all others with something that moves, for two minutes (group "gvdraw")
+//   phegvtest draw [frames per second]    a window behind all others with something that moves, for two minutes (group "gvdraw"); 0 = it stands still
 // Every five seconds in the log: pictures per group and the changed area, the processor time of the window server, ALFRED and this program in
 // thousandths of one processor, and the free RAM.
 #include <e32std.h>
@@ -115,7 +117,7 @@ static void DrawL(TInt aRate)
 	window.SetExtent(TPoint(0, 0), size);
 	window.SetBackgroundColor(TRgb(220, 220, 200));
 	window.Activate();
-	const TInt n = 120 * aRate;
+	const TInt n = Max(1, 120 * aRate);
 	const TInt h = 60;
 	for (TInt i = 0; i < n; ++i)
 		{
@@ -131,7 +133,7 @@ static void DrawL(TInt aRate)
 		gc->Deactivate();
 		window.EndRedraw();
 		ws.Finish();
-		User::After(1000000 / aRate);
+		User::After(aRate ? 1000000 / aRate : 120000000);
 		}
 	RDebug::Printf("PH: [gvtest] draw: %d frames drawn", n);
 	delete gc;
@@ -141,6 +143,94 @@ static void DrawL(TInt aRate)
 	ws.Close();
 	}
 
+static TInt WaitFor(TRequestStatus& aStatus, RTimer& aTimer, TInt aMs)
+	{
+	TRequestStatus tick;
+	aTimer.After(tick, aMs * 1000);
+	User::WaitForRequest(aStatus, tick);
+	if (aStatus == KRequestPending)
+		return KErrTimedOut;
+	aTimer.Cancel();
+	User::WaitForRequest(tick);
+	return aStatus.Int();
+	}
+
+static void SwitchL(TInt aTimes, const TDesC& aPattern)
+	{
+	User::LeaveIfError(RFbsSession::Connect());
+	RWsSession ws;
+	User::LeaveIfError(ws.Connect());
+	CWsScreenDevice* screen = new (ELeave) CWsScreenDevice(ws);
+	User::LeaveIfError(screen->Construct());
+	RTimer timer;
+	User::LeaveIfError(timer.CreateLocal());
+	RPheGroupView view;
+	User::LeaveIfError(view.Connect());
+	TInt id = 0;
+	id = User::LeaveIfError(ws.FindWindowGroupIdentifier(id, aPattern));
+	User::LeaveIfError(view.Subscribe(id));
+	TRequestStatus status;
+	TPheGroupPicture pic;
+	view.NextPicture(pic, status);
+	User::LeaveIfError(WaitFor(status, timer, 5000));
+	CFbsBitmap* b = new (ELeave) CFbsBitmap;
+	User::LeaveIfError(b->Duplicate(pic.iBitmap));
+
+	RWindowGroup group(ws);
+	User::LeaveIfError(group.Construct(1, ETrue));
+	group.EnableReceiptOfFocus(EFalse);
+	RWindow window(ws);
+	User::LeaveIfError(window.Construct(group, 2));
+	window.SetExtent(TPoint(0, 0), screen->SizeInPixels());
+	CWindowGc* gc;
+	User::LeaveIfError(screen->CreateContext(gc));
+	window.Activate();
+	window.Invalidate();
+	window.BeginRedraw();
+	gc->Activate(window);
+	gc->DrawBitmap(TRect(pic.iSize), b);
+	gc->Deactivate();
+	window.EndRedraw();
+	// the group behind this one, in front of everything else
+	ws.SetWindowGroupOrdinalPosition(id, 1);
+	ws.Finish();
+	User::After(2000000);
+	RDebug::Printf("PH: [gvtest] switch: begin, group %d", id);
+	TInt failed = 0;
+	TUint32 worst = 0;
+	for (TInt i = 0; i < aTimes; ++i)
+		for (TInt on = 1; on >= 0; --on)
+			{
+			const TUint32 t0 = User::NTickCount();
+			view.NotifyOnScreen(id, on, status);
+			group.SetOrdinalPosition(on ? 1 : 0);
+			ws.Flush();
+			const TInt r = WaitFor(status, timer, 2000);
+			if (r == KErrTimedOut)
+				{
+				view.CancelNotifyOnScreen();
+				User::WaitForRequest(status);
+				}
+			if (r != KErrNone)
+				{
+				++failed;
+				RDebug::Printf("PH: [gvtest] switch %d on %d: %d", i, on, r);
+				}
+			worst = Max(worst, User::NTickCount() - t0);
+			User::After(300000);
+			}
+	RDebug::Printf("PH: [gvtest] switch: end, %d times, %d failed, slowest %u ms", 2 * aTimes, failed, worst);
+	delete gc;
+	window.Close();
+	group.Close();
+	delete b;
+	view.Close();
+	timer.Close();
+	delete screen;
+	ws.Close();
+	RFbsSession::Disconnect();
+	}
+
 static void RunL()
 	{
 	TInt seconds = 40;
@@ -148,6 +238,13 @@ static void RunL()
 	User::CommandLine(line);
 	TLex lex(line);
 	TPtrC word = lex.NextToken();
+	if (word.CompareF(_L("switch")) == 0)
+		{
+		TInt n = 20;
+		TLex(lex.NextToken()).Val(n);
+		SwitchL(n, lex.NextToken());
+		return;
+		}
 	if (word.CompareF(_L("watch")) == 0)
 		{
 		TInt n = 20;
@@ -164,7 +261,7 @@ static void RunL()
 		{
 		TInt rate = 10;
 		TLex(lex.NextToken()).Val(rate);
-		DrawL(Max(1, rate));
+		DrawL(Max(0, rate));
 		return;
 		}
 	if (word.Length() && TChar(word[0]).IsDigit())

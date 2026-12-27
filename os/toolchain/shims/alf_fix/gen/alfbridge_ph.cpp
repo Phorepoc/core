@@ -1435,6 +1435,7 @@ void CAlfBridge::NotifyDisplayRefreshStarted(CHuiDisplay& aDisplay)
                 }
             }
 #endif
+        PhGroupViewRefresh();   // OURS
         if (!iActivated)            
             {
             TInt err = iBridgerClient.Connect();

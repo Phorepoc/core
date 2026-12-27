@@ -32,3 +32,13 @@ EXPORT_C void RPheGroupView::CancelNextPicture()
 	{
 	SendReceive(EPheGroupViewCancelNext);
 	}
+
+EXPORT_C void RPheGroupView::NotifyOnScreen(TInt aWindowGroupId, TBool aOnScreen, TRequestStatus& aStatus)
+	{
+	SendReceive(EPheGroupViewNotifyOnScreen, TIpcArgs(aWindowGroupId, aOnScreen), aStatus);
+	}
+
+EXPORT_C void RPheGroupView::CancelNotifyOnScreen()
+	{
+	SendReceive(EPheGroupViewCancelNotifyOnScreen);
+	}

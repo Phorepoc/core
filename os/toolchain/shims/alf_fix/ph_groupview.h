@@ -12,5 +12,6 @@ class CHuiVisual;
 void PhGroupViewStart(CAlfBridge& aBridge);		// ALFRED's bridge is ready: the server starts in its thread
 void PhGroupViewStop();
 void PhGroupViewPosted(CHuiVisual& aWindow);	// drawing commands arrived for this window
+void PhGroupViewRefresh();						// a frame of the display begins; it is on the display when ALFRED's thread is free again
 void PhGroupViewDispatched(TBool aDrawing);		// one command of the window server is done; EFalse: it may have changed a window's place or state
 #endif
