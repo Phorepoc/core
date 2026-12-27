@@ -16,6 +16,8 @@ USERINCLUDE		.
 
 SOURCEPATH		.
 SOURCE			phevmm.cpp
+SOURCEPATH		../phetty
+SOURCE			pheclient.cpp
 
 LIBRARY			euser.lib efsrv.lib
 

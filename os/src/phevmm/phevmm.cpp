@@ -10,7 +10,8 @@
 // Without --config the first \phevmm\guest.cfg on C:, E:, D: or Z: is read: one key=value per line, # starts a comment.
 //   kernel=<Image>  initrd=<file>  cmdline=<text>  mem=<MB>  cpus=<n>
 //   disk=<image file>       up to 4; a file that cannot be written is a read-only disk
-//   console=debug|serial    the kernel's debug port (output only), or the first serial port (Ctrl-A x ends the machine)
+//   console=tty|serial|debug   the terminal phevmm was started from, the first serial port (both: Ctrl-A x ends the machine), or the
+//                           kernel's debug port (output only). Default: the terminal when there is one, else the debug port
 //   stats=<seconds>         print what the virtual processors did, that often
 //   selftest=1              the self test first, then the guest (n > 1: only the self test, n - 1 times, the
 //                           drivers loaded and freed for each)
@@ -25,6 +26,8 @@
 #include <e32svr.h>
 #include <f32file.h>
 #include <d32comm.h>
+#include <e32keys.h>
+#include "../phetty/phetty.h"
 #include "phehv.h"
 #include "armboot.h"
 #include "virtio.h"
@@ -37,12 +40,14 @@ const TThreadPriority KVcpuPriority = EPriorityLess;
 
 enum TVmEnd { EVmRunning = 0, EVmOff, EVmReset, EVmFailed, EVmUser };
 
+enum TVmCon { EVmConAuto = 0, EVmConDebug, EVmConSerial, EVmConTty };
+
 struct TVmConfig
 	{
 	TFileName iKernel, iInitrd, iDisk[KMaxDisks];
 	TBuf8<1024> iCmdLine;
 	TInt iDisks, iMem, iCpus, iStats, iSelfTest;
-	TBool iSerial;
+	TInt iConsole;								// TVmCon
 	};
 
 static TVmConfig Cfg;
@@ -65,8 +70,8 @@ static RFastLock RingLock;
 static RThread ConThread;
 static TRequestStatus ConWake;
 static volatile TUint32 ConArmed;
-static volatile TInt SerialWanted;			// 1 = open the port
-static volatile TInt SerialResult = KRequestPending;
+static volatile TInt LineWanted;				// EVmConSerial, EVmConTty = open it
+static volatile TInt LineResult = KRequestPending;
 static TMachine* volatile InputTo;			// the guest that takes characters (under Lock)
 static volatile TInt LastOut;				// the console it wrote to last (0 PL011, 1 virtio): what is typed goes there
 
@@ -244,9 +249,41 @@ static TInt OpenSerial(RBusDevComm& aComm)
 	return r;
 	}
 
+// the terminal of the shell that started this program (os/src/phetty); aId = its number
+static TInt OpenTty(RPheTty& aTty, TInt& aId)
+	{
+	TInt r = aTty.ConnectNoStart();
+	if (r != KErrNone) return r;
+	aId = aTty.TtyOf((TUint)RProcess().Id());
+	if (aId < 0) aTty.Close();
+	return aId < 0 ? aId : KErrNone;
+	}
+
+// a key as the bytes an xterm sends for it (as os/src/phestdio, raw mode)
+static void KeyBytes(TUint aCode, TDes8& aTo)
+	{
+	static const struct { TUint iCode; const char* iText; } KKeys[] = {
+		{ EKeyUpArrow, "\x1b[A" }, { EKeyDownArrow, "\x1b[B" }, { EKeyRightArrow, "\x1b[C" }, { EKeyLeftArrow, "\x1b[D" }, { EKeyHome, "\x1b[H" },
+		{ EKeyEnd, "\x1b[F" }, { EKeyPageUp, "\x1b[5~" }, { EKeyPageDown, "\x1b[6~" }, { EKeyDelete, "\x1b[3~" }, { EKeyInsert, "\x1b[2~" },
+		{ EKeyBackspace, "\x7f" } };
+	for (TUint i = 0; i < sizeof(KKeys) / sizeof(KKeys[0]); ++i)
+		if (KKeys[i].iCode == aCode) { aTo.Append(TPtrC8((const TUint8*)KKeys[i].iText)); return; }
+	if (aCode < 0x80) aTo.Append((TUint8)aCode);
+	else if (aCode < 0x800) { aTo.Append((TUint8)(0xC0 | aCode >> 6)); aTo.Append((TUint8)(0x80 | (aCode & 0x3F))); }
+	else if (aCode < 0xE000 || (aCode >= 0xF900 && aCode < 0x10000))		// (between them: Symbian's own key codes)
+		{
+		aTo.Append((TUint8)(0xE0 | aCode >> 12));
+		aTo.Append((TUint8)(0x80 | (aCode >> 6 & 0x3F)));
+		aTo.Append((TUint8)(0x80 | (aCode & 0x3F)));
+		}
+	}
+
 static TInt ConsoleThread(TAny*)
 	{
 	RBusDevComm comm;
+	RPheTty tty;
+	TPheKeyBuf key;
+	TInt ttyId = -1;							// 0.. = the terminal is open
 	TBool open = EFalse, reading = EFalse, writing = EFalse, escape = EFalse;
 	TRequestStatus rd(KErrNone), wr(KErrNone);
 	TBuf8<64> in, typed;
@@ -255,7 +292,14 @@ static TInt ConsoleThread(TAny*)
 		{
 		ConWake = KRequestPending;
 		__atomic_store_n(&ConArmed, 1, __ATOMIC_SEQ_CST);
-		if (SerialWanted && SerialResult == KRequestPending) { const TInt r = OpenSerial(comm); open = r == KErrNone; SerialResult = r; }
+		if (LineWanted && LineResult == KRequestPending)
+			{
+			TInt id = -1;
+			const TInt r = LineWanted == EVmConTty ? OpenTty(tty, id) : OpenSerial(comm);
+			if (r == KErrNone && LineWanted == EVmConTty) ttyId = id;
+			open = r == KErrNone && LineWanted == EVmConSerial;
+			LineResult = r;
+			}
 		if (writing && wr != KRequestPending)
 			{
 			writing = EFalse;
@@ -268,11 +312,12 @@ static TInt ConsoleThread(TAny*)
 			sent = Min(head > tail ? head - tail : KRing - tail, 128);
 			const TPtrC8 text(Ring + tail, sent);
 			if (open) { static TPtrC8 out; out.Set(text); comm.Write(wr, out); writing = ETrue; }
-			else { RDebug::RawPrint(text); __atomic_store_n(&RingTail, (tail + sent) % KRing, __ATOMIC_RELEASE); }
+			else { if (ttyId >= 0) tty.ConWrite(ttyId, text); else RDebug::RawPrint(text); __atomic_store_n(&RingTail, (tail + sent) % KRing, __ATOMIC_RELEASE); }
 			}
 		if (reading && rd != KRequestPending)
 			{
 			reading = EFalse;
+			if (ttyId >= 0) { in.Zero(); if (rd == KErrNone) KeyBytes(key().iCode, in); else ttyId = -1; }
 			for (TInt i = 0; rd == KErrNone && i < in.Length(); ++i)
 				{
 				if (escape) { escape = EFalse; if (in[i] == 'x') { Finish(EVmUser); continue; } }
@@ -283,6 +328,7 @@ static TInt ConsoleThread(TAny*)
 		if (typed.Length()) typed.Delete(0, Input(typed));
 		if (typed.Length()) { User::After(5000); WakeConsole(); }		// the guest has not read what came before
 		else if (open && !reading) { in.Zero(); comm.ReadOneOrMore(rd, in); reading = ETrue; }
+		else if (ttyId >= 0 && !reading) { tty.ConRead(ttyId, key, rd); reading = ETrue; }
 		User::WaitForAnyRequest();
 		}
 	}
@@ -522,7 +568,11 @@ static TInt Setting(const TDesC8& aText)
 	else if (Is(key, _L8("disk"))) { if (Cfg.iDisks == KMaxDisks) return KErrOverflow; name = &Cfg.iDisk[Cfg.iDisks++]; }
 	if (name) { if (val.Length() > name->MaxLength()) return KErrOverflow; name->Copy(val); return KErrNone; }
 	if (Is(key, _L8("cmdline"))) { if (val.Length() >= Cfg.iCmdLine.MaxLength()) return KErrOverflow; Cfg.iCmdLine = val; return KErrNone; }
-	if (Is(key, _L8("console"))) { Cfg.iSerial = val == _L8("serial"); return Cfg.iSerial || val == _L8("debug") ? KErrNone : KErrArgument; }
+	if (Is(key, _L8("console")))
+		{
+		Cfg.iConsole = val == _L8("serial") ? EVmConSerial : val == _L8("debug") ? EVmConDebug : val == _L8("tty") ? EVmConTty : EVmConAuto;
+		return Cfg.iConsole != EVmConAuto ? KErrNone : KErrArgument;
+		}
 	if (!number) return KErrArgument;
 	if (Is(key, _L8("mem"))) { if (n < 16 || n > 2047) return KErrArgument; Cfg.iMem = n; return KErrNone; }
 	if (Is(key, _L8("cpus"))) { if (n < 1 || n > KHvMaxVcpus) return KErrArgument; Cfg.iCpus = n; return KErrNone; }
@@ -586,6 +636,11 @@ static TInt ShowCaps()
 static TInt SelfTest()
 	{
 	RPheHvTest t;
+	if (User::FreeLogicalDevice(KPheHvName) == KErrInUse)	// (left by a monitor that was killed: it goes; in use: it stays)
+		{
+		Print(_L8("a virtual machine is running: end it first"));
+		return KErrInUse;
+		}
 	TInt r = User::LoadLogicalDevice(_L("phehvtest"));		// (it stands in for phehv.ldd: not while that is loaded)
 	if (r == KErrNotFound) { Print(_L8("this image has no phehvtest.ldd")); return r; }
 	if (r == KErrNone)
@@ -603,6 +658,18 @@ static TInt SelfTest()
 	else Print(_L8("the driver phehvtest.ldd: error %d"), r);
 	User::FreeLogicalDevice(KPheHvName);
 	return r;
+	}
+
+// messages and the guest's console go to the chosen line from here on
+static void OpenLine()
+	{
+	if (Cfg.iConsole == EVmConDebug) return;
+	LineWanted = Cfg.iConsole == EVmConSerial ? EVmConSerial : EVmConTty;
+	WakeConsole();
+	while (LineResult == KRequestPending) User::After(1000);
+	const TInt r = LineResult;
+	if (r != KErrNone && Cfg.iConsole != EVmConAuto)
+		Print(_L8("the %S: error %d; output goes to the debug port"), Cfg.iConsole == EVmConSerial ? &_L8("serial port") : &_L8("terminal"), r);
 	}
 
 static TInt Run()
@@ -626,6 +693,7 @@ static TInt Run()
 			TInt r = KErrNone;
 			if (w == _L8("--selftest") || w == _L8("--caps"))
 				{
+				OpenLine();
 				TInt e = LoadBackEnds();
 				if (e == KErrNone && w == _L8("--selftest")) return SelfTest();
 				if (e == KErrNone) e = LoadMachineDriver();
@@ -659,15 +727,8 @@ static TInt Run()
 		}
 	delete args;
 	delete word;
+	OpenLine();
 	if (!Cfg.iKernel.Length() && Cfg.iSelfTest < 2) { Print(_L8("no guest: give --kernel=, or a \\phevmm\\guest.cfg")); return KErrArgument; }
-	if (Cfg.iSerial)
-		{
-		SerialWanted = 1;
-		WakeConsole();
-		while (SerialResult == KRequestPending) User::After(1000);
-		const TInt r = SerialResult;
-		if (r != KErrNone) Print(_L8("the serial port: error %d; output goes to the debug port"), r);
-		}
 	TInt l = KErrNone;
 	for (TInt n = 1; n < Cfg.iSelfTest; ++n)
 		{
