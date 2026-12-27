@@ -150,9 +150,13 @@ static TInt SyncOnce(RSocketServ& aSs, RConnection& aConn, const TDesC& aServer)
 						   offMs, TInt(delay / 1000));
 			if (offMs >= KSetThresholdMs || offMs <= -KSetThresholdMs)
 				{
+				// the kernel sets whole seconds (TSecondQ): the rest would be lost, half a second on average, so wait for the next full one
 				TTime now;
 				now.UniversalTime();
 				now += TTimeIntervalMicroSeconds(offset);
+				User::AfterHighRes(1000000 - TInt(now.Int64() % 1000000));
+				now.UniversalTime();
+				now += TTimeIntervalMicroSeconds(offset + 1000);	// (a timer that ended a hair early must not name the second before)
 				r = User::SetUTCTime(now);
 				RDebug::Printf("PH: [ntpsync] clock set: %d", r);
 				}
