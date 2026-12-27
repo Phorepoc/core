@@ -18,7 +18,7 @@ _LIT(KPheWinRegServer, "phewinreg");
 _LIT(KPheWinRegExe, "phewinreg.exe");
 // the registry's property: 1 while its server runs, 0 after it. For a program that joins a running registry but does not start one:
 // a subscription completes when the server comes up, also when the property does not exist yet
-const TInt32 KPheWinRegPropertyCat = 0xE7016B40;		// the server's secure id
+const TInt32 KPheWinRegPropertyCat = 0xE7016BA0;		// the server's secure id
 const TUint KPheWinRegPropertyUp = 0x50574752;
 
 // the window types of the EWMH _NET_WM_WINDOW_TYPE set matchbox handles
