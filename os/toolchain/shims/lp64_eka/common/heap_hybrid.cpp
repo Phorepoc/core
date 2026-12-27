@@ -32,7 +32,14 @@
 
 // if non zero this causes the iSlabs to be configured only when the chunk size exceeds this level
 #define DELAYED_SLAB_THRESHOLD (64*1024)		// 64KB seems about right based on trace data
+#ifdef __x86_64__
+// The x86-64 ABIs (LP64 and x32) promise that a block of 16 bytes or more starts on a 16-byte boundary, and compilers rely on it
+// (movaps faults otherwise). The first cell of a slab is on one (sizeof(slabhdr) is 16 or 32), so every cell size from 16 on must be
+// a multiple of 16: requests of 20 and 24 bytes use the slab of 32, 40 that of 48. MALLOC_ALIGNMENT does the same for larger blocks.
+#define SLAB_CONFIG 0x88e						// Use slabs of size 48, 32, 16, 12, and 8 bytes
+#else
 #define SLAB_CONFIG 0xabe						// Use slabs of size 48, 40, 32, 24, 20, 16, 12, and 8 bytes
+#endif
 
 #ifdef _DEBUG
 #define __SIMULATE_ALLOC_FAIL(s)	if (CheckForSimulatedAllocFail()) {s}

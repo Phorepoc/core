@@ -13,6 +13,7 @@
 # IA-32 asm (.cia) TUs are replaced by amd64 siblings in port/x64user/ (@-prefixed below):
 #   uc_exec.cia -> xu_exec.cpp (+ shadowed u32exec.h)   uc_trp/uc_utl/uc_i64.cia -> xu_utl.cpp
 #   atomics.cia -> x64smp/x64s_atomics.cpp (shared with the kernel)   cmem.cia -> generic common/mem.cpp
+#   heap_hybrid.cpp -> xu_heap.cpp (the same source with cells on 16 bytes, as the x86-64 ABIs promise)
 #   uc_realx.cia (3348 lines of TRealX asm) -> xu_realx.cpp (portable integer C++, hosted test realx_test.cpp)
 #   uc_seh.cpp = Win32 SEH, n/a.
 #   ARCH=i686: the same census for 32-bit IA-32 PCs: -m32 -march=i686, and the 2010 IA-32 .cia
@@ -51,7 +52,7 @@ us_evnt.cpp locmapping.cpp us_exec.cpp us_func.cpp us_graph.cpp us_hand.cpp us_k
 us_lex16.cpp us_lex8.cpp us_loc.cpp us_mes.cpp us_parse.cpp us_power.cpp us_property.cpp us_que.cpp us_ref.cpp
 us_regn.cpp us_test.cpp us_time.cpp us_trp.cpp us_utl.cpp us_mqueue.cpp us_encode.cpp us_decode.cpp
 us_secure.cpp us_htab.cpp us_rwlock.cpp us_shbuf.cpp us_gcc.cpp
-../common/array.cpp ../common/des8.cpp ../common/des16.cpp ../common/alloc.cpp ../common/heap_hybrid.cpp
+../common/array.cpp ../common/des8.cpp ../common/des16.cpp ../common/alloc.cpp @x64user/xu_heap.cpp
 ../common/debugfunction.cpp @x64user/xu_mem.cpp ../common/secure.cpp ../common/gcchelp.cpp
 maths/um_asin.cpp maths/um_atan.cpp maths/um_dtor.cpp maths/um_exp.cpp maths/um_frac.cpp maths/um_int.cpp
 maths/um_ln.cpp maths/um_log.cpp maths/um_mod.cpp maths/um_pow.cpp maths/um_pow10.cpp maths/um_rand.cpp
@@ -63,12 +64,12 @@ unicode/collate.cpp unicode/unicode.cpp unicode/unitable.cpp unicode/Compare.cpp
 
 if [ "$ARCH" = i686 ]; then
   # the 2010 IA-32 back end in place of the amd64 siblings (@x64user/..., @x64smp/...)
-  TUS="$(echo "$TUS" | sed -e 's#@x64user/xu_des.cpp#us_des.cpp#' -e 's#@x64user/xu_mem.cpp#../common/mem.cpp#'         -e 's#@x64user/xu_exec.cpp @x64user/xu_utl.cpp @x64user/xu_realx.cpp @x64smp/x64s_atomics.cpp#epoc/x86/uc_exec.cia epoc/x86/uc_trp.cia epoc/x86/uc_utl.cia epoc/x86/uc_i64.cia epoc/x86/uc_realx.cia @i686:common/x86/atomics.cia ../common/x86/cmem.cia#')"
+  TUS="$(echo "$TUS" | sed -e 's#@x64user/xu_des.cpp#us_des.cpp#' -e 's#@x64user/xu_mem.cpp#../common/mem.cpp#' -e 's#@x64user/xu_heap.cpp#../common/heap_hybrid.cpp#'         -e 's#@x64user/xu_exec.cpp @x64user/xu_utl.cpp @x64user/xu_realx.cpp @x64smp/x64s_atomics.cpp#epoc/x86/uc_exec.cia epoc/x86/uc_trp.cia epoc/x86/uc_utl.cia epoc/x86/uc_i64.cia epoc/x86/uc_realx.cia @i686:common/x86/atomics.cia ../common/x86/cmem.cia#')"
 fi
 pass=0; fail=0; : > "$OUT/failed.txt"; : > "$OUT/errors.txt"
 for tu in $TUS; do
   src="$EKA/euser/$tu"; case "$tu" in @i686:*) src="toolchain/i686/${tu#@i686:}";; @*) src="$PORT/${tu#@}";; esac
-  tuflags=""; case "$tu" in */des8.cpp|*/des16.cpp) tuflags="-DPORT_FOFF_DYNAMIC";; esac
+  tuflags=""; case "$tu" in */des8.cpp|*/des16.cpp) tuflags="-DPORT_FOFF_DYNAMIC";; */debugfunction.cpp) [ "$ARCH" = i686 ] || tuflags="-DMALLOC_ALIGNMENT=16U";; esac
   [ -f "$src" ] || { echo "MISSING $tu" >> "$OUT/failed.txt"; fail=$((fail+1)); continue; }
   o=/dev/null; [ "$LINK" = 1 ] && o="$OBJ/$(echo "$tu" | tr "/.@" "___").o"
   lang=""; case "$tu" in *.cia) lang="-x c++ -D__CIA__";; esac

@@ -1,7 +1,8 @@
 // Copyright The Phorepoc Authors
 // SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
 
-// phealloctest.cpp -- OURS: cost of the user-side allocator and of fast execs on this kernel (perf, 2026-10-26).
+// phealloctest.cpp -- OURS: alignment and contents of random heap blocks, then the cost of the user-side allocator and of
+// fast execs on this kernel (perf, 2026-10-26).
 // The compositor's profile showed Exec::Heap() (the fast exec behind User::Alloc / User::Free) as its hottest
 // address: this says whether one call is cheap (a few hundred ns: then the caller count is the problem) or not
 // (then the fast-exec path is). Prints "PH: alloctest <case> <ns per op>"; User::FastCounter runs at 24 MHz.
@@ -17,8 +18,101 @@ static void Report(const char* aCase, TUint32 aTicks, TInt aOps)
 	RDebug::Printf("PH: alloctest %s %u ns per op (%d ops)", aCase, ns, aOps);
 	}
 
+// Random blocks (three of four up to 64 bytes, as programs ask for; the others up to 4 KB) are allocated, resized and freed:
+// each must start where the ABI promises and keep its contents. On x86-64 a block of 16 bytes or more starts on a 16-byte
+// boundary (the compiler clears and copies such blocks with movaps); elsewhere a size that is a multiple of 8 gives 8.
+static const TInt KBlocks = 4000;
+static const TInt KSteps = 300000;
+struct TBlock { TUint8* iPtr; TInt iSize; TUint8 iFill; };
+
+static TInt gMisaligned;
+static TInt gDamaged;
+
+static void CheckAlign(const TBlock& aB)
+	{
+#ifdef __x86_64__
+	const TUint mask = aB.iSize >= 16 ? 15 : 0;
+#else
+	const TUint mask = (aB.iSize & 7) ? 0 : 7;
+#endif
+	if (((TUint)(TUintPtr)aB.iPtr & mask) && gMisaligned++ < 5)
+		RDebug::Printf("PH: alloctest MISALIGNED %d bytes at 0x%08x", aB.iSize, (TUint)(TUintPtr)aB.iPtr);
+	}
+
+static void CheckFill(const TBlock& aB, TInt aLen)
+	{
+	for (TInt i = 0; i < aLen; i++)
+		if (aB.iPtr[i] != aB.iFill)
+			{
+			if (gDamaged++ < 5)
+				RDebug::Printf("PH: alloctest DAMAGED %d bytes at 0x%08x, offset %d", aB.iSize, (TUint)(TUintPtr)aB.iPtr, i);
+			return;
+			}
+	}
+
+static void RandomBlocks()
+	{
+	TBlock* b = (TBlock*)User::AllocZ(KBlocks * sizeof(TBlock));
+	if (!b)
+		return;
+	TUint32 r = 2463534242u;
+	TInt failed = 0;
+	const TInt cells0 = User::CountAllocCells();
+	const TUint32 t0 = User::FastCounter();
+	for (TInt n = 0; n < KSteps; n++)
+		{
+		r ^= r << 13; r ^= r >> 17; r ^= r << 5;
+		TBlock& x = b[(r >> 4) % KBlocks];
+		const TInt size = 1 + (((r >> 16) & 3) ? (r >> 18) % 64 : (r >> 18) % 4096);
+		if (!x.iPtr)
+			{
+			x.iPtr = (TUint8*)User::Alloc(size);
+			if (!x.iPtr) { failed++; continue; }
+			}
+		else if (r & 1)
+			{
+			CheckFill(x, x.iSize);
+			User::Free(x.iPtr);
+			x.iPtr = NULL;
+			continue;
+			}
+		else
+			{
+			CheckFill(x, x.iSize);
+			TUint8* p = (TUint8*)User::ReAlloc(x.iPtr, size);
+			if (!p) { failed++; continue; }
+			x.iPtr = p;
+			CheckFill(x, Min(size, x.iSize));
+			}
+		x.iSize = size;
+		x.iFill = (TUint8)n;
+		Mem::Fill(x.iPtr, size, x.iFill);
+		CheckAlign(x);
+		}
+	const TUint32 ticks = User::FastCounter() - t0;
+	TInt asked = 0;
+	for (TInt i = 0; i < KBlocks; i++)
+		if (b[i].iPtr)
+			asked += b[i].iSize;
+	TInt given = 0;
+	const TInt cells = User::AllocSize(given) - cells0;
+	RDebug::Printf("PH: alloctest random blocks: %d live, %d bytes asked, %d given, heap %d KB", cells, asked, given, User::Heap().Size() >> 10);
+	for (TInt i = 0; i < KBlocks; i++)
+		if (b[i].iPtr)
+			{
+			CheckFill(b[i], b[i].iSize);
+			User::Free(b[i].iPtr);
+			}
+	const TInt left = User::CountAllocCells() - cells0;
+	User::Free(b);
+	RDebug::Printf("PH: alloctest random blocks %s: %d misaligned, %d damaged, %d refused, %d left behind", gMisaligned || gDamaged || failed || left ? "FAILED" : "passed",
+		gMisaligned, gDamaged, failed, left);
+	Report("random block step", ticks, KSteps);
+	}
+
 GLDEF_C TInt E32Main()
 	{
+	RandomBlocks();
 	volatile TInt sink = 0;
 	TUint32 t0 = User::FastCounter();
 	for (TInt i = 0; i < KN; i++) sink += i;
