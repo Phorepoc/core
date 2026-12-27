@@ -7,7 +7,9 @@
 //   phegvtest switch [times] [pattern]    shows the group's picture over the whole display, lets ALFRED show the group itself, and back again. The
 //                                         picture on the display must not change at any time
 //   phegvtest watch [seconds]             the load lines only
-//   phegvtest draw [frames per second]    a window behind all others with something that moves, for two minutes (group "gvdraw"); 0 = it stands still
+//   phegvtest draw [frames per second] [UID]   a window behind all others with something that moves, for two minutes (group "gvdraw"); 0 = it stands
+//                                         still. With the UID of an application (hexadecimal) the group has that application's name: task switchers list it
+//   phegvtest panes [seconds]            the window groups' status panes at each change (phorepoc/phewgpanes.h)
 // Every five seconds in the log: pictures per group and the changed area, the processor time of the window server, ALFRED and this program in
 // thousandths of one processor, and the free RAM.
 #include <e32std.h>
@@ -17,7 +19,9 @@
 #include <fbs.h>
 #include <bitdev.h>
 #include <hal.h>
+#include <apgwgnam.h>
 #include <phorepoc/phegroupview.h>
+#include <phorepoc/phewgpanes.h>
 
 const TInt KMax = 4;
 
@@ -98,7 +102,7 @@ static CFbsBitmap* Bitmap(TShown& aShown, TInt aHandle)
 	}
 
 // the moving picture: a bar that wanders and a counter
-static void DrawL(TInt aRate)
+static void DrawL(TInt aRate, TUint32 aApp)
 	{
 	RWsSession ws;
 	User::LeaveIfError(ws.Connect());
@@ -109,7 +113,16 @@ static void DrawL(TInt aRate)
 	const TSize size = screen->SizeInPixels();
 	RWindowGroup group(ws);
 	User::LeaveIfError(group.Construct(1, EFalse));
-	group.SetName(_L("gvdraw"));
+	if (aApp)
+		{
+		CApaWindowGroupName* name = CApaWindowGroupName::NewL(ws);
+		name->SetAppUid(TUid::Uid(aApp));
+		name->SetCaptionL(_L("gvdraw"));
+		name->SetWindowGroupName(group);
+		delete name;
+		}
+	else
+		group.SetName(_L("gvdraw"));
 	group.EnableReceiptOfFocus(EFalse);
 	group.SetOrdinalPosition(-1);
 	RWindow window(ws);
@@ -231,6 +244,35 @@ static void SwitchL(TInt aTimes, const TDesC& aPattern)
 	RFbsSession::Disconnect();
 	}
 
+static void Panes(TInt aSeconds)
+	{
+	RProperty property;
+	RTimer timer;
+	if (timer.CreateLocal() != KErrNone || property.Attach(TUid::Uid(KPheWgPanesCategory), KPheWgPanesKey) != KErrNone)
+		return;
+	TRequestStatus end;
+	timer.After(end, aSeconds * 1000000);
+	while (end == KRequestPending)
+		{
+		TRequestStatus change;
+		property.Subscribe(change);
+		TPheWgPanes panes;
+		const TInt r = panes.Get();
+		const TRect strip = panes.Strip();
+		RDebug::Printf("PH: [gvtest] panes: %d, %d groups, strip %d,%d-%d,%d", r, panes.iGroups, strip.iTl.iX, strip.iTl.iY, strip.iBr.iX, strip.iBr.iY);
+		for (TInt i = 0; i < panes.iGroups && i < 6; ++i)
+			RDebug::Printf("PH: [gvtest]   group %d flags %x layout %x", panes.iGroup[i].iWindowGroupId, panes.iGroup[i].iFlags, panes.iGroup[i].iLayout);
+		User::WaitForRequest(change, end);
+		if (change == KRequestPending)
+			{
+			property.Cancel();
+			User::WaitForRequest(change);
+			}
+		}
+	property.Close();
+	timer.Close();
+	}
+
 static void RunL()
 	{
 	TInt seconds = 40;
@@ -243,6 +285,13 @@ static void RunL()
 		TInt n = 20;
 		TLex(lex.NextToken()).Val(n);
 		SwitchL(n, lex.NextToken());
+		return;
+		}
+	if (word.CompareF(_L("panes")) == 0)
+		{
+		TInt n = 60;
+		TLex(lex.NextToken()).Val(n);
+		Panes(Max(1, n));
 		return;
 		}
 	if (word.CompareF(_L("watch")) == 0)
@@ -261,7 +310,9 @@ static void RunL()
 		{
 		TInt rate = 10;
 		TLex(lex.NextToken()).Val(rate);
-		DrawL(Max(0, rate));
+		TUint32 app = 0;
+		TLex(lex.NextToken()).Val(app, EHex);
+		DrawL(Max(0, rate), app);
 		return;
 		}
 	if (word.Length() && TChar(word[0]).IsDigit())

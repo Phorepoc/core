@@ -1,5 +1,5 @@
 // OURS TRACE COPY (2026-10-12, orientation work): RCL_3 AknEikSgcs.cpp unchanged except the "PH:" lines (RDebug,
-// forwarded to PhoneLab by the kernel seam) at the window-group parameters and the screen-mode decision.
+// forwarded to PhoneLab by the kernel seam) at the window-group parameters and the screen-mode decision, and PublishPanes (phorepoc/phewgpanes.h).
 /*
 * Copyright (c) 2002-2008 Nokia Corporation and/or its subsidiary(-ies).
 * All rights reserved.
@@ -52,6 +52,7 @@
 #include "avkoninternalpskeys.h"
 #include <layoutmetadata.cdl.h>
 #include <AknTaskList.h>
+#include <phorepoc/phewgpanes.h>
 #ifdef RD_UI_TRANSITION_EFFECTS_LAYOUT_SWITCH
 #include <akntranseffect.h>
 #include <akntransitionutils.h>
@@ -755,6 +756,23 @@ void CEikSgcServer::SetPartialForegroundStatusesL()
 #endif
     }
 
+// OURS: the window groups' status panes for others (phorepoc/phewgpanes.h); set only when something is different
+static void PublishPanes(const TPheWgPanes& aPanes)
+    {
+    TPheWgPanes last;
+    const TInt r = last.Get();
+    if (r != KErrNone)
+        {
+        _LIT_SECURITY_POLICY_PASS(KAll);
+        _LIT_SECURITY_POLICY_S0(KServer, KPheWgPanesCategory);
+        RProperty::Define(KPheWgPanesKey, RProperty::EByteArray, KAll, KServer, sizeof(TPheWgPanes));
+        }
+    if (r != KErrNone || Mem::Compare((const TUint8*)&last, sizeof(last), (const TUint8*)&aPanes, sizeof(aPanes)) != 0)
+        {
+        RProperty::Set(TUid::Uid(KPheWgPanesCategory), KPheWgPanesKey, TPtrC8((const TUint8*)&aPanes, sizeof(aPanes)));
+        }
+    }
+
 void CEikSgcServer::PostChangeRecalcL()
     {
 #ifndef TFX_USE_WCHANGE_EVENT
@@ -765,6 +783,43 @@ void CEikSgcServer::PostChangeRecalcL()
     SetLayoutL(topSp);
     SetStatusPaneShapeAndFlagsL(topSp);
     SetPartialForegroundStatusesL();
+
+    TPheWgPanes panes;
+    for (TInt i = 0; i < iWgStates->Count() && panes.iGroups < TPheWgPanes::KMaxGroups; ++i)
+        {
+        const TWgState& state = iWgStates->At(i);
+        TPheWgPane& pane = panes.iGroup[panes.iGroups++];
+        pane.iWindowGroupId = state.WgId();
+        pane.iLayout = state.SpLayout();
+        pane.iFlags = state.IsFullScreen() ? TPheWgPane::EFullScreen : 0;
+        // CEikStatusPaneBase::Flags: 2 = visible
+        if (state.SpLayout() && (state.SpFlags() & 2))
+            {
+            pane.iFlags |= TPheWgPane::EPane;
+            }
+        if (state.SpFlags() & KStatusPaneTransparentBit)
+            {
+            pane.iFlags |= TPheWgPane::ETransparent;
+            }
+        }
+    if (iSp && topSp != KErrNotFound)
+        {
+        RRegion shape;
+        CleanupClosePushL(shape);
+        iSp->GetShapeL(shape, ETrue, ETrue);
+        shape.Tidy();
+        for (TInt i = 0; i < shape.Count() && panes.iShapes < TPheWgPanes::KMaxShape; ++i)
+            {
+            const TRect r = shape[i];
+            TInt32* const to = panes.iShape[panes.iShapes++];
+            to[0] = r.iTl.iX;
+            to[1] = r.iTl.iY;
+            to[2] = r.iBr.iX;
+            to[3] = r.iBr.iY;
+            }
+        CleanupStack::PopAndDestroy(&shape);
+        }
+    PublishPanes(panes);
     }
 
 TBool CEikSgcServer::TestWgListOrderOk(CWgIds* aWgIds) const

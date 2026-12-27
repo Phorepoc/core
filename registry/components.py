@@ -1138,7 +1138,8 @@ COMPONENTS = {
     "ecompluginnotifier": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.classicui/uifw/AknGlobalUI/AknCapServer/group/EComPluginNotifier.mmp"),
     "syslangutil": dict(mmp="oss.FCL.sf.os.devicesrv/sysstatemgmt/syslangutil/group/syslangutil.mmp"),
     "akncapserver": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.classicui/uifw/AknGlobalUI/AknCapServer/group/AknCapServer.mmp",
-                         drop=["AknEikSgcs.cpp", "aknKeyFilter.cpp"], extra=["src/phorepoc/akncapserver_trace/AknEikSgcs.cpp", "toolchain/shims/avkon_idle/aknKeyFilter.cpp"]),
+                         drop=["AknEikSgcs.cpp", "aknKeyFilter.cpp"], extra=["src/phorepoc/akncapserver_trace/AknEikSgcs.cpp", "toolchain/shims/avkon_idle/aknKeyFilter.cpp"],
+                         flags=["-I", os.path.join(OS_ROOT, "inc")]),   # phorepoc/phewgpanes.h
     "apsexe": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.appsupport/appfw/apparchitecture/group/APSEXE.MMP"),
     "featmgrserver": dict(mmp="oss.FCL.sf.os.persistentdata/featuremgmt/featuremgr/group/featmgrserver.mmp"),
     "aknskinsrvexe": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.uiresources/skins/AknSkins/group/AknSkinSrvMain.mmp",
