@@ -166,17 +166,31 @@ public:
 		if (r != KErrNone) { aReadOnly = ETrue; r = iFile.Open(Fs, aName, EFileRead | EFileShareReadersOnly); }
 		TInt64 size = 0;
 		if (r == KErrNone) r = iFile.Size(size);
-		aSize = (TVm64)size;
+		aSize = iSize = (TVm64)size;
 		return r;
 		}
 	void Close() { iFile.Close(); }
 	bool Read(TVm64 aPos, TVm8* aTo, TVm32 aLen)
 		{ TPtr8 p(aTo, 0, (TInt)aLen); return iFile.Read((TInt64)aPos, p, (TInt)aLen) == KErrNone && p.Length() == (TInt)aLen; }
-	bool Write(TVm64 aPos, const TVm8* aFrom, TVm32 aLen) { return iFile.Write((TInt64)aPos, TPtrC8(aFrom, (TInt)aLen)) == KErrNone; }
+	bool Write(TVm64 aPos, const TVm8* aFrom, TVm32 aLen)
+		{
+		// data that begins behind the end would go to the end instead (RFile::Write): the gap is filled with zeros first
+		while (aPos > iSize) if (!Put(iSize, KZeros, aPos - iSize < sizeof(KZeros) ? (TVm32)(aPos - iSize) : (TVm32)sizeof(KZeros))) return false;
+		return Put(aPos, aFrom, aLen);
+		}
 	bool Flush() { return iFile.Flush() == KErrNone; }
 private:
+	bool Put(TVm64 aPos, const TVm8* aFrom, TVm32 aLen)
+		{
+		if (iFile.Write((TInt64)aPos, TPtrC8(aFrom, (TInt)aLen)) != KErrNone) return false;
+		if (aPos + aLen > iSize) iSize = aPos + aLen;
+		return true;
+		}
+	static const TVm8 KZeros[0x4000];
 	RFile64 iFile;								// (a FAT drive holds files of up to 4 GB)
+	TVm64 iSize;
 	};
+const TVm8 TFileDisk::KZeros[0x4000] = { 0 };
 
 static bool Inflate(const TVm8* aIn, int aInLen, TVm8* aOut, int aOutLen)		// a raw stream, for the clusters of a qcow2 disk
 	{
@@ -223,7 +237,7 @@ private:
 class TScreenLink : public MVmScreen
 	{
 public:
-	TScreenLink() : iBase(NULL), iSize(0) {}
+	TScreenLink() : iBase(NULL), iSize(0), iMachine(NULL) {}
 	TInt Open(TMachine& aMachine);
 	void Close();
 	void Ask() { iWanted = ETrue; Wake(); }			// show the window
