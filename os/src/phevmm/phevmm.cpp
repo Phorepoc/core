@@ -19,6 +19,8 @@
 //   name=<text>            the machine's name; default: the settings file's folder
 //   console=window|tty|serial|debug   a terminal tab of its own, the terminal phevmm was started from, the first serial port (both: Ctrl-A x ends the machine), or the
 //                           kernel's debug port (output only). Default: the terminal when there is one, else the debug port
+//   newdisk=<GB>            a disk=<...>.qcow2 that does not exist is made, of this size
+//   screen=<w>x<h>|yes      a screen of that size (yes: 640x480), a keyboard and a pointer, in a window of its own (os/src/phevmview)
 //   stats=<seconds>         print what the virtual processors did, that often
 //   selftest=1              the self test first, then the guest (n > 1: only the self test, n - 1 times, the
 //                           drivers loaded and freed for each)
@@ -35,16 +37,23 @@
 #include <f32file64.h>
 #include <d32comm.h>
 #include <e32keys.h>
+#include <ezlib.h>
+#include <utf.h>
 #include "../phetty/phetty.h"
 #include "phehv.h"
 #include "phevmstate.h"
 #include "armboot.h"
-#include <ezlib.h>
 #include "virtio.h"
+#include "qcow2.h"
+#include "fwcfg.h"
+#include "screen.h"
+#include "phevmscreen.h"
 #include "phevmnet.h"
 
 const TInt KMaxDisks = 4;
-const TInt KMaxVirtio = KMaxDisks + 3;				// the console, the disks, the network card, the power key
+const TInt KMaxVirtio = KMaxDisks + 6;				// the console, the disks, the network card, the power key; screen, keyboard, pointer
+const TInt KPictureMax = 8192 * 4320 * 4;			// address space for the picture; memory comes as it is needed
+const TInt KPictureMemory = 128 * 1024 * 1024;		// what the pictures of one guest may take here
 const TInt KMaxForwards = 8;
 const TInt KVmStack = 0x4000;
 // a guest competes with the programs of the system for the processors: it gets what they leave
@@ -63,7 +72,10 @@ struct TVmConfig
 	TBool iNet;
 	TInt iForwards;
 	TVmForward iForward[KMaxForwards];
-	TBuf<KPheVmNameMax> iName;
+	TBuf<KPheVmNameMax> iName;					// what the system knows the machine by: its folder
+	TBuf<KPheVmNameMax> iTitle;					// what people read
+	TInt iNewDisk;								// GB
+	TInt iScreenW, iScreenH;					// 0: no screen
 	};
 
 static TVmConfig Cfg;
@@ -73,6 +85,7 @@ static TUint8* Ram;
 static RMutex Lock;							// the devices
 static RSemaphore Done;						// a thread has something for the main one
 static volatile TInt End;					// TVmEnd
+static TInt FailedWith = KErrGeneral;		// why a guest did not start: the exit reason of this program
 static TUint StartTick;
 struct TMachine;
 
@@ -132,7 +145,7 @@ static void Print(TRefByValue<const TDesC8> aFmt, ...)
 	Queue(b.Ptr(), b.Length());
 	}
 
-static void Publish() { if (Named) RProperty::Set(KPheVmCategory, PheVmStateKey(RProcess().Id()), VmState | VmTty << 8); }
+static void Publish() { if (Named) RProperty::Set(KPheVmCategory, PheVmStateKey(RProcess().Id()), VmState | VmTty << 8 | (Cfg.iScreenW ? KPheVmScreen : 0)); }
 
 static void DrainOutput() { for (TInt i = 0; i < 100 && Queued(); ++i) User::After(20000); User::After(20000); }
 static TInt Ms() { return (TInt)(User::NTickCount() - StartTick); }		// (the nanokernel's tick: 1 ms)
@@ -148,7 +161,8 @@ public:
 	TInt Open(const TDesC& aName, TVm64& aSize, TBool& aReadOnly)
 		{
 		aReadOnly = EFalse;
-		TInt r = iFile.Open(Fs, aName, EFileWrite | EFileShareExclusive);
+		const TBool cd = aName.Right(4).CompareF(_L(".iso")) == 0;		// never written; several machines may have it
+		TInt r = cd ? KErrAccessDenied : iFile.Open(Fs, aName, EFileWrite | EFileShareExclusive);
 		if (r != KErrNone) { aReadOnly = ETrue; r = iFile.Open(Fs, aName, EFileRead | EFileShareReadersOnly); }
 		TInt64 size = 0;
 		if (r == KErrNone) r = iFile.Size(size);
@@ -163,6 +177,18 @@ public:
 private:
 	RFile64 iFile;								// (a FAT drive holds files of up to 4 GB)
 	};
+
+static bool Inflate(const TVm8* aIn, int aInLen, TVm8* aOut, int aOutLen)		// a raw stream, for the clusters of a qcow2 disk
+	{
+	z_stream z;
+	Mem::FillZ(&z, sizeof(z));
+	if (inflateInit2(&z, -MAX_WBITS) != Z_OK) return false;
+	z.next_in = (Bytef*)aIn; z.avail_in = aInLen; z.next_out = aOut; z.avail_out = aOutLen;
+	inflate(&z, Z_FINISH);
+	const bool ok = z.avail_out == 0;
+	inflateEnd(&z);
+	return ok;
+	}
 
 struct TClock : public MVmClock
 	{
@@ -191,19 +217,88 @@ private:
 	TVirtioNet* iCard;
 	};
 
+// ---- the screen: the graphics device's picture is copied into a chunk that a program of its own shows (phevmscreen.h). A thread of the
+// monitor starts that program, takes its keys and touches, and starts it again when it is asked to
+
+class TScreenLink : public MVmScreen
+	{
+public:
+	TScreenLink() : iBase(NULL), iSize(0) {}
+	TInt Open(TMachine& aMachine);
+	void Close();
+	void Ask() { iWanted = ETrue; Wake(); }			// show the window
+	void Mode(int aWidth, int aHeight)
+		{
+		const TInt need = KVmPixels + aWidth * aHeight * 4;
+		if (need > iSize)
+			{
+			if (need > KPictureMax || iPicture.Adjust(need) != KErrNone) aWidth = aHeight = 0;
+			else iSize = need;
+			}
+		TVmPicture& p = *(TVmPicture*)iBase;
+		p.iWidth = p.iHeight = 0;					// (the window does not read rows of the old length)
+		p.iHeight = aHeight;
+		__atomic_store_n(&p.iWidth, aWidth, __ATOMIC_RELEASE);
+		iW = aWidth;
+		Say(0, 0, 0, 0);
+		}
+	void Show(const TVm8* aPixels, int aStride, int aX, int aY, int aWidth, int aHeight)
+		{
+		if (!iW) return;
+		TUint8* t = iBase + KVmPixels + (aY * iW + aX) * 4;
+		for (TInt y = 0; y < aHeight; ++y, t += iW * 4, aPixels += aStride) Mem::Copy(t, aPixels, aWidth * 4);
+		Say(aX, aY, aWidth, aHeight);
+		}
+	void Pointer(const TVm8*, int, int) {}				// (a touch or the mouse of this device shows its place itself)
+	void PointerAt(int, int) {}
+private:
+	void Say(TInt aX, TInt aY, TInt aWidth, TInt aHeight)
+		{
+		const TVmChange c = { aX, aY, aWidth, aHeight };
+		if (iChanges.Send(c) != KErrNone) ((TVmPicture*)iBase)->iAll = 1;
+		}
+	void Wake()
+		{
+		if (!__atomic_exchange_n(&iArmed, 0, __ATOMIC_SEQ_CST)) return;
+		TRequestStatus* s = &iWake;
+		iThread.RequestComplete(s, KErrNone);
+		}
+	static TInt Thread(TAny* aThis) { ((TScreenLink*)aThis)->Serve(); return KErrNone; }
+	void Serve();
+	TInt Start(RProcess& aView);
+	void Take(const TVmInput& aIn);
+
+	RChunk iPicture;
+	RMsgQueue<TVmChange> iChanges;
+	RMsgQueue<TVmInput> iInput;
+	TUint8* iBase;
+	TInt iSize, iW;
+	RThread iThread;
+	TRequestStatus iWake;
+	volatile TUint32 iArmed;
+	volatile TBool iWanted, iStop;
+	TMachine* iMachine;
+	};
+
 struct TMachine
 	{
+	TMachine() : iKeys(TVirtioInput::EKeyboard), iPointer(TVirtioInput::EPointer) {}
+	TVirtioGpu iGpu;
+	TVirtioInput iKeys, iPointer;
+	TScreenLink iScreen;
 	TConsoleOut iOut[2];
 	TLine iUartLine, iLines[KMaxVirtio];
 	TPl011 iUart;
 	TClock iClock;
 	TPl031 iRtc;
+	TFwCfg iFwCfg;
 	TVirtioConsole iCon;
 	TVirtioBlk iBlk[KMaxDisks];
 	TVirtioNet iCard;
 	TNetLink iNet;
 	TVirtioPowerKey iPower;
 	TFileDisk iFiles[KMaxDisks];
+	TQcow2 iQcow2[KMaxDisks];					// used for the disks in that format
 	TVirtioMmio* iVirtio[KMaxVirtio];
 	TInt iCount, iOpen;
 	};
@@ -231,6 +326,7 @@ static TVmDevice* Device(TUint64 aAddr, TUint& aOff)
 	aOff = (TUint)aAddr & (KVmWindow - 1);
 	if (aAddr - KVmUart < KVmWindow) return &M->iUart;
 	if (aAddr - KVmRtc < KVmWindow) return &M->iRtc;
+	if (aAddr - KVmFwCfg < KVmWindow) return &M->iFwCfg;
 	const TUint64 n = (aAddr - KVmVirtio) / KVmWindow;
 	return aAddr >= KVmVirtio && n < (TUint64)M->iCount ? M->iVirtio[(TInt)n] : NULL;
 	}
@@ -332,7 +428,7 @@ static TInt OpenWindow(RPheTty& aTty, TInt& aId)
 	TInt r = aTty.Handle() ? KErrNone : aTty.Connect();
 	if (r != KErrNone) return r;
 	aId = aTty.New(0, 0, EPheShellNone);
-	if (aId > 0) aTty.ConTitle(aId, Cfg.iName);
+	if (aId > 0) aTty.ConTitle(aId, Cfg.iTitle.Length() ? Cfg.iTitle : Cfg.iName);
 	return aId < 0 ? aId : KErrNone;
 	}
 
@@ -389,6 +485,7 @@ static TInt ConsoleThread(TAny*)
 			TInt id = -1;
 			if (what == EPheVmPower) PressPower();
 			else if (what == EPheVmCut) Finish(EVmUser);
+			else if (what == EPheVmShow) { Lock.Wait(); if (InputTo && Cfg.iScreenW) InputTo->iScreen.Ask(); Lock.Signal(); }
 			else if (what == EPheVmConsole && ttyId < 0 && OpenWindow(tty, id) == KErrNone) { ttyId = id; VmTty = id; Publish(); }
 			}
 		if (writing && wr != KRequestPending)
@@ -422,6 +519,102 @@ static TInt ConsoleThread(TAny*)
 		else if (ttyId >= 0 && !reading) { tty.ConRead(ttyId, key, rd); reading = ETrue; }
 		User::WaitForAnyRequest();
 		}
+	}
+
+// ---- the screen's thread
+
+TInt TScreenLink::Open(TMachine& aMachine)
+	{
+	iMachine = &aMachine;
+	iWanted = ETrue; iStop = EFalse; iArmed = 0; iW = 0;
+	TInt r = iPicture.CreateGlobal(KNullDesC, KVmPixels, KPictureMax);
+	if (r == KErrNone) r = iChanges.CreateGlobal(KNullDesC, KVmChanges);
+	if (r == KErrNone) r = iInput.CreateGlobal(KNullDesC, KVmInputs);
+	if (r != KErrNone) return r;
+	iBase = iPicture.Base();
+	iSize = KVmPixels;
+	Mem::FillZ(iBase, sizeof(TVmPicture));			// (new memory is not empty here)
+	TVmPicture& p = *(TVmPicture*)iBase;
+	p.iMonitor = (TUint32)RProcess().Id();
+	TPtr title(p.iTitle, KVmTitle);
+	title.Copy((Cfg.iTitle.Length() ? Cfg.iTitle : Cfg.iName).Left(KVmTitle));
+	p.iTitleLength = title.Length();
+	aMachine.iGpu.SetScreen(this, Cfg.iScreenW, Cfg.iScreenH, KPictureMemory);
+	r = iThread.Create(_L("vmscreen"), &Thread, KVmStack, NULL, this);
+	if (r == KErrNone) iThread.Resume();
+	return r;
+	}
+
+void TScreenLink::Close()			// (no guest runs any more)
+	{
+	if (iThread.Handle() && iMachine)
+		{
+		TRequestStatus s;
+		iThread.Logon(s);
+		iStop = ETrue;
+		while (s == KRequestPending) { Wake(); User::After(2000); }
+		User::WaitForRequest(s);
+		iThread.Close();
+		iMachine->iGpu.SetScreen(NULL, 0, 0, 0);
+		}
+	iInput.Close();
+	iChanges.Close();
+	iPicture.Close();
+	}
+
+TInt TScreenLink::Start(RProcess& aView)
+	{
+	TInt r = aView.Create(KPheVmView, KNullDesC);
+	if (r != KErrNone) return r;
+	r = aView.SetParameter(KVmSlotPicture, iPicture);
+	if (r == KErrNone) r = aView.SetParameter(KVmSlotChanges, iChanges);
+	if (r == KErrNone) r = aView.SetParameter(KVmSlotInput, iInput);
+	if (r != KErrNone) { aView.Kill(r); aView.Close(); return r; }
+	((TVmPicture*)iBase)->iAll = 1;
+	aView.Resume();
+	return KErrNone;
+	}
+
+void TScreenLink::Take(const TVmInput& aIn)
+	{
+	if (aIn.iKind == EVmPowerKey) { PressPower(); return; }
+	Lock.Wait();
+	const TBool down = aIn.iKind == EVmKeyDown;
+	if (aIn.iKind == EVmPointerTo) iMachine->iPointer.MoveTo(aIn.iA & 0x7FFF, aIn.iB & 0x7FFF);
+	else if (down || aIn.iKind == EVmKeyUp) (aIn.iA >= TVirtioInput::KLeft ? iMachine->iPointer : iMachine->iKeys).Key(aIn.iA, down);
+	Lock.Signal();
+	}
+
+void TScreenLink::Serve()
+	{
+	RProcess view;
+	TBool shown = EFalse;
+	TRequestStatus ended(KErrNone), data(KErrNone);
+	iInput.NotifyDataAvailable(data);
+	for (;;)
+		{
+		iWake = KRequestPending;
+		__atomic_store_n(&iArmed, 1, __ATOMIC_SEQ_CST);
+		if (iStop) break;
+		if (shown && ended != KRequestPending) { view.Close(); shown = EFalse; }
+		if (iWanted)
+			{
+			iWanted = EFalse;
+			TInt r = KErrNone;
+			if (shown) { TVmChange c = { 0, 0, -1, 0 }; iChanges.Send(c); }		// (it comes to the front)
+			else if ((r = Start(view)) == KErrNone) { ended = KRequestPending; view.Logon(ended); shown = ETrue; }
+			if (r != KErrNone) Print(_L8("the window for the screen: error %d"), r);
+			}
+		if (data != KRequestPending)
+			{
+			TVmInput in;
+			while (iInput.Receive(in) == KErrNone) Take(in);
+			iInput.NotifyDataAvailable(data);
+			}
+		User::WaitForAnyRequest();
+		}
+	iInput.CancelDataAvailable();
+	if (shown) { view.LogonCancel(ended); view.Close(); }			// (the window sees the monitor or the picture go)
 	}
 
 // ---- loading
@@ -604,6 +797,24 @@ static TInt UnpackDisk(const TDesC& aName)
 	return r;
 	}
 
+// an empty disk for a new machine: a small file that grows with what the guest writes
+static TInt MakeDisk(const TDesC& aName)
+	{
+	RFile64 f;
+	TInt r = f.Create(Fs, aName, EFileWrite | EFileShareExclusive);
+	if (r != KErrNone) return r;
+	f.Close();
+	TFileDisk d;
+	TVm64 size; TBool ro;
+	r = d.Open(aName, size, ro);
+	if (r != KErrNone) return r;
+	Print(_L8("a new disk of %d GB"), Cfg.iNewDisk);
+	if (!TQcow2::Create(d, (TVm64)Cfg.iNewDisk << 30)) r = KErrDiskFull;
+	d.Close();
+	if (r != KErrNone) Fs.Delete(aName);
+	return r;
+	}
+
 static TInt LoadGuest(TUint64& aEntry, TUint64& aDtb)
 	{
 	TUint64 head[8];
@@ -632,6 +843,7 @@ static TInt LoadGuest(TUint64& aEntry, TUint64& aDtb)
 	b.iRamSize = ram; b.iCpus = Cfg.iCpus; b.iVirtio = M->iCount;
 	b.iInitrd = at.iInitrd; b.iInitrdSize = (TUint)initrd;
 	b.iCmdLine = (const char*)Cfg.iCmdLine.PtrZ();
+	b.iScreen = Cfg.iScreenW != 0;
 	for (TUint i = 0; i < sizeof(b.iSeed); ++i) b.iSeed[i] = (TUint8)Math::Random();
 	if (ArmDeviceTree(Ram + (at.iDtb - KVmRamBase), 0x10000, b) < 0) return KErrOverflow;
 	aEntry = at.iKernel;
@@ -659,10 +871,29 @@ static TInt CreateDevices()
 		TVm64 size; TBool ro;
 		TInt r = M->iFiles[i].Open(Cfg.iDisk[i], size, ro);
 		if (r == KErrNotFound && UnpackDisk(Cfg.iDisk[i]) == KErrNone) r = M->iFiles[i].Open(Cfg.iDisk[i], size, ro);
+		if (r == KErrNotFound && Cfg.iNewDisk && Cfg.iDisk[i].Right(6).CompareF(_L(".qcow2")) == 0)
+			{
+			r = MakeDisk(Cfg.iDisk[i]);
+			if (r == KErrNone) r = M->iFiles[i].Open(Cfg.iDisk[i], size, ro);
+			}
 		if (r != KErrNone) { Print(_L8("disk %d: error %d"), i, r); return r; }
 		M->iOpen = i + 1;
-		Print(_L8("disk %d: %d KB%S"), i, (TInt)(size >> 10), ro ? &_L8(", read only") : &KNullDesC8());
-		M->iBlk[i].SetDisk(&M->iFiles[i], size, ro);
+		MVmDisk* disk = &M->iFiles[i];
+		TVm8 head[4];
+		if (size >= 512 && disk->Read(0, head, 4) && TQcow2::Is(head))
+			{
+			TQcow2& q = M->iQcow2[i];
+			const TQcow2::TState state = q.Open(*disk, size, ro, &Inflate);
+			if (state != TQcow2::EOk)
+				{
+				Print(_L8("disk %d: %S"), i, state == TQcow2::EUnsupported ? &_L8("this kind of qcow2 file is not supported (a backing file, encryption, snapshots or zstd)")
+					: state == TQcow2::ENoMemory ? &_L8("too little memory") : &_L8("the qcow2 file is damaged"));
+				return state == TQcow2::ENoMemory ? KErrNoMemory : state == TQcow2::EBroken ? KErrCorrupt : KErrNotSupported;
+				}
+			disk = &q; size = q.Size(); ro = q.ReadOnly();
+			}
+		Print(_L8("disk %d: %d MB%S%S"), i, (TInt)(size >> 20), disk == &M->iFiles[i] ? &KNullDesC8() : &_L8(", qcow2"), ro ? &_L8(", read only") : &KNullDesC8());
+		M->iBlk[i].SetDisk(disk, size, ro);
 		M->iVirtio[M->iCount++] = &M->iBlk[i];
 		}
 	if (Cfg.iNet)
@@ -672,6 +903,15 @@ static TInt CreateDevices()
 		M->iVirtio[M->iCount++] = &M->iCard;
 		}
 	M->iVirtio[M->iCount++] = &M->iPower;
+	M->iFwCfg.Set(g, Cfg.iCpus);
+	if (Cfg.iScreenW)
+		{
+		const TInt r = M->iScreen.Open(*M);
+		if (r != KErrNone) { Print(_L8("the screen: error %d"), r); return r; }
+		M->iVirtio[M->iCount++] = &M->iGpu;
+		M->iVirtio[M->iCount++] = &M->iKeys;
+		M->iVirtio[M->iCount++] = &M->iPointer;
+		}
 	for (TInt i = 0; i < M->iCount; ++i) { M->iLines[i].iLine = KVmVirtioLine + i; M->iVirtio[i]->Set(g, &M->iLines[i]); }
 	return KErrNone;
 	}
@@ -701,7 +941,7 @@ static TVmEnd RunOnce()
 	End = EVmRunning;
 	TInt r = Hv.Open();
 	if (r == KErrNone) r = Hv.Create(info, ram);
-	if (r != KErrNone) { Print(_L8("no machine: error %d"), r); Hv.Close(); return EVmFailed; }
+	if (r != KErrNone) { Print(_L8("no machine: error %d"), r); Hv.Close(); FailedWith = r; return EVmFailed; }
 	Ram = ram.Base();
 	RThread t[KHvMaxVcpus];
 	TInt64 last[KHvMaxVcpus];
@@ -720,7 +960,7 @@ static TVmEnd RunOnce()
 		r = t[i].Create(n, &VcpuThread, KVmStack, NULL, (TAny*)(TIntPtr)i);
 		if (r == KErrNone) { ++threads; t[i].SetPriority(KVcpuPriority); t[i].Resume(); }
 		}
-	if (r != KErrNone) { Print(_L8("the guest was not started: error %d"), r); End = EVmFailed; }
+	if (r != KErrNone) { Print(_L8("the guest was not started: error %d"), r); End = EVmFailed; FailedWith = r; }
 	InputTo = M;
 	if (r == KErrNone) { VmState = EPheVmRunning; Publish(); }
 	while (End == EVmRunning)
@@ -739,10 +979,11 @@ static TVmEnd RunOnce()
 	PrintStats(t, threads, last, 0);
 	for (TInt i = 0; i < threads; ++i) t[i].Close();
 	Lock.Wait(); InputTo = NULL; Lock.Signal();
+	if (M && Cfg.iScreenW) M->iScreen.Close();
 	if (M) { const TInt lost = M->iCard.Lost(); M->iNet.Close(); if (lost) Print(_L8("network: %d frames found no room in the guest"), lost); }
 	Hv.Close();						// the machine ends here; the memory with the last handle
 	ram.Close();
-	if (M) { for (TInt i = 0; i < M->iOpen; ++i) M->iFiles[i].Close(); }
+	if (M) { for (TInt i = 0; i < M->iOpen; ++i) { M->iQcow2[i].Flush(); M->iFiles[i].Close(); } }
 	delete M;
 	M = NULL;
 	return (TVmEnd)End;
@@ -827,12 +1068,21 @@ static TInt Setting(const TDesC8& aText)
 		const TPtrC base(val.Locate(':') < 0 ? Base : TPtrC());
 		if (base.Length() + val.Length() > name->MaxLength()) return KErrOverflow;
 		TFileName v;
-		v.Copy(val);
+		if (CnvUtfConverter::ConvertToUnicodeFromUtf8(v, val) != 0) v.Copy(val);
 		*name = base;
 		name->Append(v);
 		return KErrNone;
 		}
-	if (Is(key, _L8("name"))) { if (!val.Length() || val.Length() > KPheVmNameMax) return KErrArgument; Cfg.iName.Copy(val); return KErrNone; }
+	if (Is(key, _L8("name"))) { if (!val.Length()) return KErrArgument; CnvUtfConverter::ConvertToUnicodeFromUtf8(Cfg.iTitle, val); return KErrNone; }
+	if (Is(key, _L8("screen")))
+		{
+		TInt h = 0;
+		if (val == _L8("no")) { Cfg.iScreenW = Cfg.iScreenH = 0; return KErrNone; }
+		if (val == _L8("yes")) { Cfg.iScreenW = 640; Cfg.iScreenH = 480; return KErrNone; }
+		if (!number || lex.Get() != 'x' || lex.Val(h) != KErrNone || !lex.Eos() || n < 320 || h < 200 || n > 8192 || h > 4320) return KErrArgument;
+		Cfg.iScreenW = n; Cfg.iScreenH = h;
+		return KErrNone;
+		}
 	if (Is(key, _L8("cmdline"))) { if (val.Length() >= Cfg.iCmdLine.MaxLength()) return KErrOverflow; Cfg.iCmdLine = val; return KErrNone; }
 	if (Is(key, _L8("console")))
 		{
@@ -857,6 +1107,7 @@ static TInt Setting(const TDesC8& aText)
 		}
 	if (!number) return KErrArgument;
 	if (Is(key, _L8("mem"))) { if (n < 16 || n > 2047) return KErrArgument; Cfg.iMem = n; return KErrNone; }
+	if (Is(key, _L8("newdisk"))) { if (n < 1 || n > 1000) return KErrArgument; Cfg.iNewDisk = n; return KErrNone; }
 	if (Is(key, _L8("cpus"))) { if (n < 1 || n > KHvMaxVcpus) return KErrArgument; Cfg.iCpus = n; return KErrNone; }
 	if (Is(key, _L8("stats"))) { if (n < 0 || n > 1000) return KErrArgument; Cfg.iStats = n; return KErrNone; }
 	if (Is(key, _L8("selftest"))) { Cfg.iSelfTest = n; return KErrNone; }
@@ -948,6 +1199,7 @@ static TInt SelfTest()
 static void OpenLine()
 	{
 	if (Cfg.iConsole == EVmConDebug) return;
+	if (Cfg.iConsole == EVmConWindow && Cfg.iScreenW) return;		// (the screen is the window; the terminal comes when it is asked for)
 	LineWanted = Cfg.iConsole == EVmConAuto ? EVmConTty : Cfg.iConsole;
 	WakeConsole();
 	while (LineResult == KRequestPending) User::After(1000);
@@ -1086,9 +1338,20 @@ static TInt Run()
 		}
 	delete args;
 	delete word;
+	if (!Cfg.iKernel.Length() && Cfg.iDisks)		// a disk alone: the firmware starts what is on it
+		{
+		_LIT(KDrives, "ECZ");
+		TInt size;
+		for (TInt i = 0; i < 3 && !Cfg.iKernel.Length(); ++i)
+			{
+			Cfg.iKernel.Format(_L("%c:\\resource\\phevmm\\uefi.fd"), KDrives()[i]);
+			if (SizeOf(Cfg.iKernel, size, NULL) != KErrNone) Cfg.iKernel.Zero();
+			}
+		if (!Cfg.iKernel.Length()) { OpenLine(); Print(_L8("the firmware uefi.fd is not installed")); return KErrNotFound; }
+		}
 	if (Cfg.iKernel.Length())
 		{
-		if (!Cfg.iName.Length()) Cfg.iName = _L("guest");
+		if (!Cfg.iName.Length()) Cfg.iName = Cfg.iTitle.Length() ? TPtrC(Cfg.iTitle) : TPtrC(_L("guest"));
 		const TInt n = TakeName();
 		if (n != KErrNone)
 			{
@@ -1117,7 +1380,7 @@ static TInt Run()
 		Print(e == EVmOff ? _L8("the guest switched itself off") : e == EVmReset ? _L8("the guest starts again")
 			: e == EVmUser ? _L8("ended from the console") : _L8("the guest stopped with an error"));
 		} while (e == EVmReset);
-	return e == EVmFailed ? KErrGeneral : KErrNone;
+	return e == EVmFailed ? FailedWith : KErrNone;
 	}
 
 TInt E32Main()

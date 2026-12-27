@@ -8,6 +8,8 @@ enum TPheMachinesCommands
 	{
 	EPheVmOpen = 0x6100,	// a tap: start it, or show its console when it runs
 	EPheVmStart,
+	EPheVmNew,
+	EPheVmScreen,
 	EPheVmConsoleTab,
 	EPheVmOff,
 	EPheVmEnd,

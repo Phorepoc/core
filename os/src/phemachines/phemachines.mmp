@@ -27,7 +27,7 @@ END
 USERINCLUDE		.
 APP_LAYER_SYSTEMINCLUDE
 
-LIBRARY			euser.lib apparc.lib apgrfx.lib cone.lib eikcore.lib avkon.lib eikcoctl.lib eikdlg.lib ws32.lib gdi.lib efsrv.lib bafl.lib aknskins.lib
+LIBRARY			euser.lib apparc.lib apgrfx.lib cone.lib eikcore.lib avkon.lib eikcoctl.lib eikdlg.lib ws32.lib gdi.lib efsrv.lib bafl.lib aknskins.lib charconv.lib
 
 EPOCSTACKSIZE	0x8000
 EPOCHEAPSIZE	0x10000 0x400000

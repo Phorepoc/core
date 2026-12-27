@@ -6,6 +6,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <string>
+#include "../fwcfg.h"
+#include "../screen.h"
 #include "../virtio.h"
 #include "../armboot.h"
 
@@ -124,11 +126,20 @@ static void Block()
 		CHECK((b.Read(0x70, 4) & 64) && !q.Got(id, len) && line.iOn);
 		b.Write(0x50, 4, 0);
 		}
+	b.Write(0xAC, 4, 1);							// no shared memory: its length is all ones
+	CHECK(b.Read(0xB0, 4) == 0xFFFFFFFF && b.Read(0xB4, 4) == 0xFFFFFFFF);
+	{												// a driver that leaves the ring's size as it is (UEFI's for graphics) writes 0: the full size
+	Start(b, 0);
+	b.Write(0x38, 4, 0);
+	b.Write(0x80, 4, (TVm32)KBase); b.Write(0x90, 4, (TVm32)KBase + 0x1000); b.Write(0xA0, 4, (TVm32)KBase + 0x2000);
+	b.Write(0x44, 4, 1);
+	CHECK(b.Read(0x44, 4) == 1 && !(b.Read(0x70, 4) & 64));
+	}
 	for (int bad = 0; bad < 5; ++bad)				// rings in impossible places
 		{
 		Start(b, 0);
 		TDrv w(b, 0, KBase, 8);
-		b.Write(0x38, 4, bad == 0 ? 0 : bad == 1 ? 3 : bad == 2 ? 256 : 8);
+		b.Write(0x38, 4, bad == 0 ? 12 : bad == 1 ? 3 : bad == 2 ? 256 : 8);
 		b.Write(0x80, 4, bad == 3 ? 0x10 : (TVm32)KBase); b.Write(0x90, 4, (TVm32)KBase + 0x1000); b.Write(0xA0, 4, bad == 4 ? (TVm32)KBase + KSize - 8 : (TVm32)KBase + 0x2000);
 		b.Write(0x44, 4, 1);
 		CHECK(!b.Read(0x44, 4) && (b.Read(0x70, 4) & 64));
@@ -267,6 +278,37 @@ static void Rtc()
 	c.t += 5; CHECK(r.Read(0, 4) == 1005);
 	}
 
+static void FwCfg()
+	{
+	TFwCfg f; TGuestMem g = { Mem, KBase, KSize };
+	f.Set(g, 4);
+	auto sel = [&](TVm16 k) { f.Write(8, 2, __builtin_bswap16(k)); };
+	CHECK(f.Read(0x10, 8) == 0x47464320554D4551ull && f.Read(0x10, 4) == 0x554D4551 && f.Read(0x14, 4) == 0x47464320);
+	sel(0); CHECK(f.Read(0, 4) == 0x554D4551 && f.Read(0, 8) == 0);
+	sel(0); CHECK(f.Read(0, 1) == 'Q' && f.Read(0, 1) == 'E' && f.Read(0, 2) == 0x554D);
+	sel(1); CHECK(f.Read(0, 4) == 3);
+	sel(5); CHECK(f.Read(0, 2) == 4);
+	sel(0x19); CHECK(f.Read(0, 4) == 0);
+	sel(0x8000); CHECK(f.Read(0, 8) == 0);
+	const TVm64 at = KBase + 0x100;
+	TVm8* const p = Mem + 0x100;
+	auto dma = [&](TVm32 c, TVm32 len, TVm64 to, bool halves)
+		{
+		const TVm32 w[2] = { __builtin_bswap32(c), __builtin_bswap32(len) }; const TVm64 a = __builtin_bswap64(to);
+		memcpy(p, w, 8); memcpy(p + 8, &a, 8);
+		if (halves) { f.Write(0x10, 4, __builtin_bswap32((TVm32)(at >> 32))); f.Write(0x14, 4, __builtin_bswap32((TVm32)at)); }
+		else f.Write(0x10, 8, __builtin_bswap64(at));
+		TVm32 r; memcpy(&r, p, 4); return __builtin_bswap32(r);
+		};
+	memset(Mem + 0x200, 0xCC, 16);
+	CHECK(dma(0 << 16 | 8 | 2, 6, KBase + 0x200, false) == 0 && !memcmp(Mem + 0x200, "QEMU\0\0\xCC", 7));
+	CHECK(dma(1 << 16 | 8, 0, 0, true) == 0 && dma(2, 4, KBase + 0x200, true) == 0 && Mem[0x200] == 3);
+	CHECK(dma(0 << 16 | 8 | 4, 2, 0, false) == 0 && dma(2, 2, KBase + 0x200, false) == 0 && !memcmp(Mem + 0x200, "MU", 2));
+	CHECK(dma(4, 0xFFFFFFFF, 0, false) == 0);
+	CHECK(dma(2, 32, KBase + KSize - 16, false) == 1 && dma(2, 0xFFFFFFFF, KBase, false) == 1 && dma(2, 4, 0, false) == 1 && dma(16, 4, KBase, false) == 1);
+	f.Write(0x10, 8, __builtin_bswap64(KBase + KSize - 8)); f.Write(0x10, 8, 0); f.Write(0x10, 8, ~0ull);		// no place for an answer
+	}
+
 static void Boot(const char* aDtb)
 	{
 	TVm8 h[64]; memset(h, 0, 64);
@@ -318,6 +360,160 @@ static void Compressed()
 	CHECK(!ArmImageStream(h, 0xC860 + 5000, at, len));
 	}
 
+struct TPic : MVmScreen
+	{
+	int w = -1, h = -1, shows = 0, x = 0, y = 0, cw = 0, ch = 0, hot = -1, px = -1, py = -1; bool shape = false;
+	TVm32 p[64 * 64];
+	void Mode(int a, int b) { w = a; h = b; }
+	void Show(const TVm8* f, int s, int ax, int ay, int aw, int ah)
+		{
+		++shows; x = ax; y = ay; cw = aw; ch = ah;
+		TVm32 sum = 0;
+		for (int i = 0; i < ah; ++i)
+			for (int k = 0; k < aw * 4; ++k) sum += f[i * s + k];			// (all of it is there: the sanitizer watches)
+		if (w <= 64 && h <= 64) for (int i = 0; i < ah; ++i) { CHECK(ax + aw <= w && ay + ah <= h); memcpy(p + (ay + i) * 64 + ax, f + i * s, aw * 4); }
+		p[0] ^= sum & 0;
+		}
+	void Pointer(const TVm8* f, int a, int b) { shape = f != 0; hot = a << 8 | b; if (f) { volatile TVm8 v = f[64 * 64 * 4 - 1]; (void)v; } }
+	void PointerAt(int a, int b) { px = a; py = b; }
+	};
+
+static void Screen()
+	{
+	TLn line; TPic pic; TVirtioGpu c;
+	TGuestMem g = { Mem, KBase, KSize };
+	c.Set(g, &line); c.SetScreen(&pic, 360, 640, 100000);
+	CHECK(c.Read(8, 4) == 16 && c.Read(0x108, 4) == 1 && c.Read(0x100, 4) == 0 && c.Read(0x10C, 4) == 0);
+	Start(c, 0);
+	TDrv q(c, 0, KBase, 8), cur(c, 1, KBase + 0x4000, 8);
+	q.Setup(); cur.Setup(); c.Write(0x70, 4, 15);
+	const TVm64 rq = KBase + 0x10000, an = KBase + 0x11000, px = KBase + 0x12000;
+	TVm32 id, len;
+	auto cmd = [&](TDrv& d, std::initializer_list<TVm32> a, TVm32 fence = 0) -> TVm32
+		{
+		TVm32 w[64] = { *a.begin(), fence ? 1u : 0u, fence, 0, 0, 0 };
+		int n = 6;
+		for (auto i = a.begin() + 1; i != a.end(); ++i) w[n++] = *i;
+		memcpy(d.P(rq), w, n * 4); memset(d.P(an), 0xEE, 500);
+		// the header apart from the rest when there is a rest
+		if (n > 8) { d.Desc(0, rq, 32, 1, 1); d.Desc(1, rq + 32, n * 4 - 32, 1, 2); d.Desc(2, an, 408, 2, 0); }
+		else { d.Desc(0, rq, n * 4, 1, 2); d.Desc(2, an, 408, 2, 0); }
+		d.Go(0);
+		if (!d.Got(id, len)) return 0;
+		TVm32 r[4]; memcpy(r, d.P(an), 16);
+		CHECK(r[1] == (fence ? 1u : 0u) && r[2] == fence);
+		return r[0];
+		};
+	CHECK(cmd(q, { 0x100 }, 77) == 0x1101 && len == 408);
+	TVm32 one[6]; memcpy(one, q.P(an) + 24, 24); CHECK(!one[0] && !one[1] && one[2] == 360 && one[3] == 640 && one[4] == 1);
+	CHECK(cmd(q, { 0x102, 5, 0 }) == 0x1203 && cmd(q, { 0x101, 0, 1, 8, 8 }) == 0x1203 && cmd(q, { 0x101, 5, 9, 8, 8 }) == 0x1205);
+	CHECK(cmd(q, { 0x101, 5, 1, 8193, 8 }) == 0x1205 && cmd(q, { 0x101, 5, 1, 0, 8 }) == 0x1205 && cmd(q, { 0x101, 5, 1, 200, 200 }) == 0x1201);
+	CHECK(cmd(q, { 0x101, 5, 2, 16, 8 }) == 0x1100 && cmd(q, { 0x101, 5, 2, 16, 8 }) == 0x1203);
+	for (int i = 0; i < 128; ++i) { const TVm32 v = 0xFF000000 | i * 0x010203; memcpy(q.P(px) + 4 * i, &v, 4); }
+	// without memory; then memory in three pieces that cut a pixel
+	CHECK(cmd(q, { 0x105, 0, 0, 16, 8, 0, 0, 5, 0 }) == 0x1200);
+	CHECK(cmd(q, { 0x106, 5, 3, (TVm32)px, 0, 70, 0, (TVm32)px + 70, 0, 200, 0, (TVm32)px + 270, 0, 242, 0 }) == 0x1100);
+	CHECK(cmd(q, { 0x106, 5, 1, (TVm32)px, 0, 70, 0 }) == 0x1205);
+	CHECK(cmd(q, { 0x105, 0, 0, 16, 8, 0, 0, 5, 0 }) == 0x1100 && cmd(q, { 0x105, 0, 1, 16, 8, 0, 0, 5, 0 }) == 0x1205);
+	CHECK(cmd(q, { 0x105, 0, 0, 16, 8, 4, 0, 5, 0 }) == 0x1205 && cmd(q, { 0x105, 0, 0, 16, 1, ~0u, ~0u, 5, 0 }) == 0x1205);
+	CHECK(cmd(q, { 0x103, 0, 0, 16, 8, 1, 5 }) == 0x1202 && cmd(q, { 0x103, 0, 0, 17, 8, 0, 5 }) == 0x1205 && cmd(q, { 0x103, 0, 0, 16, 8, 0, 6 }) == 0x1203 && pic.w == -1);
+	CHECK(cmd(q, { 0x104, 0, 0, 16, 8, 5, 0 }) == 0x1100 && !pic.shows);				// not on the screen
+	CHECK(cmd(q, { 0x105, 0, 0, 16, 8, 0, 0, 5, 0 }) == 0x1100 && cmd(q, { 0x103, 4, 2, 10, 5, 0, 5 }) == 0x1100 && pic.w == 10 && pic.h == 5);
+	CHECK(cmd(q, { 0x104, 0, 0, 16, 8, 5, 0 }) == 0x1100 && pic.shows == 1 && pic.x == 0 && pic.y == 0 && pic.cw == 10 && pic.ch == 5);
+	CHECK(pic.p[0] == (0xFF000000 | (2 * 16 + 4) * 0x010203) && pic.p[4 * 64 + 9] == (0xFF000000 | (6 * 16 + 13) * 0x010203));
+	CHECK(cmd(q, { 0x104, 6, 3, 2, 1, 5, 0 }) == 0x1100 && pic.x == 2 && pic.y == 1 && pic.cw == 2 && pic.ch == 1);
+	CHECK(cmd(q, { 0x104, 0, 0, 4, 8, 5, 0 }) == 0x1100 && pic.shows == 2 && cmd(q, { 0x104, 0, 0, ~0u, 8, 5, 0 }) == 0x1205);
+	c.Again(); CHECK(pic.shows == 3 && pic.cw == 10);
+	// a part, with its place in the memory; another order of colours
+	const TVm32 v = 0x11223344; memcpy(q.P(px) + 4 * (3 * 16 + 5), &v, 4);
+	CHECK(cmd(q, { 0x105, 5, 3, 1, 1, 4 * (3 * 16 + 5), 0, 5, 0 }) == 0x1100 && cmd(q, { 0x104, 5, 3, 1, 1, 5, 0 }) == 0x1100 && pic.p[1 * 64 + 1] == v);
+	CHECK(cmd(q, { 0x101, 6, 67, 2, 1 }) == 0x1100 && cmd(q, { 0x106, 6, 1, (TVm32)px + 4 * (3 * 16 + 5), 0, 8, 0 }) == 0x1100);
+	CHECK(cmd(q, { 0x105, 0, 0, 2, 1, 0, 0, 6, 0 }) == 0x1100 && cmd(q, { 0x103, 0, 0, 2, 1, 0, 6 }) == 0x1100 && cmd(q, { 0x104, 0, 0, 2, 1, 6, 0 }) == 0x1100 && pic.p[0] == 0x11443322);
+	// a piece outside the guest's memory
+	CHECK(cmd(q, { 0x107, 6, 0 }) == 0x1100 && cmd(q, { 0x106, 6, 1, 0, 0, 8, 0 }) == 0x1100 && cmd(q, { 0x105, 0, 0, 2, 1, 0, 0, 6, 0 }) == 0x1205);
+	// the pointer
+	CHECK(cmd(cur, { 0x300, 0, 7, 9, 0, 5, 1, 2, 0 }) == 0x1203 && cmd(q, { 0x101, 7, 1, 64, 64 }) == 0x1100);
+	CHECK(cmd(cur, { 0x300, 0, 7, 9, 0, 7, 1, 2, 0 }) == 0x1100 && pic.shape && pic.hot == 0x102 && pic.px == 7 && pic.py == 9);
+	CHECK(cmd(cur, { 0x301, 0, 8, 10, 0, 0, 0, 0, 0 }) == 0x1100 && pic.shape && pic.px == 8 && cmd(cur, { 0x300, 0, 7, 9, 0, 0, 0, 0, 0 }) == 0x1100 && !pic.shape);
+	CHECK(cmd(cur, { 0x100 }) == 0x1200 && cmd(q, { 0x300, 0, 7, 9, 0, 7, 1, 2, 0 }) == 0x1200 && cmd(q, { 0x108, 0, 0 }) == 0x1200 && cmd(q, { 0x101, 9 }) == 0x1205);
+	// a new size of the window
+	c.Write(0x64, 4, 3); CHECK(!line.iOn);
+	c.Resize(640, 360); CHECK(line.iOn && c.Read(0x60, 4) == 2 && c.Read(0x100, 4) == 1);
+	c.Write(0x104, 4, 1); CHECK(c.Read(0x100, 4) == 0 && cmd(q, { 0x100 }) == 0x1101 && (memcpy(one, q.P(an) + 24, 24), one[2] == 640 && one[3] == 360));
+	CHECK(cmd(q, { 0x102, 6, 0 }) == 0x1100 && pic.w == 0);
+	CHECK(cmd(q, { 0x103, 0, 0, 16, 8, 0, 5 }) == 0x1100 && pic.w == 16);
+	c.Write(0x70, 4, 0); CHECK(pic.w == 0);				// the driver starts anew: nothing is left
+	Start(c, 0); q.next = q.seen = 0; q.Setup(); c.Write(0x70, 4, 15);
+	CHECK(cmd(q, { 0x101, 5, 1, 150, 150 }) == 0x1100 && cmd(q, { 0x101, 6, 1, 150, 150 }) == 0x1201 && cmd(q, { 0x102, 5, 0 }) == 0x1100 && cmd(q, { 0x101, 6, 1, 150, 150 }) == 0x1100);
+	}
+
+static void InputDevices()
+	{
+	TLn line; TVirtioInput k(TVirtioInput::EKeyboard), p(TVirtioInput::EPointer);
+	TGuestMem g = { Mem, KBase, KSize };
+	k.Set(g, &line); p.Set(g, &line);
+	auto ask = [&](TVirtioInput& d, int s, int u) { d.Write(0x100, 1, s); d.Write(0x101, 1, u); return (int)d.Read(0x102, 1); };
+	CHECK(k.Read(8, 4) == 18 && ask(k, 1, 0) == 17 && k.Read(0x108, 1) == 'P' && k.Read(0x118, 1) == 'd' && k.Read(0x119, 1) == 0);
+	CHECK(ask(k, 0x11, 1) == 31 && k.Read(0x108, 1) == 0xFE && k.Read(0x126, 1) == 0xFF && k.Read(0x127, 1) == 0 && ask(k, 0x11, 3) == 0 && ask(k, 0x12, 0) == 0 && ask(k, 0x11, 0x14) == 1);
+	CHECK(ask(p, 0x11, 1) == 35 && p.Read(0x108 + 34, 1) == 7 && p.Read(0x108, 1) == 0 && ask(p, 0x11, 3) == 1 && p.Read(0x108, 1) == 3 && ask(p, 0x12, 1) == 20 && p.Read(0x10C, 4) == 32767 && ask(p, 0x12, 2) == 0);
+	CHECK(!k.Key(30, true));
+	Start(k, 0);
+	TDrv q(k, 0, KBase, 4), s(k, 1, KBase + 0x4000, 4);
+	q.Setup(); s.Setup(); k.Write(0x70, 4, 15);
+	const TVm64 a = KBase + 0x10000;
+	TVm32 id, len;
+	for (int i = 0; i < 3; ++i) { q.Desc(i, a + 16 * i, 8, 2, 0); q.Offer(i); }
+	k.Write(0x50, 4, 0);
+	CHECK(k.Key(30, true) && q.Got(id, len) && len == 8 && line.iOn && !memcmp(q.P(a), "\1\0\36\0\1\0\0\0", 8) && q.Got(id, len) && !memcmp(q.P(a + 16), "\0\0\0\0\0\0\0\0", 8));
+	CHECK(k.Key(30, false) && q.Got(id, len) && !memcmp(q.P(a + 32), "\1\0\36\0\0\0\0\0", 8) && !q.Got(id, len));		// its end waits for room
+	q.Go(0); CHECK(q.Got(id, len) && !memcmp(q.P(a), "\0\0\0\0\0\0\0\0", 8));
+	int kept = 0;
+	while (k.Key(31, true) && kept < 1000) ++kept;
+	CHECK(kept == 127 && !k.Key(0, true) && !k.Key(0x120, true));
+	q.Desc(1, a, 4, 2, 0); q.Go(1); CHECK(k.Read(0x70, 4) & 64);
+	k.Write(0x70, 4, 0); CHECK(!k.Key(30, true));
+	Start(p, 0);
+	TDrv m(p, 0, KBase, 4); m.Setup(); p.Write(0x70, 4, 15);
+	for (int i = 0; i < 4; ++i) { m.Desc(i, a + 16 * i, 8, 2, 0); m.Offer(i); }
+	CHECK(p.MoveTo(100, 32767) && !memcmp(m.P(a), "\3\0\0\0\144\0\0\0", 8) && !memcmp(m.P(a + 16), "\3\0\1\0\377\177\0\0", 8) && !memcmp(m.P(a + 32), "\0\0\0\0\0\0\0\0", 8));
+	CHECK(p.Key(0x110, true) && !memcmp(m.P(a + 48), "\1\0\20\1\1\0\0\0", 8));
+	}
+
+static void FuzzScreen()
+	{
+	TLn line; TPic pic;
+	TGuestMem g = { Mem, KBase, KSize };
+	srand(2);
+	for (int round = 0; round < 400; ++round)
+		{
+		TVirtioGpu c; TVirtioInput k(round & 1 ? TVirtioInput::EKeyboard : TVirtioInput::EPointer);
+		c.Set(g, &line); c.SetScreen(&pic, 360, 640, 4000000); k.Set(g, &line);
+		Start(c, 0); Start(k, 0);
+		TDrv q(c, 0, KBase, 16), e(k, 0, KBase + 0x4000, 8);
+		q.Setup(); e.Setup(); c.Write(0x70, 4, 15); k.Write(0x70, 4, 15);
+		for (int i = 0; i < 300; ++i)
+			{
+			TVm32 w[40];
+			for (TVm32& v : w) v = rand() % 3 ? rand() % 40 : rand() % 5 ? rand() % 600 : (TVm32)rand() * 3;
+			w[0] = 0x100 + rand() % 9;
+			if (w[0] == 0x101) { w[6] = 1 + rand() % 6; w[7] = "\1\2\3\4\103\104"[rand() % 6]; }
+			if (w[0] == 0x106) { w[6] = 1 + rand() % 6; w[7] = 1 + rand() % 7; for (int p = 0; p < 7; ++p) { w[8 + 4 * p] = (TVm32)KBase + rand() % (KSize + 4000); w[9 + 4 * p] = rand() % 50 == 0; w[10 + 4 * p] = rand() % 60000; } }
+			if (w[0] == 0x102 || w[0] == 0x107) w[6] = 1 + rand() % 6;
+			if (w[0] == 0x103) { w[10] = 0; w[11] = rand() % 7; }
+			if (w[0] == 0x104) w[10] = 1 + rand() % 6;
+			if (w[0] == 0x105) { w[12] = 1 + rand() % 6; if (rand() % 4) w[10] = w[11] = 0; }
+			memcpy(q.P(KBase + 0x10000), w, sizeof(w));
+			const int cut = 1 + rand() % 159;
+			q.Desc(0, KBase + 0x10000, cut, 1, 1); q.Desc(1, KBase + 0x10000 + cut, 160 - cut, 1, 2); q.Desc(2, KBase + 0x10200, rand() % 500, 2, 0);
+			q.Go(0);
+			if (!(rand() % 8)) { c.Again(); c.Resize(rand() % 700, rand() % 700); }
+			if (rand() % 2) k.Key(rand() % 300, rand() & 1); else k.MoveTo(rand(), rand());
+			e.Desc(i % 8, KBase + (rand() % (KSize + 100)), rand() % 40 ? 8 : rand() % 8, 2, 0); e.Go(i % 8);
+			}
+		}
+	for (int i = 0; i < 64; ++i) CHECK(Mem[KSize + i] == 0xA5);
+	}
+
 static void Fuzz()
 	{
 	TRam disk; TLn line; TSink out;
@@ -348,7 +544,7 @@ static void Fuzz()
 int main(int, char** argv)
 	{
 	memset(Mem + KSize, 0xA5, 64);
-	Block(); Console(); Net(); PowerKey(); Uart(); Rtc(); Boot(argv[1]); Compressed(); Fuzz();
+	Block(); Console(); Net(); PowerKey(); Uart(); Rtc(); FwCfg(); Boot(argv[1]); Compressed(); Screen(); InputDevices(); Fuzz(); FuzzScreen();
 	printf("VMM TEST %s: %d checks, %d failures\n", Fails ? "FAIL" : "PASS", Checks, Fails);
 	return Fails != 0;
 	}

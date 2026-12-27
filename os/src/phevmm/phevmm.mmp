@@ -19,6 +19,6 @@ SOURCE			phevmm.cpp
 SOURCEPATH		../phetty
 SOURCE			pheclient.cpp
 
-LIBRARY			euser.lib efsrv.lib ezlib.lib
+LIBRARY			euser.lib efsrv.lib ezlib.lib charconv.lib
 
 SMPSAFE

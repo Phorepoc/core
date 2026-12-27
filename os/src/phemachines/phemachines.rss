@@ -30,17 +30,19 @@ RESOURCE MENU_PANE r_phemachines_menu
 	items =
 		{
 		MENU_ITEM { command = EPheVmStart; txt = "Start"; },
+		MENU_ITEM { command = EPheVmScreen; txt = "Screen"; },
 		MENU_ITEM { command = EPheVmConsoleTab; txt = "Console"; },
 		MENU_ITEM { command = EPheVmOff; txt = "Switch off"; },
 		MENU_ITEM { command = EPheVmEnd; txt = "End at once"; },
 		MENU_ITEM { command = EPheVmMemory; txt = "Memory"; },
 		MENU_ITEM { command = EPheVmProcessors; txt = "Processors"; },
 		MENU_ITEM { command = EPheVmDelete; txt = "Delete"; },
+		MENU_ITEM { command = EPheVmNew; txt = "New machine"; },
 		MENU_ITEM { command = EAknSoftkeyExit; txt = "Exit"; }
 		};
 	}
 
-RESOURCE TBUF r_phemachines_empty { buf = "No virtual machines.\nA machine is a folder in \\Machines on the memory card or on C:, with a machine.cfg."; }
+RESOURCE TBUF r_phemachines_empty { buf = "No virtual machines.\nOptions > New machine makes one from a disk image or an installer."; }
 RESOURCE TBUF r_phemachines_line { buf = "%S, %d MB, %d CPU"; }
 RESOURCE TBUF r_phemachines_off { buf = "Off"; }
 RESOURCE TBUF r_phemachines_starting { buf = "Starting"; }
@@ -48,7 +50,9 @@ RESOURCE TBUF r_phemachines_running { buf = "Running"; }
 RESOURCE TBUF r_phemachines_stopping { buf = "Switching off"; }
 RESOURCE TBUF r_phemachines_ask_end { buf = "End %S at once? What it has not saved is lost."; }
 RESOURCE TBUF r_phemachines_ask_delete { buf = "Delete %S and its disks?"; }
+RESOURCE TBUF r_phemachines_noimages { buf = "Copy a disk image (.qcow2, .img, .raw) or an installer (.iso) for 64-bit ARM to the folder \\Machines on the memory card or on C: first."; }
 RESOURCE TBUF r_phemachines_failed { buf = "The machine did not start (%d)"; }
+RESOURCE TBUF r_phemachines_memory { buf = "Not enough memory. Switch another machine off, or give this one less."; }
 RESOURCE TBUF r_phemachines_error { buf = "That did not work (%d)"; }
 
 RESOURCE DIALOG r_phemachines_ask
@@ -101,6 +105,66 @@ RESOURCE DIALOG r_phemachines_processors
 				layout = ENumberLayout;
 				label = "Processors (1 to 8):";
 				control = AVKON_INTEGER_EDWIN { maxlength = 1; min = 1; max = 8; };
+				};
+			}
+		};
+	}
+
+RESOURCE DIALOG r_phemachines_name
+	{
+	flags = EGeneralQueryFlags;
+	buttons = R_AVKON_SOFTKEYS_OK_CANCEL;
+	items =
+		{
+		DLG_LINE
+			{
+			type = EAknCtQuery;
+			id = EGeneralQuery;
+			control = AVKON_DATA_QUERY
+				{
+				layout = EDataLayout;
+				label = "Name:";
+				control = EDWIN { maxlength = 32; width = 32; };
+				};
+			}
+		};
+	}
+
+RESOURCE DIALOG r_phemachines_size
+	{
+	flags = EGeneralQueryFlags;
+	buttons = R_AVKON_SOFTKEYS_OK_CANCEL;
+	items =
+		{
+		DLG_LINE
+			{
+			type = EAknCtQuery;
+			id = EGeneralQuery;
+			control = AVKON_DATA_QUERY
+				{
+				layout = ENumberLayout;
+				label = "Size of its disk in GB (1 to 1000):";
+				control = AVKON_INTEGER_EDWIN { maxlength = 4; min = 1; max = 1000; };
+				};
+			}
+		};
+	}
+
+RESOURCE DIALOG r_phemachines_images
+	{
+	flags = EGeneralQueryFlags;
+	buttons = R_AVKON_SOFTKEYS_OK_CANCEL;
+	items =
+		{
+		DLG_LINE
+			{
+			type = EAknCtListQueryControl;
+			id = EListQueryControl;
+			control = AVKON_LIST_QUERY_CONTROL
+				{
+				listtype = EAknCtSinglePopupMenuListBox;
+				listbox = LISTBOX { flags = EAknListBoxMenuList; height = 6; width = 3; };
+				heading = "Disk image or installer:";
 				};
 			}
 		};

@@ -1,0 +1,53 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0
+
+// phevmview.rss -- OURS: the virtual machine's window: its keys, menu and texts
+NAME PHVV
+
+#include <eikon.rh>
+#include <avkon.rsg>
+#include <avkon.rh>
+#include <avkon.mbg>
+#include <appinfo.rh>
+#include "phevmview.hrh"
+
+RESOURCE RSS_SIGNATURE { }
+RESOURCE TBUF r_default_document_name { buf = ""; }
+
+RESOURCE EIK_APP_INFO
+	{
+	menubar = r_phevmview_menubar;
+	cba = r_phevmview_softkeys;
+	}
+
+RESOURCE CBA r_phevmview_softkeys
+	{
+	buttons =
+		{
+		CBA_BUTTON { id = EAknSoftkeyOptions; txt = "Options"; },
+		CBA_BUTTON { id = EPheViewKeys; txt = "Keyboard"; }
+		};
+	}
+
+RESOURCE MENU_BAR r_phevmview_menubar
+	{
+	titles = { MENU_TITLE { menu_pane = r_phevmview_menu; } };
+	}
+
+RESOURCE MENU_PANE r_phevmview_menu
+	{
+	items =
+		{
+		MENU_ITEM { command = EPheViewFit; txt = "Fit to window"; },
+		MENU_ITEM { command = EPheViewFull; txt = "Actual size"; },
+		MENU_ITEM { command = EPheViewCad; txt = "Send Ctrl+Alt+Del"; },
+		MENU_ITEM { command = EPheViewPower; txt = "Switch off"; },
+		MENU_ITEM { command = EAknSoftkeyExit; txt = "Close window"; }
+		};
+	}
+
+RESOURCE LOCALISABLE_APP_INFO r_phevmview_localisable_app_info
+	{
+	short_caption = "Machine";
+	caption_and_icon = CAPTION_AND_ICON_INFO { caption = "Virtual machine"; number_of_icons = 1; icon_file = "\\resource\\apps\\phemachines_icon.mif"; };
+	}

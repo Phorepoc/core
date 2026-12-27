@@ -1,0 +1,17 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0
+
+// phevmview_reg.rss -- OURS: registration of the virtual machine's window; hidden, because only the monitor can start it
+#include <appinfo.rh>
+#include <phevmview.rsg>
+
+UID2 KUidAppRegistrationResourceFile
+UID3 0xE7017211
+
+RESOURCE APP_REGISTRATION_INFO
+	{
+	app_file = "phevmview";
+	localisable_resource_file = "\\resource\\apps\\phevmview";
+	localisable_resource_id = R_PHEVMVIEW_LOCALISABLE_APP_INFO;
+	hidden = KAppIsHidden;
+	}

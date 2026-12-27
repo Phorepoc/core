@@ -15,10 +15,12 @@ _LIT(KPheVmConfig, "%c:\\Machines\\%S\\machine.cfg");
 const TInt KPheVmNameMax = 32;
 const TUid KPheVmCategory = { 0xE7017202 };
 
-// the state: the low byte; above it the terminal (os/src/phetty) with the machine's console, 0 = none
+// the state: the low byte; above it, 8 bits, the terminal (os/src/phetty) with the machine's console, 0 = none; then a bit: it has a screen
 enum TPheVmState { EPheVmNone = 0, EPheVmStarting, EPheVmRunning, EPheVmStopping };
-// commands: press the power button (the guest shuts down by itself), end the machine at once, open a terminal for the console
-enum TPheVmCommand { EPheVmPower = 1, EPheVmCut, EPheVmConsole };
+const TInt KPheVmScreen = 0x10000;
+inline TInt PheVmTty(TInt aState) { return aState >> 8 & 0xFF; }
+// commands: press the power button (the guest shuts down by itself), end the machine at once, open a terminal for the console, show the screen
+enum TPheVmCommand { EPheVmPower = 1, EPheVmCut, EPheVmConsole, EPheVmShow };
 
 inline TUint PheVmStateKey(TUint aProcess) { return aProcess << 1; }
 inline TUint PheVmCommandKey(TUint aProcess) { return aProcess << 1 | 1; }

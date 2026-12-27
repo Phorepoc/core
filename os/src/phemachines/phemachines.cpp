@@ -11,6 +11,7 @@
 #include <aknappui.h>
 #include <aknlists.h>
 #include <aknquerydialog.h>
+#include <aknlistquerydialog.h>
 #include <aknnotewrappers.h>
 #include <avkon.hrh>
 #include <coecntrl.h>
@@ -21,6 +22,7 @@
 #include <apgcli.h>
 #include <apacmdln.h>
 #include <f32file.h>
+#include <utf.h>
 #include <aknsutils.h>
 #include <aknsconstants.h>
 #include <aknsdrawutils.h>
@@ -35,7 +37,7 @@ const TInt KTick = 1000000, KQuickTick = 250000;	// while the list is in view; w
 
 struct TMachine
 	{
-	TBuf<KPheVmNameMax> iName;
+	TBuf<KPheVmNameMax> iName, iTitle;				// its folder; what is shown
 	TText iDrive;
 	TInt iMem, iCpus;
 	TInt iState;									// as phevmstate.h has it, with the terminal
@@ -65,6 +67,7 @@ public:
 		}
 	~CMachineList() { delete iList; delete iItems; delete iBg; }
 	TInt Current() const { return iItems->Count() ? iList->CurrentItemIndex() : -1; }
+	void Select(TInt aIndex) { iList->SetCurrentItemIndexAndDraw(aIndex); }
 	void SetL(const RArray<TMachine>& aAll, TBool aSameMachines)
 		{
 		iItems->Reset();
@@ -79,7 +82,7 @@ public:
 			second.Format(*f, &state, m.iMem, m.iCpus);
 			CleanupStack::PopAndDestroy(2, f);
 			t.Append('\t');
-			t.Append(m.iName);
+			t.Append(m.iTitle);
 			t.Append('\t');
 			t.Append(second);
 			iItems->AppendL(t);
@@ -162,6 +165,7 @@ public:
 		const TInt state = any ? iAll[i].iState & 0xFF : 0;
 		aPane->SetItemDimmed(EPheVmStart, !any || state != EPheVmNone);
 		aPane->SetItemDimmed(EPheVmConsoleTab, !any || state == EPheVmNone);
+		aPane->SetItemDimmed(EPheVmScreen, !any || state == EPheVmNone || !(iAll[i].iState & KPheVmScreen));
 		aPane->SetItemDimmed(EPheVmOff, !any || state != EPheVmRunning);
 		aPane->SetItemDimmed(EPheVmEnd, !any || state == EPheVmNone);
 		aPane->SetItemDimmed(EPheVmMemory, !any || state != EPheVmNone);
@@ -171,12 +175,14 @@ public:
 	void HandleCommandL(TInt aCommand)
 		{
 		if (aCommand == EAknSoftkeyExit || aCommand == EEikCmdExit) { Exit(); return; }
+		if (aCommand == EPheVmNew) { NewL(); return; }
 		const TInt i = iView->Current();
 		if (i < 0 || i >= iAll.Count()) return;
 		const TMachine m = iAll[i];
 		switch (aCommand)
 			{
-			case EPheVmOpen: if (m.iState & 0xFF) ConsoleL(m); else StartL(m); break;
+			case EPheVmOpen: if (!(m.iState & 0xFF)) StartL(m); else if (m.iState & KPheVmScreen) CommandL(m, EPheVmShow); else ConsoleL(m); break;
+			case EPheVmScreen: CommandL(m, EPheVmShow); break;
 			case EPheVmStart: StartL(m); break;
 			case EPheVmConsoleTab: ConsoleL(m); break;
 			case EPheVmOff: CommandL(m, EPheVmPower); break;
@@ -196,14 +202,15 @@ private:
 		if (!iWaiting.Length()) return;
 		TInt state = 0;
 		for (TInt i = 0; i < iAll.Count(); ++i) if (iAll[i].iName == iWaiting) state = iAll[i].iState;
-		if (state >> 8) { iWaiting.Zero(); Quiet(); TerminalL(state >> 8); return; }
+		if (PheVmTty(state)) { iWaiting.Zero(); Quiet(); TerminalL(PheVmTty(state)); return; }
+		if (!iConsole && (state & KPheVmScreen) && (state & 0xFF) >= EPheVmRunning) { iWaiting.Zero(); Quiet(); return; }		// (its window comes by itself)
 		if (iStart.Handle() && iStart.ExitType() != EExitPending)
 			{
 			const TInt why = iStart.ExitReason();
 			iWaiting.Zero();
 			Quiet();
 			iStart.Close();
-			NoteL(R_PHEMACHINES_FAILED, why);
+			NoteL(why == KErrNoMemory ? R_PHEMACHINES_MEMORY : R_PHEMACHINES_FAILED, why);
 			}
 		}
 	void Quiet() { if (iFront) Tick(KTick); else iTimer->Cancel(); }
@@ -272,6 +279,14 @@ private:
 					m.iName = name; m.iDrive = drives[d]; m.iMem = 128; m.iCpus = 1; m.iState = 0;		// (the monitor's defaults)
 					Line(*s, _L8("mem"), at, length, m.iMem);
 					Line(*s, _L8("cpus"), at, length, m.iCpus);
+					TInt none;
+					if (Line(*s, _L8("name"), at, length, none))
+						{
+						TPtrC8 title(s->Mid(at + 5, length - 5));
+						while (title.Length() && title[title.Length() - 1] <= ' ') title.Set(title.Left(title.Length() - 1));
+						CnvUtfConverter::ConvertToUnicodeFromUtf8(m.iTitle, title);
+						}
+					if (!m.iTitle.Length()) m.iTitle = m.iName;
 					found.AppendL(m);
 					}
 				CleanupStack::PopAndDestroy(s);
@@ -315,12 +330,14 @@ private:
 		const TInt r = iStart.Create(KPheVmExe, args);
 		if (r != KErrNone) { NoteL(R_PHEMACHINES_FAILED, r); return; }
 		iStart.Resume();
+		iConsole = EFalse;
 		iWaiting = aM.iName;
 		Tick(KQuickTick);
 		}
 	void ConsoleL(const TMachine& aM)
 		{
-		if (aM.iState >> 8) { TerminalL(aM.iState >> 8); return; }
+		if (PheVmTty(aM.iState)) { TerminalL(PheVmTty(aM.iState)); return; }
+		iConsole = ETrue;
 		CommandL(aM, EPheVmConsole);
 		iStart.Close();
 		iWaiting = aM.iName;
@@ -397,6 +414,137 @@ private:
 		if (r != KErrNone) NoteL(R_PHEMACHINES_ERROR, r);
 		ScanL();
 		}
+	// a machine from a disk image, which becomes its disk, or from an installer, which starts beside a new empty disk
+	void NewL()
+		{
+		RFs& fs = iCoeEnv->FsSession();
+		CDesCArrayFlat* paths = new (ELeave) CDesCArrayFlat(8);
+		CleanupStack::PushL(paths);
+		CDesCArrayFlat* names = new (ELeave) CDesCArrayFlat(8);
+		CleanupStack::PushL(names);
+		static const TText* const KFolders[] = { _S("\\Machines\\"), _S("\\"), _S("\\Others\\"), _S("\\Data\\"), _S("\\Data\\Others\\"), _S("\\Data\\Download\\"), _S("\\Download\\") };
+		static const TText* const KKinds[] = { _S(".iso"), _S(".qcow2"), _S(".img"), _S(".raw") };
+		for (TInt d = 0; d < 2; ++d)
+			for (TUint k = 0; k < sizeof(KFolders) / sizeof(KFolders[0]); ++k)
+				{
+				TFileName folder;
+				folder.Append(d ? 'C' : 'E');
+				folder.Append(':');
+				folder.Append(TPtrC(KFolders[k]));
+				CDir* dir = NULL;
+				if (fs.GetDir(folder, KEntryAttNormal, ESortByName, dir) != KErrNone) continue;
+				CleanupStack::PushL(dir);
+				for (TInt i = 0; i < dir->Count(); ++i)
+					{
+					const TPtrC n((*dir)[i].iName);
+					TBool image = EFalse;
+					for (TUint t = 0; t < sizeof(KKinds) / sizeof(KKinds[0]); ++t)
+						{
+						const TPtrC end(KKinds[t]);
+						if (n.Length() > end.Length() && n.Right(end.Length()).CompareF(end) == 0) image = ETrue;
+						}
+					if (!image || folder.Length() + n.Length() > folder.MaxLength()) continue;
+					TFileName full(folder);
+					full.Append(n);
+					paths->AppendL(full);
+					names->AppendL(n);
+					}
+				CleanupStack::PopAndDestroy(dir);
+				}
+		if (!names->Count())
+			{
+			HBufC* t = iEikonEnv->AllocReadResourceLC(R_PHEMACHINES_NOIMAGES);
+			CAknInformationNote* note = new (ELeave) CAknInformationNote(ETrue);
+			note->SetTimeout(CAknNoteDialog::ENoTimeout);
+			note->ExecuteLD(*t);
+			CleanupStack::PopAndDestroy(3, paths);
+			return;
+			}
+		TInt at = 0;
+		CAknListQueryDialog* q = new (ELeave) CAknListQueryDialog(&at);
+		q->PrepareLC(R_PHEMACHINES_IMAGES);
+		q->SetItemTextArray(names);
+		q->SetOwnershipType(ELbmDoesNotOwnItemArray);
+		if (q->RunLD() && at >= 0 && at < paths->Count()) FromImageL((*paths)[at], (*names)[at]);
+		CleanupStack::PopAndDestroy(2, paths);
+		}
+	void FromImageL(const TDesC& aPath, const TDesC& aFile)
+		{
+		const TPtrC kind(aFile.Mid(aFile.LocateReverse('.')));
+		const TBool installer = kind.CompareF(_L(".iso")) == 0;
+		TBuf<KPheVmNameMax> title(aFile.Left(Min(aFile.Length() - kind.Length(), KPheVmNameMax)));
+		CAknTextQueryDialog* q = CAknTextQueryDialog::NewL(title);
+		if (!q->ExecuteLD(R_PHEMACHINES_NAME)) return;
+		title.Trim();
+		if (!title.Length()) return;
+		TInt size = 8;
+		if (installer)
+			{
+			CAknNumberQueryDialog* n = CAknNumberQueryDialog::NewL(size);
+			if (!n->ExecuteLD(R_PHEMACHINES_SIZE)) return;
+			}
+		// the folder: a plain form of the name that no machine has yet, on the drive the image is on
+		RFs& fs = iCoeEnv->FsSession();
+		TMachine m;
+		m.iDrive = aPath[0];
+		TBuf<KPheVmNameMax> plain(title.Left(KPheVmNameMax - 3));
+		PheVmPlainName(plain);
+		TFileName folder;
+		for (TInt i = 1; i < 100; ++i)
+			{
+			m.iName = plain;
+			if (i > 1) m.iName.AppendFormat(_L("-%d"), i);
+			TUint att;
+			TBool taken = EFalse;
+			for (TInt d = 0; d < 2; ++d)
+				{
+				TMachine other(m);
+				other.iDrive = d ? 'C' : 'E';
+				Folder(other, folder);
+				if (fs.Att(folder.Left(folder.Length() - 1), att) == KErrNone) taken = ETrue;
+				}
+			if (!taken) break;
+			}
+		Folder(m, folder);
+		HBufC8* b = HBufC8::NewLC(1200);
+		TPtr8 p(b->Des());
+		TBuf8<3 * KMaxFileName> utf;
+		CnvUtfConverter::ConvertFromUnicodeToUtf8(utf, title);
+		p.Format(_L8("name=%S\nmem=512\ncpus=2\nnet=yes\nscreen=yes\n"), &utf);
+		TFileName disk;
+		if (installer)
+			{
+			CnvUtfConverter::ConvertFromUnicodeToUtf8(utf, aPath);
+			p.AppendFormat(_L8("newdisk=%d\ndisk=disk.qcow2\n# the installer: this line can go when the system is on the disk\ndisk=%S\n"), size, &utf);
+			}
+		else
+			{
+			disk = folder;
+			disk.Append(_L("disk"));
+			disk.Append(kind);
+			disk.LowerCase();
+			CnvUtfConverter::ConvertFromUnicodeToUtf8(utf, disk.Mid(folder.Length()));
+			p.AppendFormat(_L8("disk=%S\n"), &utf);
+			}
+		TInt r = fs.MkDirAll(folder);
+		if (r == KErrNone && !installer) r = fs.Rename(aPath, disk);
+		if (r == KErrNone)
+			{
+			TFileName n;
+			n.Format(KPheVmConfig, (TInt)m.iDrive, &m.iName);
+			RFile f;
+			r = f.Replace(fs, n, EFileWrite);
+			if (r == KErrNone) r = f.Write(p);
+			if (r == KErrNone) r = f.Flush();
+			f.Close();
+			if (r != KErrNone && !installer) fs.Rename(disk, aPath);
+			}
+		if (r != KErrNone) { fs.Delete(folder); fs.RmDir(folder); }
+		CleanupStack::PopAndDestroy(b);
+		if (r != KErrNone) NoteL(R_PHEMACHINES_ERROR, r);
+		ScanL();
+		for (TInt i = 0; i < iAll.Count(); ++i) if (r == KErrNone && iAll[i].iName == m.iName) iView->Select(i);
+		}
 	void DeleteL(const TMachine& aM)
 		{
 		TFileName n;
@@ -410,8 +558,8 @@ private:
 	TBool AskL(TInt aText, const TMachine& aM)
 		{
 		HBufC* f = iEikonEnv->AllocReadResourceLC(aText);
-		HBufC* t = HBufC::NewLC(f->Length() + aM.iName.Length());
-		t->Des().Format(*f, &aM.iName);
+		HBufC* t = HBufC::NewLC(f->Length() + aM.iTitle.Length());
+		t->Des().Format(*f, &aM.iTitle);
 		CAknQueryDialog* d = CAknQueryDialog::NewL();
 		const TBool yes = d->ExecuteLD(R_PHEMACHINES_ASK, *t);
 		CleanupStack::PopAndDestroy(2, f);
@@ -433,6 +581,7 @@ private:
 	TBool iFront;
 	RProcess iStart;								// the machine that starts; iWaiting: its console is wanted
 	TBuf<KPheVmNameMax> iWaiting;
+	TBool iConsole;									// the terminal is wanted, also of a machine with a screen
 	};
 
 class CPheMachinesDocument : public CAknDocument

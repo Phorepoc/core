@@ -106,6 +106,7 @@ public:
 			case 0x044: return q && q->iReady;
 			case 0x060: return iIsr;
 			case 0x070: return iStatus;
+			case 0x0B0: case 0x0B4: case 0x0B8: case 0x0BC: return 0xFFFFFFFF;		// no shared memory (0 would be a region of no size)
 			default: return 0;						// 0x0FC, the configuration's generation: it never changes
 			}
 		}
@@ -125,7 +126,7 @@ public:
 			case 0x050: if (v < (TVm32)iQueues && (iStatus & 4) && !(iStatus & KNeedsReset)) Notify((int)v); return;
 			case 0x064: iIsr &= ~v; Update(); return;
 			case 0x070:
-				if (!v) { Reset(); return; }
+				if (!v) { Reset(); Restart(); return; }
 				// FEATURES_OK stays only if the driver took VERSION_1 and nothing that was not offered
 				if ((v & 8) && !(iStatus & 8) && (!(iDrv[1] & 1) || (((TVm64)iDrv[1] << 32 | iDrv[0]) & ~(Features() | (1ull << 32)))))
 					{ iStatus |= v & ~8u; return; }
@@ -143,7 +144,7 @@ public:
 		if (q->iReady) return;
 		switch (aOff)
 			{
-			case 0x038: q->iNum = v; break;
+			case 0x038: q->iNum = v ? v : KVirtioQueueMax; break;		// (UEFI writes 0 when its driver leaves the size as it is)
 			case 0x080: Low(q->iDesc, v); break;
 			case 0x084: High(q->iDesc, v); break;
 			case 0x090: Low(q->iAvail, v); break;
@@ -157,6 +158,7 @@ protected:
 	virtual TVm64 Features() = 0;
 	virtual TVm64 Config(TVm32 aOff, int aSize) = 0;
 	virtual void SetConfig(TVm32, int, TVm32) {}
+	virtual void Restart() {}						// the driver starts the device anew
 	virtual void Notify(int aQueue) = 0;			// the driver put something into a queue
 
 	void Reset()

@@ -1,0 +1,15 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0
+
+// phevmview.hrh -- OURS: command ids of the virtual machine's window
+#ifndef PHEVMVIEW_HRH
+#define PHEVMVIEW_HRH
+enum TPheVmViewCommands
+	{
+	EPheViewKeys = 0x6100,
+	EPheViewFit,
+	EPheViewFull,
+	EPheViewCad,
+	EPheViewPower
+	};
+#endif

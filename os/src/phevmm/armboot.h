@@ -80,7 +80,7 @@ private:
 // ---- the machine a guest finds
 
 const TVm64 KVmGicd = 0x08000000, KVmGicc = 0x08010000;		// (the kernel's: phehv.h KHvArm64Gicd, KHvArm64Gicc)
-const TVm64 KVmUart = 0x09000000, KVmRtc = 0x09010000, KVmVirtio = 0x0A000000;
+const TVm64 KVmUart = 0x09000000, KVmRtc = 0x09010000, KVmFwCfg = 0x09020000, KVmVirtio = 0x0A000000;
 const TVm32 KVmWindow = 0x1000;								// each device's registers
 const int KVmUartLine = 1, KVmVirtioLine = 16;				// the first device's interrupt line; the next one's follows
 const TVm64 KVmRamBase = 0x40000000;
@@ -91,6 +91,7 @@ struct TArmBoot
 	int iCpus, iVirtio;				// how many virtio devices
 	TVm64 iInitrd, iInitrdSize;		// guest address, 0 = none
 	const char* iCmdLine;
+	bool iScreen;					// the guest has a screen: its console goes there, not to the serial port
 	TVm8 iSeed[32];					// for the guest's random numbers
 	};
 
@@ -101,7 +102,7 @@ inline int ArmDeviceTree(TVm8* aBuf, int aSize, const TArmBoot& aB)
 	f.U32("#address-cells", 2); f.U32("#size-cells", 2); f.U32("interrupt-parent", 1);
 	f.Str("compatible", "linux,dummy-virt"); f.Str("model", "phevmm");
 	f.Begin("chosen");
-	f.Str("bootargs", aB.iCmdLine); f.Str("stdout-path", "/pl011@9000000");
+	f.Str("bootargs", aB.iCmdLine); if (!aB.iScreen) f.Str("stdout-path", "/pl011@9000000");
 	if (aB.iInitrd) { f.U64("linux,initrd-start", aB.iInitrd); f.U64("linux,initrd-end", aB.iInitrd + aB.iInitrdSize); }
 	f.Prop("rng-seed", aB.iSeed, sizeof(aB.iSeed));
 	f.End();
@@ -135,6 +136,7 @@ inline int ArmDeviceTree(TVm8* aBuf, int aSize, const TArmBoot& aB)
 	f.Begin("pl031@9010000");			// no interrupt: it has no alarm
 	f.Prop("compatible", "arm,pl031\0arm,primecell", 24); f.Reg(KVmRtc, KVmWindow); f.U32("clocks", 2); f.Str("clock-names", "apb_pclk");
 	f.End();
+	f.Begin("fw-cfg@9020000"); f.Str("compatible", "qemu,fw-cfg-mmio"); f.Reg(KVmFwCfg, 0x18); f.Empty("dma-coherent"); f.End();
 	for (int i = 0; i < aB.iVirtio; ++i)
 		{
 		char n[] = "virtio@a000000"; n[10] = (char)('0' + i);
