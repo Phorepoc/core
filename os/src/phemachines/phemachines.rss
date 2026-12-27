@@ -52,7 +52,7 @@ RESOURCE TBUF r_phemachines_ask_end { buf = "End %S at once? What it has not sav
 RESOURCE TBUF r_phemachines_ask_delete { buf = "Delete %S and its disks?"; }
 RESOURCE TBUF r_phemachines_noimages { buf = "Copy a disk image (.qcow2, .img, .raw) or an installer (.iso) for 64-bit ARM to the folder \\Machines on the memory card or on C: first."; }
 RESOURCE TBUF r_phemachines_failed { buf = "The machine did not start (%d)"; }
-RESOURCE TBUF r_phemachines_memory { buf = "Not enough memory. Switch another machine off, or give this one less."; }
+RESOURCE TBUF r_phemachines_nomemory { buf = "Not enough memory. Switch another machine off, or give this one less."; }
 RESOURCE TBUF r_phemachines_error { buf = "That did not work (%d)"; }
 
 RESOURCE DIALOG r_phemachines_ask

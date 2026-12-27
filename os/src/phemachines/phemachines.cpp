@@ -210,7 +210,7 @@ private:
 			iWaiting.Zero();
 			Quiet();
 			iStart.Close();
-			NoteL(why == KErrNoMemory ? R_PHEMACHINES_MEMORY : R_PHEMACHINES_FAILED, why);
+			NoteL(why == KErrNoMemory ? R_PHEMACHINES_NOMEMORY : R_PHEMACHINES_FAILED, why);
 			}
 		}
 	void Quiet() { if (iFront) Tick(KTick); else iTimer->Cancel(); }
