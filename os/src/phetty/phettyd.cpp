@@ -72,11 +72,12 @@ public:
 	RMessage2 iConMsg;
 	TBool iConPending;
 	const CPheSession* iConOwner;
+	const CPheSession* iMaker;     // EPheShellNone: the session it belongs to
 	TPendRead iObs[4];
 	RProcess iProc;
 	CShellWatcher* iWatch;
 	TInt iShellState;      // 0 dead, 1 running, 2 restarted
-	TInt iShellKind;       // TPheShellKind: pheshell (eshell) or zsh
+	TInt iShellKind;       // TPheShellKind: pheshell (eshell), zsh or none
 	TInt iFast;            // consecutive short-lived shells
 	TUint iStartTick;
 	TBuf8<8> iEsc;         // pending escape / UTF-8 bytes of EPtBytes
@@ -187,7 +188,7 @@ CTty::~CTty()
 	delete iWatch;
 	for (TInt i = 0; i < 4; i++)
 		if (iObs[i].iActive)
-			{ iObs[i].iMsg.Complete(KErrCancel); iObs[i].iActive = EFalse; }
+			{ iObs[i].iMsg.Complete(KErrNotFound); iObs[i].iActive = EFalse; }      // (this tty is gone)
 	if (iConPending)
 		{ iConMsg.Complete(KErrCancel); iConPending = EFalse; }
 	}
@@ -196,6 +197,11 @@ void CTty::SpawnShell()
 	{
 	if (iProc.Handle())
 		return;
+	if (iShellKind == EPheShellNone)
+		{
+		iShellState = 3;
+		return;
+		}
 	RProcess p;
 	// zsh is a P.I.P.S. program: its stdio goes through the stdio server, which asks which tty adopted the process
 	// (EPtTtyOf); "-i" because the tty is not a terminal device to the libc yet, so zsh would not prompt on its own
@@ -505,7 +511,7 @@ TInt CPheServer::NewTty(TInt aCols, TInt aRows, TInt aShell)
 			if (!t)
 				return KErrNoMemory;
 			t->iId = i + 1;
-			t->iShellKind = aShell == EPheShellZsh ? EPheShellZsh : EPheShellEshell;
+			t->iShellKind = aShell == EPheShellZsh || aShell == EPheShellNone ? aShell : EPheShellEshell;
 			t->iCols = aCols ? Clamp(aCols, 10, 250) : KPheTtyDefCols;
 			t->iRows = aRows ? Clamp(aRows, 2, 100) : KPheTtyDefRows;
 			TRAPD(r, t->ConstructL());
@@ -541,6 +547,8 @@ void CPheServer::ForgetSession(const CPheSession* aS)
 				iTty[i]->iConPending = EFalse;
 				iTty[i]->iConMsg.Complete(KErrCancel);
 				}
+			if (iTty[i]->iMaker == aS)
+				KillTty(i + 1);
 			}
 	}
 
@@ -573,8 +581,13 @@ void CPheSession::ServiceL(const RMessage2& m)
 	switch (op)
 		{
 	case EPtNew:
-		m.Complete(srv.NewTty(m.Int0(), m.Int1(), m.Int2()));
+		{
+		const TInt id = srv.NewTty(m.Int0(), m.Int1(), m.Int2());
+		if (id > 0 && m.Int2() == EPheShellNone)
+			srv.Tty(id)->iMaker = this;
+		m.Complete(id);
 		break;
+		}
 	case EPtList:
 		{
 		TUint8 ids[KPheTtyMax];

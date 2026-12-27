@@ -380,6 +380,8 @@ GLYPHS = {
               ("line", [(9, 14), (11.2, 16), (15, 12.2)])],
     # a prompt: the terminal
     "prompt": [("rrect", 3, 4, 18, 16, 2.5), ("line", [(7, 9.5), (10.5, 12.5), (7, 15.5)]), ("line", [(12.5, 15.5), (17, 15.5)])],
+    # a screen with a screen in it: the virtual machines
+    "machine": [("rrect", 3, 3.5, 18, 13.5, 2.5), ("rrect", 8.5, 7.5, 7, 5.5, 1), ("line", [(12, 17), (12, 20.5)]), ("line", [(8, 20.5), (16, 20.5)])],
     # a wrist watch: a rounded case, its strap above and below, the hands (the watch companion)
     "watch": [("rrect", 6, 6.5, 12, 11, 2.5), ("line", [(8.5, 6.5), (9.2, 2.8), (14.8, 2.8), (15.5, 6.5)]),
               ("line", [(8.5, 17.5), (9.2, 21.2), (14.8, 21.2), (15.5, 17.5)]), ("line", [(12, 9.3), (12, 12.3), (14.3, 13.6)])],

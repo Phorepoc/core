@@ -16,7 +16,8 @@ _LIT(KPheTtyServerExe, "phettyd.exe");
 _LIT(KPheShellExe, "pheshell.exe");
 _LIT(KPheZshExe, "zsh.exe");               // zsh (os/src/phezsh), when the image or C: has it
 // the shell a tty runs (EPtNew a2)
-enum TPheShellKind { EPheShellEshell = 0, EPheShellZsh = 1 };
+// EPheShellNone: no shell; the program that made the tty writes and reads it (ConWrite, ConRead), and it goes with that session
+enum TPheShellKind { EPheShellEshell = 0, EPheShellZsh = 1, EPheShellNone = 2 };
 const TUint32 KPheTtyUid = 0xE7015901;
 const TUint32 KPheTtyCenRepUid = 0xE7015904;       // key 1 = enabled (PHETTY=on|off), key 2 = ttys started at boot
 const TInt KPheTtyMax = 8;
@@ -41,7 +42,7 @@ enum TPheTtyOp
 	EPtConReadCancel,
 	EPtConSize,      // a0 id -> cols<<16 | rows
 	EPtConTitle,     // a0 id, a1 des16 (read)
-	EPtShellState,   // a0 id -> 0 = dead, 1 = running, 2 = running and restarted at least once
+	EPtShellState,   // a0 id -> 0 = dead, 1 = running, 2 = running and restarted at least once, 3 = no shell (EPheShellNone)
 	EPtAdopt,        // a0 id, a1 process id: a program that tty's shell started (its stdio goes to the tty)
 	EPtTtyOf,        // a0 process id -> the tty that adopted it, or KErrNotFound (the stdio server asks)
 	EPtShells        // -> bit (1 << TPheShellKind) set for each shell the image (or C:) has

@@ -1,0 +1,18 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0
+
+// phemachines.hrh -- OURS: command ids of the virtual machines app
+#ifndef PHEMACHINES_HRH
+#define PHEMACHINES_HRH
+enum TPheMachinesCommands
+	{
+	EPheVmOpen = 0x6100,	// a tap: start it, or show its console when it runs
+	EPheVmStart,
+	EPheVmConsoleTab,
+	EPheVmOff,
+	EPheVmEnd,
+	EPheVmMemory,
+	EPheVmProcessors,
+	EPheVmDelete
+	};
+#endif

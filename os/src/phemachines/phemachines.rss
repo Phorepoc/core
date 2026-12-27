@@ -1,0 +1,114 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0
+
+// phemachines.rss -- OURS: the virtual machines app: its menu, texts and questions
+NAME PHVM
+
+#include <eikon.rh>
+#include <avkon.rsg>
+#include <avkon.rh>
+#include <avkon.mbg>
+#include <appinfo.rh>
+#include "phemachines.hrh"
+
+RESOURCE RSS_SIGNATURE { }
+RESOURCE TBUF r_default_document_name { buf = ""; }
+
+RESOURCE EIK_APP_INFO
+	{
+	menubar = r_phemachines_menubar;
+	cba = R_AVKON_SOFTKEYS_OPTIONS_EXIT;
+	}
+
+RESOURCE MENU_BAR r_phemachines_menubar
+	{
+	titles = { MENU_TITLE { menu_pane = r_phemachines_menu; } };
+	}
+
+RESOURCE MENU_PANE r_phemachines_menu
+	{
+	items =
+		{
+		MENU_ITEM { command = EPheVmStart; txt = "Start"; },
+		MENU_ITEM { command = EPheVmConsoleTab; txt = "Console"; },
+		MENU_ITEM { command = EPheVmOff; txt = "Switch off"; },
+		MENU_ITEM { command = EPheVmEnd; txt = "End at once"; },
+		MENU_ITEM { command = EPheVmMemory; txt = "Memory"; },
+		MENU_ITEM { command = EPheVmProcessors; txt = "Processors"; },
+		MENU_ITEM { command = EPheVmDelete; txt = "Delete"; },
+		MENU_ITEM { command = EAknSoftkeyExit; txt = "Exit"; }
+		};
+	}
+
+RESOURCE TBUF r_phemachines_empty { buf = "No virtual machines.\nA machine is a folder in \\Machines on the memory card or on C:, with a machine.cfg."; }
+RESOURCE TBUF r_phemachines_line { buf = "%S, %d MB, %d CPU"; }
+RESOURCE TBUF r_phemachines_off { buf = "Off"; }
+RESOURCE TBUF r_phemachines_starting { buf = "Starting"; }
+RESOURCE TBUF r_phemachines_running { buf = "Running"; }
+RESOURCE TBUF r_phemachines_stopping { buf = "Switching off"; }
+RESOURCE TBUF r_phemachines_ask_end { buf = "End %S at once? What it has not saved is lost."; }
+RESOURCE TBUF r_phemachines_ask_delete { buf = "Delete %S and its disks?"; }
+RESOURCE TBUF r_phemachines_failed { buf = "The machine did not start (%d)"; }
+RESOURCE TBUF r_phemachines_error { buf = "That did not work (%d)"; }
+
+RESOURCE DIALOG r_phemachines_ask
+	{
+	flags = EGeneralQueryFlags;
+	buttons = R_AVKON_SOFTKEYS_YES_NO;
+	items =
+		{
+		DLG_LINE
+			{
+			type = EAknCtQuery;
+			id = EGeneralQuery;
+			control = AVKON_CONFIRMATION_QUERY { layout = EConfirmationQueryLayout; };
+			}
+		};
+	}
+
+RESOURCE DIALOG r_phemachines_memory
+	{
+	flags = EGeneralQueryFlags;
+	buttons = R_AVKON_SOFTKEYS_OK_CANCEL;
+	items =
+		{
+		DLG_LINE
+			{
+			type = EAknCtQuery;
+			id = EGeneralQuery;
+			control = AVKON_DATA_QUERY
+				{
+				layout = ENumberLayout;
+				label = "Memory in MB (64 to 2047):";
+				control = AVKON_INTEGER_EDWIN { maxlength = 4; min = 64; max = 2047; };
+				};
+			}
+		};
+	}
+
+RESOURCE DIALOG r_phemachines_processors
+	{
+	flags = EGeneralQueryFlags;
+	buttons = R_AVKON_SOFTKEYS_OK_CANCEL;
+	items =
+		{
+		DLG_LINE
+			{
+			type = EAknCtQuery;
+			id = EGeneralQuery;
+			control = AVKON_DATA_QUERY
+				{
+				layout = ENumberLayout;
+				label = "Processors (1 to 8):";
+				control = AVKON_INTEGER_EDWIN { maxlength = 1; min = 1; max = 8; };
+				};
+			}
+		};
+	}
+
+// the launcher's entry (phemachines_icon.mif, drawn by data/make_icon.py)
+RESOURCE LOCALISABLE_APP_INFO r_phemachines_localisable_app_info
+	{
+	short_caption = "Machines";
+	caption_and_icon = CAPTION_AND_ICON_INFO { caption = "Virtual machines"; number_of_icons = 1; icon_file = "\\resource\\apps\\phemachines_icon.mif"; };
+	}

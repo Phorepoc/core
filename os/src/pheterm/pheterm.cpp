@@ -121,6 +121,9 @@ public:
 			at = iViews.Count() - 1;
 			}
 		iCur = at;
+		iTitle.Zero();
+		if (in.iShell == 3)
+			iTitle = in.iTitle;                      // a program's own tty has its name
 		iReader->Start(aId, iViews[at].iSeq);
 		RDebug::Printf("[pheterm] attached to tty %d", aId);
 		DrawNow();
@@ -260,8 +263,11 @@ private:
 					}
 			}
 		// status line: which tty, and how many exist
-		TBuf<48> st;
-		st.Format(_L("tty %d  (Options: new / next / switch)"), CurrentId());
+		TBuf<80> st;
+		if (iTitle.Length())
+			st.Format(_L("%S  (Options: next / switch)"), &iTitle);
+		else
+			st.Format(_L("tty %d  (Options: new / next / switch)"), CurrentId());
 		gc.SetPenStyle(CGraphicsContext::ESolidPen);
 		gc.SetPenColor(TRgb(0x80, 0xa0, 0xff));
 		gc.DrawText(st, TPoint(x0 + 2, y0 + (iRows) * iCellH + base));
@@ -272,6 +278,7 @@ private:
 	CPheReader* iReader = NULL;
 	RArray<TTtyView> iViews;
 	TInt iCur = -1;
+	TBuf<32> iTitle;
 	TInt iCols = 0, iRows = 0, iCellW = 6, iCellH = 10;
 	const CFont* iFont = NULL;
 	CFont* iOwnFont = NULL;
@@ -300,6 +307,26 @@ public:
 		if (iView)
 			RemoveFromStack(iView);
 		delete iView;
+		}
+	TBool ProcessCommandParametersL(TApaCommand, TFileName& aDocument, const TDesC8&)
+		{
+		TBuf8<16> t;
+		t.Copy(aDocument.Left(16));
+		Show(t);
+		return EFalse;
+		}
+	MCoeMessageObserver::TMessageResponse HandleMessageL(TUint32 aGroup, TUid aUid, const TDesC8& aParams)
+		{
+		if (aUid != KUidPheTerm)
+			return CAknAppUi::HandleMessageL(aGroup, aUid, aParams);
+		Show(aParams);
+		return EMessageHandled;
+		}
+	void Show(const TDesC8& aTty)                    // "tty<n>"
+		{
+		TInt id = 0;
+		if (aTty.Left(3) == _L8("tty") && TLex8(aTty.Mid(3)).Val(id) == KErrNone && id > 0)
+			iView->Switch(id);
 		}
 	void DynInitMenuPaneL(TInt aResourceId, CEikMenuPane* aPane)
 		{

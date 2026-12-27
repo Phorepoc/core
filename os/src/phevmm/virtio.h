@@ -3,7 +3,7 @@
 // virtio.h -- virtio devices for a guest over the memory-mapped transport (version 2): the split queue, the transport's
 // registers, a disk and a console. Free of operating system calls (vmdev.h); the monitor holds one lock around every call.
 // Provenance: basis: the OASIS specification "Virtual I/O Device (VIRTIO) Version 1.2": 2.7 (split virtqueues), 4.2 (MMIO),
-//   5.2 (block), 5.3 (console). derived: new code (Phorepoc). not-read: kvmtool, KVM, QEMU (GPL).
+//   5.2 (block), 5.3 (console), 5.8 (input). derived: new code (Phorepoc). not-read: kvmtool, KVM, QEMU (GPL).
 #ifndef __PHEVMM_VIRTIO_H__
 #define __PHEVMM_VIRTIO_H__
 #include "vmdev.h"
@@ -113,7 +113,8 @@ public:
 	void Write(TVm32 aOff, int aSize, TVm64 aVal)
 		{
 		const TVm32 v = (TVm32)aVal;
-		if (aOff >= 0x100 || aSize != 4) return;
+		if (aOff >= 0x100) { SetConfig(aOff - 0x100, aSize, v); return; }
+		if (aSize != 4) return;
 		TVirtQueue* q = iSel < (TVm32)iQueues ? &iQ[iSel] : 0;
 		switch (aOff)
 			{
@@ -155,6 +156,7 @@ public:
 protected:
 	virtual TVm64 Features() = 0;
 	virtual TVm64 Config(TVm32 aOff, int aSize) = 0;
+	virtual void SetConfig(TVm32, int, TVm32) {}
 	virtual void Notify(int aQueue) = 0;			// the driver put something into a queue
 
 	void Reset()
@@ -297,5 +299,74 @@ protected:
 		}
 private:
 	MVmOut* iOut;
+	};
+
+// ---- an input device with one key, the power button: queue 0 = events to the guest, queue 1 = lights from it
+
+class TVirtioPowerKey : public TVirtioMmio
+	{
+public:
+	TVirtioPowerKey() : TVirtioMmio(18, 2), iSelect(0), iSubSel(0) {}
+	bool Press()									// down and up; false: the guest has no driver for it (yet)
+		{
+		static const TVm16 KEv[4][3] = { { 1, KPower, 1 }, { 0, 0, 0 }, { 1, KPower, 0 }, { 0, 0, 0 } };		// type, code, value
+		if (!(iStatus & 4) || (iStatus & KNeedsReset)) return false;
+		int sent = 0, n, head = 0;
+		while (sent < 4 && (head = iQ[0].Pop(iMem, iSegs, n)) >= 0)
+			{
+			const bool fits = n == 1 && iSegs[0].iWrite && iSegs[0].iLen >= 8;
+			if (fits)
+				{
+				TVm8* p = iSegs[0].iPtr;
+				for (int i = 0; i < 8; ++i) p[i] = 0;
+				p[0] = (TVm8)KEv[sent][0]; p[2] = (TVm8)KEv[sent][1]; p[4] = (TVm8)KEv[sent][2];
+				++sent;
+				}
+			iQ[0].Push(head, fits ? 8 : 0);
+			if (!fits) { head = -2; break; }
+			}
+		if (sent) Used(iQ[0]);
+		if (head == -2) Broken();
+		return sent == 4;
+		}
+protected:
+	enum { KPower = 116 };
+	TVm64 Features() { return 0; }
+	// select, subsel, size, 5 reserved bytes, then what was asked for: its name (1), or the bits of an event type (0x11)
+	TVm64 Config(TVm32 aOff, int aSize)
+		{
+		TVm64 v = 0;
+		for (int i = 0; i < aSize && i < 8; ++i) v |= (TVm64)Byte(aOff + (TVm32)i) << (8 * i);
+		return v;
+		}
+	void SetConfig(TVm32 aOff, int aSize, TVm32 aVal)
+		{
+		for (int i = 0; i < aSize; ++i, aVal >>= 8)
+			{
+			if (aOff + (TVm32)i == 0) iSelect = (TVm8)aVal;
+			else if (aOff + (TVm32)i == 1) iSubSel = (TVm8)aVal;
+			}
+		}
+	void Notify(int aQueue)
+		{
+		if (aQueue != 1) return;
+		int n, head;
+		bool any = false;
+		while ((head = iQ[1].Pop(iMem, iSegs, n)) >= 0) { iQ[1].Push(head, 0); any = true; }
+		if (any) Used(iQ[1]);
+		if (head == -2) Broken();
+		}
+private:
+	TVm8 Byte(TVm32 aAt) const
+		{
+		static const char KName[] = "power button";
+		const bool name = iSelect == 1 && !iSubSel, keys = iSelect == 0x11 && iSubSel == 1;
+		if (aAt == 0) return iSelect;
+		if (aAt == 1) return iSubSel;
+		if (aAt == 2) return name ? (TVm8)(sizeof(KName) - 1) : keys ? (TVm8)(KPower / 8 + 1) : 0;
+		if (name && aAt >= 8 && aAt < 8 + sizeof(KName) - 1) return (TVm8)KName[aAt - 8];
+		return keys && aAt == 8 + KPower / 8 ? 1 << (KPower & 7) : 0;
+		}
+	TVm8 iSelect, iSubSel;
 	};
 #endif

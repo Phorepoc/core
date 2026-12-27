@@ -6,11 +6,16 @@
 //
 //   phevmm --selftest                      the hypervisor's own test, no guest needed (the image must have phehvtest.ldd)
 //   phevmm --caps                          what this machine can do
+//   phevmm --list                          the machines that run
+//   phevmm --stop=<name>                   press its power button; --cut=<name>: end it at once
+//   phevmm <name> [--key=value ...]        the machine in \Machines\<name>\machine.cfg on E: or C:
 //   phevmm [--config=<file>] [--key=value ...]
 // Without --config the first \phevmm\guest.cfg on C:, E:, D: or Z: is read: one key=value per line, # starts a comment.
+// A file name in it without a drive is in the settings file's folder. phevmstate.h: how other programs see and stop a machine.
 //   kernel=<Image>  initrd=<file>  cmdline=<text>  mem=<MB>  cpus=<n>
 //   disk=<image file>       up to 4; a file that cannot be written is a read-only disk
-//   console=tty|serial|debug   the terminal phevmm was started from, the first serial port (both: Ctrl-A x ends the machine), or the
+//   name=<text>            the machine's name; default: the settings file's folder
+//   console=window|tty|serial|debug   a terminal tab of its own, the terminal phevmm was started from, the first serial port (both: Ctrl-A x ends the machine), or the
 //                           kernel's debug port (output only). Default: the terminal when there is one, else the debug port
 //   stats=<seconds>         print what the virtual processors did, that often
 //   selftest=1              the self test first, then the guest (n > 1: only the self test, n - 1 times, the
@@ -30,18 +35,19 @@
 #include <e32keys.h>
 #include "../phetty/phetty.h"
 #include "phehv.h"
+#include "phevmstate.h"
 #include "armboot.h"
 #include "virtio.h"
 
 const TInt KMaxDisks = 4;
-const TInt KMaxVirtio = KMaxDisks + 1;				// the console, then the disks
+const TInt KMaxVirtio = KMaxDisks + 2;				// the console, the disks, the power key
 const TInt KVmStack = 0x4000;
 // a guest competes with the programs of the system for the processors: it gets what they leave
 const TThreadPriority KVcpuPriority = EPriorityLess;
 
 enum TVmEnd { EVmRunning = 0, EVmOff, EVmReset, EVmFailed, EVmUser };
 
-enum TVmCon { EVmConAuto = 0, EVmConDebug, EVmConSerial, EVmConTty };
+enum TVmCon { EVmConAuto = 0, EVmConDebug, EVmConSerial, EVmConTty, EVmConWindow };
 
 struct TVmConfig
 	{
@@ -49,6 +55,7 @@ struct TVmConfig
 	TBuf8<1024> iCmdLine;
 	TInt iDisks, iMem, iCpus, iStats, iSelfTest;
 	TInt iConsole;								// TVmCon
+	TBuf<KPheVmNameMax> iName;
 	};
 
 static TVmConfig Cfg;
@@ -71,7 +78,9 @@ static RFastLock RingLock;
 static RThread ConThread;
 static TRequestStatus ConWake;
 static volatile TUint32 ConArmed;
-static volatile TInt LineWanted;				// EVmConSerial, EVmConTty = open it
+static volatile TInt LineWanted;				// EVmConSerial, EVmConTty, EVmConWindow = open it
+static TInt VmState, VmTty;					// what other programs see (phevmstate.h); VmTty: the console's terminal, 0 = none
+static TBool Named;							// the machine has a name and the properties
 static volatile TInt LineResult = KRequestPending;
 static TMachine* volatile InputTo;			// the guest that takes characters (under Lock)
 static volatile TInt LastOut;				// the console it wrote to last (0 PL011, 1 virtio): what is typed goes there
@@ -114,6 +123,8 @@ static void Print(TRefByValue<const TDesC8> aFmt, ...)
 	b.Append(_L8("\r\n"));
 	Queue(b.Ptr(), b.Length());
 	}
+
+static void Publish() { if (Named) RProperty::Set(KPheVmCategory, PheVmStateKey(RProcess().Id()), VmState | VmTty << 8); }
 
 static void DrainOutput() { for (TInt i = 0; i < 100 && Queued(); ++i) User::After(20000); User::After(20000); }
 static TInt Ms() { return (TInt)(User::NTickCount() - StartTick); }		// (the nanokernel's tick: 1 ms)
@@ -165,6 +176,7 @@ struct TMachine
 	TPl031 iRtc;
 	TVirtioConsole iCon;
 	TVirtioBlk iBlk[KMaxDisks];
+	TVirtioPowerKey iPower;
 	TFileDisk iFiles[KMaxDisks];
 	TVirtioMmio* iVirtio[KMaxVirtio];
 	TInt iCount, iOpen;
@@ -235,6 +247,16 @@ static TInt Input(const TDesC8& aText)
 	return n;
 	}
 
+// the power button: the guest shuts itself down if it listens to it
+static void PressPower()
+	{
+	Lock.Wait();
+	const bool ok = InputTo && InputTo->iPower.Press();
+	Lock.Signal();
+	Print(ok ? _L8("power button pressed") : _L8("power button: the guest does not listen to it"));
+	if (ok) { VmState = EPheVmStopping; Publish(); }
+	}
+
 static TInt OpenSerial(RBusDevComm& aComm)
 	{
 	User::LoadPhysicalDevice(_L("EUART"));			// (built into many kernels: the errors say nothing)
@@ -258,6 +280,16 @@ static TInt OpenTty(RPheTty& aTty, TInt& aId)
 	// (a shell gives a program to its terminal just after it has started it)
 	for (TInt i = 0; (aId = aTty.TtyOf((TUint)RProcess().Id())) == KErrNotFound && i < 25; ++i) User::After(20000);
 	if (aId < 0) aTty.Close();
+	return aId < 0 ? aId : KErrNone;
+	}
+
+// a terminal tab of its own, with the machine's name; closing the tab does not end the machine
+static TInt OpenWindow(RPheTty& aTty, TInt& aId)
+	{
+	TInt r = aTty.Handle() ? KErrNone : aTty.Connect();
+	if (r != KErrNone) return r;
+	aId = aTty.New(0, 0, EPheShellNone);
+	if (aId > 0) aTty.ConTitle(aId, Cfg.iName);
 	return aId < 0 ? aId : KErrNone;
 	}
 
@@ -286,6 +318,8 @@ static TInt ConsoleThread(TAny*)
 	RPheTty tty;
 	TPheKeyBuf key;
 	TInt ttyId = -1;							// 0.. = the terminal is open
+	RProperty cmd;								// what other programs ask for (phevmstate.h)
+	TRequestStatus asked(KErrNone);
 	TBool open = EFalse, reading = EFalse, writing = EFalse, escape = EFalse;
 	TRequestStatus rd(KErrNone), wr(KErrNone);
 	TBuf8<64> in, typed;
@@ -297,10 +331,22 @@ static TInt ConsoleThread(TAny*)
 		if (LineWanted && LineResult == KRequestPending)
 			{
 			TInt id = -1;
-			const TInt r = LineWanted == EVmConTty ? OpenTty(tty, id) : OpenSerial(comm);
-			if (r == KErrNone && LineWanted == EVmConTty) ttyId = id;
+			const TInt r = LineWanted == EVmConTty ? OpenTty(tty, id) : LineWanted == EVmConWindow ? OpenWindow(tty, id) : OpenSerial(comm);
+			if (r == KErrNone && LineWanted != EVmConSerial) { ttyId = id; VmTty = id; Publish(); }
 			open = r == KErrNone && LineWanted == EVmConSerial;
 			LineResult = r;
+			}
+		if (Named && !cmd.Handle() && cmd.Attach(KPheVmCategory, PheVmCommandKey(RProcess().Id())) == KErrNone) cmd.Subscribe(asked);
+		if (cmd.Handle() && asked != KRequestPending)
+			{
+			TInt what = 0;
+			cmd.Subscribe(asked);
+			cmd.Get(what);
+			if (what) cmd.Set(0);
+			TInt id = -1;
+			if (what == EPheVmPower) PressPower();
+			else if (what == EPheVmCut) Finish(EVmUser);
+			else if (what == EPheVmConsole && ttyId < 0 && OpenWindow(tty, id) == KErrNone) { ttyId = id; VmTty = id; Publish(); }
 			}
 		if (writing && wr != KRequestPending)
 			{
@@ -319,7 +365,7 @@ static TInt ConsoleThread(TAny*)
 		if (reading && rd != KRequestPending)
 			{
 			reading = EFalse;
-			if (ttyId >= 0) { in.Zero(); if (rd == KErrNone) KeyBytes(key().iCode, in); else ttyId = -1; }
+			if (ttyId >= 0) { in.Zero(); if (rd == KErrNone) KeyBytes(key().iCode, in); else { ttyId = -1; VmTty = 0; Publish(); } }
 			for (TInt i = 0; rd == KErrNone && i < in.Length(); ++i)
 				{
 				if (escape) { escape = EFalse; if (in[i] == 'x') { Finish(EVmUser); continue; } }
@@ -422,6 +468,7 @@ static TInt CreateDevices()
 		M->iBlk[i].SetDisk(&M->iFiles[i], size, ro);
 		M->iVirtio[M->iCount++] = &M->iBlk[i];
 		}
+	M->iVirtio[M->iCount++] = &M->iPower;
 	for (TInt i = 0; i < M->iCount; ++i) { M->iLines[i].iLine = KVmVirtioLine + i; M->iVirtio[i]->Set(g, &M->iLines[i]); }
 	return KErrNone;
 	}
@@ -472,6 +519,7 @@ static TVmEnd RunOnce()
 		}
 	if (r != KErrNone) { Print(_L8("the guest was not started: error %d"), r); End = EVmFailed; }
 	InputTo = M;
+	if (r == KErrNone) { VmState = EPheVmRunning; Publish(); }
 	while (End == EVmRunning)
 		{
 		if (!Cfg.iStats) { Done.Wait(); continue; }
@@ -554,6 +602,8 @@ static void FreeDrivers()			// (another monitor may still use them: they stay th
 
 // ---- the settings
 
+static TPtrC Base;							// the settings file's drive and folder, while it is read
+
 static TBool Is(const TDesC8& aKey, const TDesC8& aName) { return aKey.CompareF(aName) == 0; }
 
 static TInt Setting(const TDesC8& aText)
@@ -568,11 +618,22 @@ static TInt Setting(const TDesC8& aText)
 	if (Is(key, _L8("kernel"))) name = &Cfg.iKernel;
 	else if (Is(key, _L8("initrd"))) name = &Cfg.iInitrd;
 	else if (Is(key, _L8("disk"))) { if (Cfg.iDisks == KMaxDisks) return KErrOverflow; name = &Cfg.iDisk[Cfg.iDisks++]; }
-	if (name) { if (val.Length() > name->MaxLength()) return KErrOverflow; name->Copy(val); return KErrNone; }
+	if (name)
+		{
+		const TPtrC base(val.Locate(':') < 0 ? Base : TPtrC());
+		if (base.Length() + val.Length() > name->MaxLength()) return KErrOverflow;
+		TFileName v;
+		v.Copy(val);
+		*name = base;
+		name->Append(v);
+		return KErrNone;
+		}
+	if (Is(key, _L8("name"))) { if (!val.Length() || val.Length() > KPheVmNameMax) return KErrArgument; Cfg.iName.Copy(val); return KErrNone; }
 	if (Is(key, _L8("cmdline"))) { if (val.Length() >= Cfg.iCmdLine.MaxLength()) return KErrOverflow; Cfg.iCmdLine = val; return KErrNone; }
 	if (Is(key, _L8("console")))
 		{
-		Cfg.iConsole = val == _L8("serial") ? EVmConSerial : val == _L8("debug") ? EVmConDebug : val == _L8("tty") ? EVmConTty : EVmConAuto;
+		Cfg.iConsole = val == _L8("serial") ? EVmConSerial : val == _L8("debug") ? EVmConDebug : val == _L8("tty") ? EVmConTty
+			: val == _L8("window") ? EVmConWindow : EVmConAuto;
 		return Cfg.iConsole != EVmConAuto ? KErrNone : KErrArgument;
 		}
 	if (!number) return KErrArgument;
@@ -594,6 +655,7 @@ static TInt ReadConfig(const TDesC& aName)
 	TPtr8 p(b->Des());
 	r = Load(aName, size, (TUint8*)p.Ptr());
 	p.SetLength(r == KErrNone ? size : 0);
+	Base.Set(aName.Left(aName.LocateReverse('\\') + 1));
 	for (TInt at = 0, line = 1; at < p.Length(); ++line)
 		{
 		TPtrC8 rest(p.Mid(at));
@@ -606,6 +668,7 @@ static TInt ReadConfig(const TDesC& aName)
 		if (e != KErrNone) { Print(_L8("settings, line %d: error %d"), line, e); r = e; }
 		}
 	delete b;
+	Base.Set(KNullDesC);
 	return r;
 	}
 
@@ -666,12 +729,61 @@ static TInt SelfTest()
 static void OpenLine()
 	{
 	if (Cfg.iConsole == EVmConDebug) return;
-	LineWanted = Cfg.iConsole == EVmConSerial ? EVmConSerial : EVmConTty;
+	LineWanted = Cfg.iConsole == EVmConAuto ? EVmConTty : Cfg.iConsole;
 	WakeConsole();
 	while (LineResult == KRequestPending) User::After(1000);
 	const TInt r = LineResult;
 	if (r != KErrNone && Cfg.iConsole != EVmConAuto)
 		Print(_L8("the %S: error %d; output goes to the debug port"), Cfg.iConsole == EVmConSerial ? &_L8("serial port") : &_L8("terminal"), r);
+	}
+
+// this process gets the machine's name; KErrAlreadyExists = the machine runs
+static TInt TakeName()
+	{
+	PheVmPlainName(Cfg.iName);
+	TFindProcess f(KPheVmPattern);
+	TBuf<KPheVmNameMax> other;
+	TUint process;
+	TInt state;
+	while (PheVmNext(f, other, process, state) == KErrNone)
+		if (other.CompareF(Cfg.iName) == 0) return KErrAlreadyExists;
+	TBuf<KPheVmNameMax + 8> n(KPheVmPrefix);
+	n.Append(Cfg.iName);
+	TInt r = User::RenameProcess(n);
+	_LIT_SECURITY_POLICY_PASS(KAll);
+	_LIT_SECURITY_POLICY_C1(KDevice, ECapabilityWriteDeviceData);	// (who may open the driver may stop a machine)
+	const TUint id = RProcess().Id();
+	if (r == KErrNone) r = RProperty::Define(PheVmStateKey(id), RProperty::EInt, KAll, KDevice);
+	if (r == KErrNone) r = RProperty::Define(PheVmCommandKey(id), RProperty::EInt, KAll, KDevice);
+	if (r != KErrNone) return r;
+	VmState = EPheVmStarting;
+	Named = ETrue;
+	Publish();
+	return KErrNone;
+	}
+
+static void DropName()
+	{
+	if (!Named) return;
+	RProperty::Delete(PheVmStateKey(RProcess().Id()));
+	RProperty::Delete(PheVmCommandKey(RProcess().Id()));
+	}
+
+static TInt List()
+	{
+	TFindProcess f(KPheVmPattern);
+	TBuf<KPheVmNameMax> n;
+	TUint id;
+	TInt state, count = 0;
+	for (; PheVmNext(f, n, id, state) == KErrNone; ++count)
+		{
+		TBuf8<KPheVmNameMax> n8;
+		n8.Copy(n);
+		state &= 0xFF;
+		Print(_L8("%S: %S, process %u"), &n8, state == EPheVmStarting ? &_L8("starting") : state == EPheVmStopping ? &_L8("switching off") : &_L8("running"), id);
+		}
+	if (!count) Print(_L8("no machine runs"));
+	return KErrNone;
 	}
 
 static TInt Run()
@@ -701,8 +813,32 @@ static TInt Run()
 				if (e == KErrNone) e = LoadMachineDriver();
 				return e != KErrNone ? e : ShowCaps();
 				}
+			if (w == _L8("--list") || w.Left(7) == _L8("--stop=") || w.Left(6) == _L8("--cut="))
+				{
+				OpenLine();
+				if (w == _L8("--list")) return List();
+				const TBool cut = w[2] == 'c';
+				TBuf<KPheVmNameMax> n;
+				n.Copy(w.Mid(cut ? 6 : 7).Left(KPheVmNameMax));
+				r = PheVmCommand(n, cut ? EPheVmCut : EPheVmPower);
+				if (r != KErrNone) Print(r == KErrNotFound ? _L8("no such machine runs") : _L8("error %d"), r);
+				return r;
+				}
 			if (w.Left(9) == _L8("--config=")) { if (w.Length() - 9 <= config.MaxLength()) config.Copy(w.Mid(9)); }
-			else if (w.Left(2) != _L8("--")) r = KErrArgument;
+			else if (w.Left(2) != _L8("--"))
+				{
+				if (config.Length() && !pass) r = KErrArgument;		// (a machine's name, once)
+				else if (!pass)
+					{
+					TBuf<KPheVmNameMax> n;
+					TInt size;
+					if (w.Length() > n.MaxLength()) return KErrArgument;
+					n.Copy(w);
+					r = Fs.Handle() ? KErrNone : Fs.Connect();
+					config.Format(KPheVmConfig, 'E', &n);
+					if (r == KErrNone && SizeOf(config, size, NULL) != KErrNone) config[0] = 'C';
+					}
+				}
 			else if (pass)
 				{
 				if (!disks && w.Left(7) == _L8("--disk=")) { Cfg.iDisks = 0; disks = ETrue; }
@@ -711,7 +847,7 @@ static TInt Run()
 			if (r != KErrNone) { Print(_L8("not understood (%d): %S"), r, &w); return r; }
 			}
 		if (pass) break;
-		TInt r = Fs.Connect();
+		TInt r = Fs.Handle() ? KErrNone : Fs.Connect();
 		if (r == KErrNone) r = Fs.ShareAuto();		// the processors' threads use the disks
 		if (r != KErrNone) { Print(_L8("no file server: error %d"), r); return r; }
 		_LIT(KDrives, "CEDZ");
@@ -725,10 +861,23 @@ static TInt Run()
 			{
 			r = ReadConfig(config);
 			if (r != KErrNone) { Print(_L8("the settings file: error %d"), r); return r; }
+			TPtrC dir(config.Left(Max(0, config.LocateReverse('\\'))));
+			if (!Cfg.iName.Length()) Cfg.iName = dir.Mid(dir.LocateReverse('\\') + 1).Left(KPheVmNameMax);
 			}
 		}
 	delete args;
 	delete word;
+	if (Cfg.iKernel.Length())
+		{
+		if (!Cfg.iName.Length()) Cfg.iName = _L("guest");
+		const TInt n = TakeName();
+		if (n != KErrNone)
+			{
+			OpenLine();
+			if (n == KErrAlreadyExists) Print(_L8("this machine is running already")); else Print(_L8("the machine's name: error %d"), n);
+			return n;
+			}
+		}
 	OpenLine();
 	if (!Cfg.iKernel.Length() && Cfg.iSelfTest < 2) { Print(_L8("no guest: give --kernel=, or a \\phevmm\\guest.cfg")); return KErrArgument; }
 	TInt l = KErrNone;
@@ -765,5 +914,6 @@ TInt E32Main()
 	r = Run();
 	FreeDrivers();
 	DrainOutput();
+	DropName();
 	return r;
 	}

@@ -1,0 +1,33 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0
+
+// phemachines.mmp -- OURS: the virtual machines of this device, an Avkon app over os/src/phevmm (phemachines.cpp)
+#include <platform_paths.hrh>
+
+TARGET			phemachines.exe
+TARGETTYPE		exe
+UID				0x100039CE 0xE7017210
+
+// WriteDeviceData: the monitor's driver and its commands; the rest: the Terminal, and the machines' folders wherever they are
+CAPABILITY		all -tcb
+VENDORID		0
+
+SOURCEPATH		.
+SOURCE			phemachines.cpp
+
+START RESOURCE	phemachines.rss
+HEADER
+TARGETPATH		/resource/apps
+END
+
+START RESOURCE	phemachines_reg.rss
+TARGETPATH		/private/10003a3f/apps
+END
+
+USERINCLUDE		.
+APP_LAYER_SYSTEMINCLUDE
+
+LIBRARY			euser.lib apparc.lib apgrfx.lib cone.lib eikcore.lib avkon.lib eikcoctl.lib eikdlg.lib ws32.lib gdi.lib efsrv.lib bafl.lib aknskins.lib
+
+EPOCSTACKSIZE	0x8000
+EPOCHEAPSIZE	0x10000 0x400000

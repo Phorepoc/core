@@ -1274,6 +1274,9 @@ COMPONENTS = {
     # OURS: the monitor program of a virtual machine (kernel-lp64 os/drivers/hv; docs in the mmp and phevmm.cpp). Built only when
     # named: no image carries it by default
     "phevmm": dict(mmp=os.path.join(OS_ROOT, "src/phevmm/phevmm.mmp"), package_only=True),
+    # OURS: the app over it: the machines of this device, their console in the Terminal. It goes where phevmm goes
+    "phemachines": dict(mmp=os.path.join(OS_ROOT, "src/phemachines/phemachines.mmp"), package_only=True,
+                        rom_data=["resource\\apps\\phemachines_icon.mif=" + os.path.join(OS_ROOT, "src/phemachines/data/phemachines_icon.mif")]),
     "phewhere": dict(mmp=os.path.join(OS_ROOT, "src/phewhere/phewhere.mmp")),
     "commsdatcreator": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.ipconnmgmt/dbcreator/commsdatcreator/group/cdccommsdatcreator.mmp", flags=["-finput-charset=ISO-8859-1"]),   # Latin-1 _LIT16 literals (cdcreaderxml.cpp)   # dbcreator: CreateTablesL = every S60 CommsDat table (cmsetup)
     "sigtest": dict(mmp=os.path.join(OS_ROOT, "src/sigtest/sigtest.mmp")),

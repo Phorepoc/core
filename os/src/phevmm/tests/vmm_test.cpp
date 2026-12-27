@@ -160,6 +160,39 @@ static void Console()
 	CHECK(rx.P(a)[0] == 'c' && (c.Read(0x70, 4) & 64));
 	}
 
+static void PowerKey()
+	{
+	TLn line; TVirtioPowerKey k;
+	TGuestMem g = { Mem, KBase, KSize };
+	k.Set(g, &line);
+	CHECK(k.Read(8, 4) == 18 && !k.Press());
+	Start(k, 0);
+	auto ask = [&](int sel, int sub) { k.Write(0x100, 1, sel); k.Write(0x101, 1, sub); return (int)k.Read(0x102, 1); };
+	CHECK(ask(1, 0) == 12);
+	char name[13] = {};
+	for (int i = 0; i < 12; ++i) name[i] = (char)k.Read(0x108 + i, 1);
+	CHECK(!strcmp(name, "power button"));
+	CHECK(ask(0x11, 1) == 15);						// keys: bit 116 alone
+	for (int i = 0; i < 128; ++i) CHECK(k.Read(0x108 + i, 1) == (i == 14 ? 0x10u : 0u));
+	CHECK(ask(0x11, 2) == 0 && ask(0x10, 0) == 0 && ask(2, 0) == 0 && ask(3, 0) == 0 && ask(0, 0) == 0);
+	CHECK(k.Read(0x188, 4) == 0 && k.Read(0x1FC, 8) == 0);
+	TDrv ev(k, 0, KBase, 8), st(k, 1, KBase + 0x4000, 8);
+	ev.Setup(); st.Setup(); k.Write(0x70, 4, 15);
+	const TVm64 a = KBase + 0x10000;
+	memset(ev.P(a), 0xEE, 64);
+	for (int i = 0; i < 8; ++i) { ev.Desc(i, a + 8 * i, 8, 2, 0); ev.Offer(i); }
+	CHECK(k.Press() && line.iOn);
+	static const TVm8 KWant[32] = { 1, 0, 116, 0, 1, 0, 0, 0,  0, 0, 0, 0, 0, 0, 0, 0,  1, 0, 116, 0, 0, 0, 0, 0,  0, 0, 0, 0, 0, 0, 0, 0 };
+	TVm32 id, len;
+	for (TVm32 i = 0; i < 4; ++i) CHECK(ev.Got(id, len) && id == i && len == 8);
+	CHECK(!ev.Got(id, len) && !memcmp(ev.P(a), KWant, 32) && ev.P(a)[32] == 0xEE);
+	st.Desc(0, a, 8, 0, 0); st.Go(0);
+	CHECK(st.Got(id, len) && len == 0);
+	CHECK(k.Press() && !k.Press());					// eight buffers: two presses
+	ev.Desc(0, a, 4, 2, 0); ev.Go(0);				// too small for an event
+	CHECK(!k.Press() && (k.Read(0x70, 4) & 64));
+	}
+
 static void Uart()
 	{
 	TLn line; TSink out; TPl011 u;
@@ -242,7 +275,7 @@ static void Fuzz()
 int main(int, char** argv)
 	{
 	memset(Mem + KSize, 0xA5, 64);
-	Block(); Console(); Uart(); Rtc(); Boot(argv[1]); Fuzz();
+	Block(); Console(); PowerKey(); Uart(); Rtc(); Boot(argv[1]); Fuzz();
 	printf("VMM TEST %s: %d checks, %d failures\n", Fails ? "FAIL" : "PASS", Checks, Fails);
 	return Fails != 0;
 	}
