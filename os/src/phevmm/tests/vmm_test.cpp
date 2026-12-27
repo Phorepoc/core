@@ -160,6 +160,53 @@ static void Console()
 	CHECK(rx.P(a)[0] == 'c' && (c.Read(0x70, 4) & 64));
 	}
 
+struct TWire : MVmFrames { std::string last; int count = 0; void Send(const TVm8* d, int n) { last.assign((const char*)d, n); ++count; } };
+
+static void Net()
+	{
+	TLn line; TWire wire; TVirtioNet c;
+	TGuestMem g = { Mem, KBase, KSize };
+	const TVm8 mac[6] = { 2, 'P', 'h', 7, 8, 9 };
+	static TVm8 frame[1514];
+	for (int i = 0; i < 1514; ++i) frame[i] = (TVm8)(i * 7);
+	c.Set(g, &line); c.SetNet(&wire, mac);
+	CHECK(c.Read(8, 4) == 1 && !c.Frame(frame, 60));
+	c.Write(0x14, 4, 0);
+	CHECK(c.Read(0x10, 4) == (1u << 3 | 1u << 5 | 1u << 16));
+	for (int i = 0; i < 6; ++i) CHECK(c.Read(0x100 + i, 1) == mac[i]);
+	CHECK(c.Read(0x106, 2) == 1 && c.Read(0x10A, 2) == 1500 && c.Read(0x1F0, 4) == 0);
+	Start(c, 1u << 5 | 1u << 16);
+	TDrv rx(c, 0, KBase, 4), tx(c, 1, KBase + 0x4000, 4);
+	rx.Setup(); tx.Setup(); c.Write(0x70, 4, 15);
+	const TVm64 a = KBase + 0x10000;
+	TVm32 id, len;
+	// from the guest: the header alone, then the frame in two parts; and header and frame in one piece
+	memset(tx.P(a), 0xEE, 12); memcpy(tx.P(a + 0x100), frame, 1514);
+	tx.Desc(0, a, 12, 1, 1); tx.Desc(1, a + 0x100, 1000, 1, 2); tx.Desc(2, a + 0x100 + 1000, 514, 0, 0); tx.Go(0);
+	CHECK(wire.count == 1 && wire.last.size() == 1514 && !memcmp(wire.last.data(), frame, 1514) && tx.Got(id, len) && id == 0 && len == 0 && line.iOn);
+	tx.Desc(3, a + 0x100 - 12, 72, 0, 0); tx.Go(3);
+	CHECK(wire.count == 2 && wire.last.size() == 60 && !memcmp(wire.last.data(), frame, 60) && tx.Got(id, len) && id == 3);
+	// one byte too long, only a header, a part the device may write: taken back, nothing sent
+	tx.Desc(2, a + 0x100 + 1000, 515, 0, 0); tx.Go(0);
+	CHECK(wire.count == 2 && tx.Got(id, len) && id == 0);
+	tx.Desc(3, a, 12, 0, 0); tx.Go(3);
+	CHECK(wire.count == 2 && tx.Got(id, len) && id == 3);
+	tx.Desc(3, a, 72, 2, 0); tx.Go(3);
+	CHECK(wire.count == 2 && tx.Got(id, len) && !(c.Read(0x70, 4) & 64));
+	c.Write(0x64, 4, 1);
+	// to the guest: no room, then one buffer, then one in three parts
+	CHECK(!c.Frame(frame, 60) && c.Lost() == 1 && !line.iOn);
+	rx.Desc(0, a, 1526, 2, 0); rx.Go(0);
+	memset(rx.P(a), 0xEE, 1600);
+	static const TVm8 head[12] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0 };
+	CHECK(c.Frame(frame, 1514) && rx.Got(id, len) && id == 0 && len == 1526 && !memcmp(rx.P(a), head, 12) && !memcmp(rx.P(a) + 12, frame, 1514) && line.iOn);
+	CHECK(rx.P(a)[1526] == 0xEE);
+	rx.Desc(1, a, 5, 3, 2); rx.Desc(2, a + 0x100, 10, 3, 3); rx.Desc(3, a + 0x200, 1600, 2, 0); rx.Go(1);
+	CHECK(c.Frame(frame, 100) && rx.Got(id, len) && id == 1 && len == 112 && !memcmp(rx.P(a + 0x100) + 7, frame, 3) && !memcmp(rx.P(a + 0x200), frame + 3, 97));
+	rx.Desc(0, a, 50, 2, 0); rx.Go(0);				// a buffer too small for the frame
+	CHECK(!c.Frame(frame, 100) && (c.Read(0x70, 4) & 64) && !c.Frame(frame, 20));
+	}
+
 static void PowerKey()
 	{
 	TLn line; TVirtioPowerKey k;
@@ -246,6 +293,31 @@ static void Boot(const char* aDtb)
 	}
 
 // random register writes and random queue contents: no crash, no byte outside the guest's memory
+static void Compressed()
+	{
+	TVm8 h[64];
+	TVm64 at = 0, len = 0, a, b;
+	memset(h, 0, sizeof(h));
+	h[0] = 0x1F; h[1] = 0x8B; h[2] = 8;
+	CHECK(ArmImageCheck(h, 1000, a, b) == EArmImageCompressed);
+	CHECK(ArmImageStream(h, 1000, at, len) && at == 0 && len == 1000);
+	CHECK(!ArmImageStream(h, 17, at, len));
+	memset(h, 0, sizeof(h));
+	memcpy(h, "MZ\0\0zimg", 8);
+	*(TVm32*)(h + 8) = 0xC860; *(TVm32*)(h + 12) = 5000;
+	memcpy(h + 24, "gzip", 4);
+	CHECK(ArmImageCheck(h, 0xC860 + 5000, a, b) == EArmImageCompressed);
+	CHECK(ArmImageStream(h, 0xC860 + 5000, at, len) && at == 0xC860 && len == 5000);
+	CHECK(!ArmImageStream(h, 0xC860 + 4999, at, len));		// cut off
+	*(TVm32*)(h + 12) = 0xFFFFFFFF;
+	CHECK(!ArmImageStream(h, 0xC860 + 5000, at, len));
+	*(TVm32*)(h + 8) = 0xFFFFFFFF; *(TVm32*)(h + 12) = 5000;
+	CHECK(!ArmImageStream(h, 0xC860 + 5000, at, len));
+	*(TVm32*)(h + 8) = 0xC860;
+	memcpy(h + 24, "zstd", 4);
+	CHECK(!ArmImageStream(h, 0xC860 + 5000, at, len));
+	}
+
 static void Fuzz()
 	{
 	TRam disk; TLn line; TSink out;
@@ -253,19 +325,20 @@ static void Fuzz()
 	srand(1);
 	for (int round = 0; round < 3000; ++round)
 		{
-		TVirtioBlk b; TVirtioConsole c;
-		b.Set(g, &line); b.SetDisk(&disk, sizeof(disk.d), false); c.Set(g, &line); c.SetOut(&out);
-		TVirtioMmio& d = round & 1 ? (TVirtioMmio&)b : (TVirtioMmio&)c;
+		TVirtioBlk b; TVirtioConsole c; TVirtioNet w; TWire wire;
+		w.Set(g, &line); w.SetNet(&wire, (const TVm8*)"\2Ph123"); b.Set(g, &line); b.SetDisk(&disk, sizeof(disk.d), false); c.Set(g, &line); c.SetOut(&out);
+		const int kind = round % 3;
+		TVirtioMmio& d = kind == 1 ? (TVirtioMmio&)b : kind == 2 ? (TVirtioMmio&)w : (TVirtioMmio&)c;
 		for (int i = 0; i < 0x3000; ++i) Mem[i] = (TVm8)(rand() >> 7);
 		Start(d, 0);
-		TDrv q(d, round & 1 ? 0 : rand() & 1, KBase, 1 << (rand() % 8));
+		TDrv q(d, kind == 1 ? 0 : rand() & 1, KBase, 1 << (rand() % 8));
 		q.Setup();
 		for (int i = 0; i < q.num; ++i) q.Desc(i, KBase + (rand() % (KSize + 0x1000)) - 0x800, rand() % 3000, rand() % 5, rand() % (q.num + 1));
 		d.Write(0x70, 4, 15);
 		for (int i = 0; i < 20; ++i)
 			{
 			if (rand() & 1) q.Go(rand() % (q.num + 1)); else d.Write((rand() % 0x40) * 4, 4, rand());
-			if (!(rand() % 4)) c.Input((const TVm8*)"0123456789", 10);
+			if (!(rand() % 4)) { c.Input((const TVm8*)"0123456789", 10); w.Frame(disk.d, 14 + rand() % 1501); }
 			}
 		out.s.clear();
 		}
@@ -275,7 +348,7 @@ static void Fuzz()
 int main(int, char** argv)
 	{
 	memset(Mem + KSize, 0xA5, 64);
-	Block(); Console(); PowerKey(); Uart(); Rtc(); Boot(argv[1]); Fuzz();
+	Block(); Console(); Net(); PowerKey(); Uart(); Rtc(); Boot(argv[1]); Compressed(); Fuzz();
 	printf("VMM TEST %s: %d checks, %d failures\n", Fails ? "FAIL" : "PASS", Checks, Fails);
 	return Fails != 0;
 	}

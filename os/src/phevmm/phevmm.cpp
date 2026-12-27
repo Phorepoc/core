@@ -14,6 +14,8 @@
 // A file name in it without a drive is in the settings file's folder. phevmstate.h: how other programs see and stop a machine.
 //   kernel=<Image>  initrd=<file>  cmdline=<text>  mem=<MB>  cpus=<n>
 //   disk=<image file>       up to 4; a file that cannot be written is a read-only disk
+//   net=yes                a network card (phevmnet.dll): the guest reaches what this system reaches, by DHCP
+//   forward=<port>:<port>   up to 8: a port of 127.0.0.1 here that leads to one of the guest (TCP); means net=yes
 //   name=<text>            the machine's name; default: the settings file's folder
 //   console=window|tty|serial|debug   a terminal tab of its own, the terminal phevmm was started from, the first serial port (both: Ctrl-A x ends the machine), or the
 //                           kernel's debug port (output only). Default: the terminal when there is one, else the debug port
@@ -37,10 +39,13 @@
 #include "phehv.h"
 #include "phevmstate.h"
 #include "armboot.h"
+#include <ezlib.h>
 #include "virtio.h"
+#include "phevmnet.h"
 
 const TInt KMaxDisks = 4;
-const TInt KMaxVirtio = KMaxDisks + 2;				// the console, the disks, the power key
+const TInt KMaxVirtio = KMaxDisks + 3;				// the console, the disks, the network card, the power key
+const TInt KMaxForwards = 8;
 const TInt KVmStack = 0x4000;
 // a guest competes with the programs of the system for the processors: it gets what they leave
 const TThreadPriority KVcpuPriority = EPriorityLess;
@@ -55,6 +60,9 @@ struct TVmConfig
 	TBuf8<1024> iCmdLine;
 	TInt iDisks, iMem, iCpus, iStats, iSelfTest;
 	TInt iConsole;								// TVmCon
+	TBool iNet;
+	TInt iForwards;
+	TVmForward iForward[KMaxForwards];
 	TBuf<KPheVmNameMax> iName;
 	};
 
@@ -167,6 +175,22 @@ struct TClock : public MVmClock
 	};
 
 // everything a guest talks to; made anew for each start
+// the network card's other side (phevmnet.dll). Its thread brings frames, the guest's processors send them (under Lock)
+class TNetLink : public MVmFrames, public MVmNetSink
+	{
+public:
+	TNetLink() : iNet(NULL), iCard(NULL) {}
+	TInt Open(TVirtioNet& aCard);
+	void Close() { if (iNet) iNet->Stop(); iNet = NULL; iDll.Close(); }		// not under Lock: the thread may wait for it
+	void Send(const TVm8* aFrame, int aLen) { if (iNet) iNet->Send(aFrame, aLen); }
+	TBool Frame(const TUint8* aData, TInt aLen) { Lock.Wait(); const TBool r = iCard->Frame(aData, aLen); Lock.Signal(); return r; }
+	void Message(const TDesC8& aText) { Print(_L8("%S"), &aText); }
+private:
+	RLibrary iDll;
+	MVmNet* iNet;
+	TVirtioNet* iCard;
+	};
+
 struct TMachine
 	{
 	TConsoleOut iOut[2];
@@ -176,12 +200,31 @@ struct TMachine
 	TPl031 iRtc;
 	TVirtioConsole iCon;
 	TVirtioBlk iBlk[KMaxDisks];
+	TVirtioNet iCard;
+	TNetLink iNet;
 	TVirtioPowerKey iPower;
 	TFileDisk iFiles[KMaxDisks];
 	TVirtioMmio* iVirtio[KMaxVirtio];
 	TInt iCount, iOpen;
 	};
 static TMachine* M;
+
+TInt TNetLink::Open(TVirtioNet& aCard)
+	{
+	iCard = &aCard;
+	TInt r = iDll.Load(KPheVmNetDll);
+	if (r != KErrNone) return r;
+	const TNewVmNet make = (TNewVmNet)iDll.Lookup(1);
+	r = make ? make(iNet, *this, Cfg.iForward, Cfg.iForwards) : KErrNotSupported;
+	if (r != KErrNone) { iDll.Close(); return r; }
+	// an address of our own making ("locally administered"), always the same for the same machine
+	TUint32 c = 0;
+	Mem::Crc32(c, Cfg.iDisk[0].Ptr(), Cfg.iDisk[0].Size());
+	Mem::Crc32(c, Cfg.iName.Ptr(), Cfg.iName.Size());
+	const TUint8 mac[6] = { 0x02, 'P', 'h', (TUint8)(c >> 16), (TUint8)(c >> 8), (TUint8)c };
+	aCard.SetNet(this, mac);
+	return KErrNone;
+	}
 
 static TVmDevice* Device(TUint64 aAddr, TUint& aOff)
 	{
@@ -412,24 +455,177 @@ static TInt SizeOf(const TDesC& aName, TInt& aSize, TUint8* aHead)
 	return r;
 	}
 
+// a gzip stream in a file, unpacked in pieces
+class TGunzip
+	{
+public:
+	TGunzip() : iIn(NULL), iOpen(EFalse), iFileOpen(EFalse) {}
+	~TGunzip() { Close(); }
+	TInt Open(const TDesC& aName, TInt64 aAt, TInt64 aLen)
+		{
+		iAt = aAt; iLeft = iAll = aLen; iEnd = EFalse;
+		iIn = (TUint8*)User::Alloc(KIn);
+		TInt r = iIn ? iFile.Open(Fs, aName, EFileRead | EFileShareReadersOnly) : KErrNoMemory;
+		if (r != KErrNone) return r;
+		iFileOpen = ETrue;
+		Mem::FillZ(&iZ, sizeof(iZ));
+		if (inflateInit2(&iZ, 16 + MAX_WBITS) != Z_OK) return KErrNoMemory;		// (16: with gzip's header and check sum)
+		iOpen = ETrue;
+		return KErrNone;
+		}
+	// aGot is less than aLen only at the end
+	TInt Read(TUint8* aTo, TInt aLen, TInt& aGot)
+		{
+		iZ.next_out = aTo; iZ.avail_out = aLen;
+		TInt r = KErrNone;
+		while (iZ.avail_out && !iEnd && r == KErrNone)
+			{
+			if (!iZ.avail_in)
+				{
+				const TInt n = (TInt)Min(iLeft, (TInt64)KIn);
+				if (!n) { r = KErrEof; break; }
+				TPtr8 p(iIn, 0, n);
+				r = iFile.Read(iAt, p, n);
+				if (r == KErrNone && p.Length() != n) r = KErrEof;
+				if (r != KErrNone) break;
+				iAt += n; iLeft -= n;
+				iZ.next_in = iIn; iZ.avail_in = n;
+				}
+			const int z = inflate(&iZ, Z_NO_FLUSH);
+			if (z == Z_STREAM_END)
+				{
+				// some programs write a file as several streams; anything else behind the end is padding
+				if (iZ.avail_in > 1 && iZ.next_in[0] == 0x1F && iZ.next_in[1] == 0x8B) { if (inflateReset(&iZ) != Z_OK) r = KErrCorrupt; }
+				else if (!iZ.avail_in && iLeft > 18) { if (inflateReset(&iZ) != Z_OK) r = KErrCorrupt; }
+				else iEnd = ETrue;
+				}
+			else if (z == Z_MEM_ERROR) r = KErrNoMemory;
+			else if (z != Z_OK && z != Z_BUF_ERROR) r = KErrCorrupt;
+			}
+		aGot = aLen - iZ.avail_out;
+		return r;
+		}
+	TInt Percent() const { return iAll ? (TInt)((iAll - iLeft) * 100 / iAll) : 100; }
+	void Close()
+		{
+		if (iOpen) inflateEnd(&iZ);
+		if (iFileOpen) iFile.Close();
+		User::Free(iIn);
+		iIn = NULL; iOpen = iFileOpen = EFalse;
+		}
+private:
+	enum { KIn = 0x10000 };
+	RFile64 iFile;
+	z_stream iZ;
+	TUint8* iIn;
+	TInt64 iAt, iLeft, iAll;
+	TBool iOpen, iFileOpen, iEnd;
+	};
+
+// the kernel's compressed forms; aSize becomes the unpacked size (the stream's last 4 bytes), aHead the unpacked file's first 64 bytes
+static TInt OpenKernel(TInt64 aAt, TInt64 aLen, TInt& aSize, TUint8* aHead)
+	{
+	RFile f;
+	TInt r = f.Open(Fs, Cfg.iKernel, EFileRead | EFileShareReadersOnly);
+	if (r != KErrNone) return r;
+	TUint32 size = 0;
+	TPtr8 p((TUint8*)&size, 0, 4);
+	r = f.Read((TInt)(aAt + aLen - 4), p, 4);
+	f.Close();
+	if (r == KErrNone && (p.Length() != 4 || size < 64 || size > 0x40000000)) r = KErrCorrupt;
+	if (r != KErrNone) return r;
+	aSize = (TInt)size;
+	TGunzip z;
+	TInt got = 0;
+	r = z.Open(Cfg.iKernel, aAt, aLen);
+	if (r == KErrNone) r = z.Read(aHead, 64, got);
+	return r != KErrNone ? r : got == 64 ? KErrNone : KErrCorrupt;
+	}
+
+static TInt UnpackKernel(TInt64 aAt, TInt64 aLen, TInt aSize, TUint8* aTo)
+	{
+	TGunzip z;
+	TInt got = 0;
+	TInt r = z.Open(Cfg.iKernel, aAt, aLen);
+	if (r == KErrNone) r = z.Read(aTo, aSize, got);
+	TUint8 more;
+	if (r == KErrNone && got == aSize) { r = z.Read(&more, 1, got); if (r == KErrNone && got) r = KErrCorrupt; }		// (reads the check sum too)
+	else if (r == KErrNone) r = KErrCorrupt;
+	return r;
+	}
+
+// a disk that is there only as "<name>.gz" is unpacked at the first start. The packed file stays: without the disk the machine starts anew from it
+static TInt UnpackDisk(const TDesC& aName)
+	{
+	if (aName.Length() > KMaxFileName - 5) return KErrNotFound;
+	TFileName packed(aName), part(aName);
+	packed.Append(_L(".gz")); part.Append(_L(".part"));
+	RFile64 f;
+	TInt64 len = 0;
+	TInt r = f.Open(Fs, packed, EFileRead | EFileShareReadersOnly);
+	if (r != KErrNone) return KErrNotFound;
+	r = f.Size(len);
+	TUint32 size = 0;
+	TPtr8 p((TUint8*)&size, 0, 4);
+	if (r == KErrNone) r = len < 18 ? KErrCorrupt : f.Read(len - 4, p, 4);
+	f.Close();
+	if (r != KErrNone) return r;
+	TInt drive;
+	TVolumeInfo volume;
+	if (Fs.CharToDrive(aName[0], drive) == KErrNone && Fs.Volume(volume, drive) == KErrNone && volume.iFree < (TInt64)size)
+		{
+		Print(_L8("the disk needs %d MB, %d MB are free"), (TInt)(size >> 20), (TInt)(volume.iFree >> 20));
+		return KErrDiskFull;
+		}
+	const TInt KPiece = 0x80000;
+	TUint8* b = (TUint8*)User::Alloc(KPiece);
+	if (!b) return KErrNoMemory;
+	TGunzip z;
+	r = z.Open(packed, 0, len);
+	RFile64 out;
+	if (r == KErrNone) r = out.Replace(Fs, part, EFileWrite | EFileShareExclusive);
+	if (r == KErrNone)
+		{
+		Print(_L8("first start: unpacking the disk (%d MB)"), (TInt)(size >> 20));
+		TInt got = KPiece, said = 0;
+		while (r == KErrNone && got == KPiece)
+			{
+			r = z.Read(b, KPiece, got);
+			if (r == KErrNone && got) r = out.Write(TPtrC8(b, got));
+			if (z.Percent() >= said + 25 && z.Percent() < 100) { said = z.Percent() / 25 * 25; Print(_L8("  %d %%"), said); }
+			}
+		if (r == KErrNone) r = out.Flush();
+		out.Close();
+		if (r == KErrNone) r = Fs.Rename(part, aName);
+		if (r != KErrNone) Fs.Delete(part);
+		}
+	User::Free(b);
+	if (r != KErrNone) Print(_L8("unpacking the disk: error %d"), r);
+	return r;
+	}
+
 static TInt LoadGuest(TUint64& aEntry, TUint64& aDtb)
 	{
 	TUint64 head[8];
 	TInt size, initrd = 0;
 	TInt r = SizeOf(Cfg.iKernel, size, (TUint8*)head);
 	if (r != KErrNone) { Print(_L8("kernel: error %d"), r); return r; }
-	TVm64 offset, mem;
-	const TArmImage kind = ArmImageCheck((const TVm8*)head, (TUint)size, offset, mem);
-	if (kind != EArmImageOk)
+	TVm64 offset, mem, stream = 0, packed = 0;
+	TArmImage kind = ArmImageCheck((const TVm8*)head, (TUint)size, offset, mem);
+	if (kind == EArmImageCompressed)
 		{
-		Print(kind == EArmImageCompressed ? _L8("kernel: a compressed file; unpack it to an arm64 \"Image\" first") : _L8("kernel: not an arm64 \"Image\""));
-		return KErrNotSupported;
+		if (!ArmImageStream((const TVm8*)head, (TUint)size, stream, packed)) { Print(_L8("kernel: compressed, and not with gzip")); return KErrNotSupported; }
+		r = OpenKernel((TInt64)stream, (TInt64)packed, size, (TUint8*)head);
+		if (r != KErrNone) { Print(_L8("unpacking the kernel: error %d"), r); return r; }
+		kind = ArmImageCheck((const TVm8*)head, (TUint)size, offset, mem);
 		}
+	if (kind != EArmImageOk) { Print(_L8("kernel: not an arm64 \"Image\"")); return KErrNotSupported; }
 	if (Cfg.iInitrd.Length() && (r = SizeOf(Cfg.iInitrd, initrd, NULL)) != KErrNone) { Print(_L8("initrd: error %d"), r); return r; }
 	TArmLayout at;
 	const TUint64 ram = (TUint64)Cfg.iMem << 20;
 	if (!ArmPlace(ram, offset, mem, (TUint)initrd, at)) { Print(_L8("%d MB are too little for this guest"), Cfg.iMem); return KErrNoMemory; }
-	r = Load(Cfg.iKernel, size, Ram + (at.iKernel - KVmRamBase));
+	TUint8* const to = Ram + (at.iKernel - KVmRamBase);
+	r = packed ? UnpackKernel((TInt64)stream, (TInt64)packed, size, to) : Load(Cfg.iKernel, size, to);
 	if (r == KErrNone && initrd) r = Load(Cfg.iInitrd, initrd, Ram + (at.iInitrd - KVmRamBase));
 	if (r != KErrNone) { Print(_L8("reading the guest: error %d"), r); return r; }
 	TArmBoot b;
@@ -461,12 +657,19 @@ static TInt CreateDevices()
 	for (TInt i = 0; i < Cfg.iDisks; ++i)
 		{
 		TVm64 size; TBool ro;
-		const TInt r = M->iFiles[i].Open(Cfg.iDisk[i], size, ro);
+		TInt r = M->iFiles[i].Open(Cfg.iDisk[i], size, ro);
+		if (r == KErrNotFound && UnpackDisk(Cfg.iDisk[i]) == KErrNone) r = M->iFiles[i].Open(Cfg.iDisk[i], size, ro);
 		if (r != KErrNone) { Print(_L8("disk %d: error %d"), i, r); return r; }
 		M->iOpen = i + 1;
 		Print(_L8("disk %d: %d KB%S"), i, (TInt)(size >> 10), ro ? &_L8(", read only") : &KNullDesC8());
 		M->iBlk[i].SetDisk(&M->iFiles[i], size, ro);
 		M->iVirtio[M->iCount++] = &M->iBlk[i];
+		}
+	if (Cfg.iNet)
+		{
+		const TInt r = M->iNet.Open(M->iCard);
+		if (r != KErrNone) { Print(_L8("network: error %d"), r); return r; }
+		M->iVirtio[M->iCount++] = &M->iCard;
 		}
 	M->iVirtio[M->iCount++] = &M->iPower;
 	for (TInt i = 0; i < M->iCount; ++i) { M->iLines[i].iLine = KVmVirtioLine + i; M->iVirtio[i]->Set(g, &M->iLines[i]); }
@@ -536,6 +739,7 @@ static TVmEnd RunOnce()
 	PrintStats(t, threads, last, 0);
 	for (TInt i = 0; i < threads; ++i) t[i].Close();
 	Lock.Wait(); InputTo = NULL; Lock.Signal();
+	if (M) { const TInt lost = M->iCard.Lost(); M->iNet.Close(); if (lost) Print(_L8("network: %d frames found no room in the guest"), lost); }
 	Hv.Close();						// the machine ends here; the memory with the last handle
 	ram.Close();
 	if (M) { for (TInt i = 0; i < M->iOpen; ++i) M->iFiles[i].Close(); }
@@ -635,6 +839,21 @@ static TInt Setting(const TDesC8& aText)
 		Cfg.iConsole = val == _L8("serial") ? EVmConSerial : val == _L8("debug") ? EVmConDebug : val == _L8("tty") ? EVmConTty
 			: val == _L8("window") ? EVmConWindow : EVmConAuto;
 		return Cfg.iConsole != EVmConAuto ? KErrNone : KErrArgument;
+		}
+	if (Is(key, _L8("net")))
+		{
+		Cfg.iNet = val == _L8("yes") || val == _L8("1");
+		return Cfg.iNet || val == _L8("no") || val == _L8("0") ? KErrNone : KErrArgument;
+		}
+	if (Is(key, _L8("forward")))
+		{
+		TInt to = 0;
+		if (!number || lex.Get() != ':' || lex.Val(to) != KErrNone || !lex.Eos() || n < 1 || n > 65535 || to < 1 || to > 65535) return KErrArgument;
+		if (Cfg.iForwards == KMaxForwards) return KErrOverflow;
+		TVmForward& f = Cfg.iForward[Cfg.iForwards++];
+		f.iHost = (TUint16)n; f.iGuest = (TUint16)to;
+		Cfg.iNet = ETrue;
+		return KErrNone;
 		}
 	if (!number) return KErrArgument;
 	if (Is(key, _L8("mem"))) { if (n < 16 || n > 2047) return KErrArgument; Cfg.iMem = n; return KErrNone; }

@@ -1274,6 +1274,10 @@ COMPONENTS = {
     # OURS: the monitor program of a virtual machine (kernel-lp64 os/drivers/hv; docs in the mmp and phevmm.cpp). Built only when
     # named: no image carries it by default
     "phevmm": dict(mmp=os.path.join(OS_ROOT, "src/phevmm/phevmm.mmp"), package_only=True),
+    # its network card's other side: libslirp 4.9.9 (os/third_party/libslirp, BSD-3-Clause / MIT), loaded by phevmm with net=yes
+    "phevmnet": dict(mmp=os.path.join(OS_ROOT, "src/phevmm/net/phevmnet.mmp"), package_only=True, defs=["__SOFTFP="], cdriver=True, allow_wsd=True,
+                     flags=["-Werror=implicit-function-declaration", "-include", os.path.join(OS_ROOT, "src/phevmm/net/port/phe_slirp.h")]),
+    "phevmnettest": dict(mmp=os.path.join(OS_ROOT, "src/phevmm/net/test/phevmnettest.mmp"), test=True, package_only=True),   # its test, without a guest
     # OURS: the app over it: the machines of this device, their console in the Terminal. It goes where phevmm goes
     "phemachines": dict(mmp=os.path.join(OS_ROOT, "src/phemachines/phemachines.mmp"), package_only=True,
                         rom_data=["resource\\apps\\phemachines_icon.mif=" + os.path.join(OS_ROOT, "src/phemachines/data/phemachines_icon.mif")]),

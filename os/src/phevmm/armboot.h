@@ -164,6 +164,18 @@ inline TArmImage ArmImageCheck(const TVm8* aHead, TVm64 aFileSize, TVm64& aOffse
 	return EArmImageOk;
 	}
 
+// a compressed kernel (EArmImageCompressed): where in the file its gzip stream is. Two forms: the file is the stream ("Image.gz"), or an
+// EFI program around it (the kernel's "zboot": "MZ", at 4 "zimg", at 8 the stream's place and length, at 24 the name of the method)
+inline bool ArmImageStream(const TVm8* aHead, TVm64 aFileSize, TVm64& aAt, TVm64& aLen)
+	{
+	if (aHead[0] == 0x1F && aHead[1] == 0x8B) { aAt = 0; aLen = aFileSize; return aFileSize >= 18; }
+	if (*(const TVm32*)(aHead + 4) != 0x676D697A) return false;
+	if (*(const TVm32*)(aHead + 24) != 0x70697A67 || *(const TVm32*)(aHead + 28)) return false;		// "gzip"
+	aAt = *(const TVm32*)(aHead + 8);
+	aLen = *(const TVm32*)(aHead + 12);
+	return aAt >= 64 && aLen >= 18 && aAt < aFileSize && aLen <= aFileSize - aAt;
+	}
+
 // kernel at the bottom, the device tree in the last 2 MB, the initial RAM disk below it
 inline bool ArmPlace(TVm64 aRamSize, TVm64 aOffset, TVm64 aMemSize, TVm64 aInitrdSize, TArmLayout& aL)
 	{

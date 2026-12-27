@@ -1,9 +1,9 @@
 // Copyright The Phorepoc Authors
 // SPDX-License-Identifier: EPL-2.0
 // virtio.h -- virtio devices for a guest over the memory-mapped transport (version 2): the split queue, the transport's
-// registers, a disk and a console. Free of operating system calls (vmdev.h); the monitor holds one lock around every call.
+// registers, a disk, a network card, a console and a power button. Free of operating system calls (vmdev.h); the monitor holds one lock around every call.
 // Provenance: basis: the OASIS specification "Virtual I/O Device (VIRTIO) Version 1.2": 2.7 (split virtqueues), 4.2 (MMIO),
-//   5.2 (block), 5.3 (console), 5.8 (input). derived: new code (Phorepoc). not-read: kvmtool, KVM, QEMU (GPL).
+//   5.1 (network), 5.2 (block), 5.3 (console), 5.8 (input). derived: new code (Phorepoc). not-read: kvmtool, KVM, QEMU (GPL).
 #ifndef __PHEVMM_VIRTIO_H__
 #define __PHEVMM_VIRTIO_H__
 #include "vmdev.h"
@@ -299,6 +299,82 @@ protected:
 		}
 private:
 	MVmOut* iOut;
+	};
+
+// ---- the network card: queue 0 to the guest, queue 1 from it; every frame stands behind a header of 12 bytes
+
+class MVmFrames { public: virtual void Send(const TVm8* aFrame, int aLen) = 0; };		// where the guest's frames go
+
+class TVirtioNet : public TVirtioMmio
+	{
+public:
+	enum { KHeader = 12, KFrame = 1514 };
+	TVirtioNet() : TVirtioMmio(1, 2), iOut(0), iLost(0) { for (int i = 0; i < 6; ++i) iMac[i] = 0; }
+	void SetNet(MVmFrames* aOut, const TVm8* aMac) { iOut = aOut; for (int i = 0; i < 6; ++i) iMac[i] = aMac[i]; }
+	bool Frame(const TVm8* aData, int aLen)			// a frame for the guest; false: it offers no room for it, the frame is lost
+		{
+		int n;
+		if (!(iStatus & 4) || (iStatus & KNeedsReset)) return false;
+		const int head = iQ[0].Pop(iMem, iSegs, n);
+		if (head == -1) { ++iLost; return false; }
+		TVm32 put = 0;
+		const TVm32 all = KHeader + (TVm32)aLen;
+		for (int i = 0; head >= 0 && i < n; ++i)
+			for (TVm32 k = 0; iSegs[i].iWrite && k < iSegs[i].iLen && put < all; )
+				{
+				if (put < KHeader) { iSegs[i].iPtr[k++] = put == 10 ? 1 : 0; ++put; continue; }		// no offloads; one buffer
+				TVm32 c = iSegs[i].iLen - k;
+				if (c > all - put) c = all - put;
+				__builtin_memcpy(iSegs[i].iPtr + k, aData + (put - KHeader), c);
+				k += c; put += c;
+				}
+		if (put < all) { Broken(); return false; }
+		iQ[0].Push(head, put);
+		Used(iQ[0]);
+		return true;
+		}
+	int Lost() const { return iLost; }
+protected:
+	TVm64 Features() { return (1u << 3) | (1u << 5) | (1u << 16); }		// MTU, MAC, STATUS
+	TVm64 Config(TVm32 aOff, int aSize)
+		{
+		// the address, status (1: the line is up), pairs of queues, the largest packet
+		const TVm8 c[12] = { iMac[0], iMac[1], iMac[2], iMac[3], iMac[4], iMac[5], 1, 0, 1, 0, 1500 & 255, 1500 >> 8 };
+		TVm64 v = 0;
+		for (int i = 0; i < aSize; ++i) if (aOff + i < sizeof(c)) v |= (TVm64)c[aOff + i] << (8 * i);
+		return v;
+		}
+	void Notify(int aQueue)
+		{
+		if (aQueue != 1) return;
+		int n, head;
+		bool any = false;
+		while ((head = iQ[1].Pop(iMem, iSegs, n)) >= 0)
+			{
+			TVm32 skip = KHeader, len = 0;
+			bool fits = true;
+			for (int i = 0; i < n; ++i)
+				{
+				if (iSegs[i].iWrite) { fits = false; break; }
+				const TVm32 s = iSegs[i].iLen < skip ? iSegs[i].iLen : skip;
+				const TVm32 c = iSegs[i].iLen - s;
+				skip -= s;
+				if (c > KFrame - len) { fits = false; break; }
+				__builtin_memcpy(iFrame + len, iSegs[i].iPtr + s, c);
+				len += c;
+				}
+			if (fits && len && iOut) iOut->Send(iFrame, (int)len);
+			iQ[1].Push(head, 0);
+			any = true;
+			}
+		if (any) Used(iQ[1]);
+		if (head == -2) Broken();
+		}
+private:
+	MVmFrames* iOut;
+	int iLost;
+	TVm8 iMac[6];
+	TVm8 iFrame[KFrame];
 	};
 
 // ---- an input device with one key, the power button: queue 0 = events to the guest, queue 1 = lights from it

@@ -19,3 +19,5 @@ hildon-ui
 !os/toolchain/shims/lp64_src/symbian-2010/oss.FCL.sf.os.textandloc/fontservices/fontstore/src/FNTSTORE.CPP
 # dropbear, copied unchanged (a hash table with the row number 701)
 !os/src/phedropbear/dropbear
+# libslirp, copied unchanged (comments that name the reports of another project)
+!os/third_party/libslirp/src
