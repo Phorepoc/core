@@ -1,0 +1,6 @@
+EXPORTS
+	_ZN13RPheGroupView7ConnectEv @ 1 NONAME
+	_ZN13RPheGroupView9SubscribeEi @ 2 NONAME
+	_ZN13RPheGroupView11UnsubscribeEi @ 3 NONAME
+	_ZN13RPheGroupView11NextPictureER16TPheGroupPictureR14TRequestStatus @ 4 NONAME
+	_ZN13RPheGroupView17CancelNextPictureEv @ 5 NONAME

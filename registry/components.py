@@ -1440,7 +1440,7 @@ COMPONENTS = {
                                         # ALF_WATCH=1: the sampling watchdog thread (alfdecoderserverclient_ph.cpp), debugging only
                                         defs=_ALFLOG.get("defs", []) + (["PH_ALF_WATCH"] if os.environ.get("ALF_WATCH") == "1" else []),
                                         rom="alfdecoderserverclient_real.dll", rom_as="alfdecoderserverclient.dll"),
-    "alfappservercore": dict(mmp=_ALF + "ServerCore/Src/alfappservercore.mmp", alf=2, allow_wsd=_ALFTRACE, flags=_ALFT_FLAGS,
+    "alfappservercore": dict(mmp=_ALF + "ServerCore/Src/alfappservercore.mmp", alf=2, allow_wsd=_ALFTRACE, flags=list(_ALFT_FLAGS) + ["-I", os.path.join(OS_ROOT, "inc")],
                              defs=_ALFLOG.get("defs", []) + (["PH_ALFFXLOG"] if _ALFTRACE else []),
                              # alfstreamerbridge_ph: the bridge thread's RunL reads the message array + var-data buffer under
                              # the queue lock too (a writer's realloc tore them: data abort in HandleSetTransparencyAlphaChannelL)
@@ -1448,7 +1448,11 @@ COMPONENTS = {
                              # request stored and a frame committed at the same moment were never matched: the window server waited for ever)
                              drop=["alfstreamerserver.cpp", "alfstreamerbridge.cpp", "alfhierarchymodel.cpp"] + (["alfappui.cpp", "alfbridge.cpp", "alfscreen.cpp"] if _ALFTRACE else []),
                              extra=["toolchain/shims/alf_fix/gen/alfstreamerserver_ph.cpp", "toolchain/shims/alf_fix/gen/alfstreamerbridge_ph.cpp", "toolchain/shims/alf_fix/gen/alfhierarchymodel_ph.cpp"] + ([_AG + "alfappui_ph.cpp", _AG + "alfbridge_ph.cpp", _AG + "alfscreen_ph.cpp"] if _ALFTRACE else []) + [
-                                                    "toolchain/shims/alf_fix/huitexturehandle_local.cpp"]),
+                                                    "toolchain/shims/alf_fix/huitexturehandle_local.cpp"] + (["toolchain/shims/alf_fix/ph_groupview.cpp"] if _ALFTRACE else []),
+                             libs=["libopenvg.lib"]),   # ph_groupview.cpp
+    # OURS: live pictures of window groups (phorepoc/phegroupview.h): the client library of ph_groupview.cpp, and its test
+    "phegroupview": dict(mmp=os.path.join(OS_ROOT, "src/phegroupview/phegroupview.mmp"), alf=2),
+    "phegvtest": dict(mmp=os.path.join(OS_ROOT, "src/phegroupview/test/phegvtest.mmp"), test=True),
     "inlinetext": dict(mmp="oss.FCL.sf.os.textandloc/textandlocutils/inlinetext/group/InlineText.mmp", alf=2),   # (alfclient.mmp links it)
     # the WSERV render stage (ECOM 200184B5/200184B6, wsini [alf]) -> streams the window draw commands to the alf server
     # build-only (alf="build": never in a ROM): its alfcommanddescriptions.rsg is included by alfrssendbuffer.cpp

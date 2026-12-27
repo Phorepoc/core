@@ -1,0 +1,15 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
+
+// phegvtest: live pictures of other window groups in a window of its own (phorepoc/phegroupview.h)
+TARGET			phegvtest.exe
+TARGETTYPE		exe
+UID				0x1000007a 0xE7015E31
+CAPABILITY		ReadUserData SwEvent
+VENDORID		0
+USERINCLUDE		../../../inc
+OS_LAYER_SYSTEMINCLUDE_SYMBIAN
+SOURCEPATH		.
+SOURCE			phegvtest.cpp
+LIBRARY			euser.lib ws32.lib fbscli.lib gdi.lib hal.lib phegroupview.lib
+SMPSAFE
