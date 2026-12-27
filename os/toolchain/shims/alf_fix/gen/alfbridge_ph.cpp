@@ -1602,6 +1602,10 @@ TBool CAlfBridge::IsRectCoveredByRegion(TRect aRect, TRegion& aCoveringRegion)
 void CAlfBridge::HandleVisualVisibility( TInt aScreenNumber )
     {
     gPhHidden = EFalse;
+    if (!iFSFxData || iFSFxData->State() != EWaitEndFullScreen)
+        {
+        gPhHideHandle = KErrNotFound;   // the handle is the app's secure id: its next start is a new wait with its own time limit
+        }
     if (!iAlfScreens.Count())
         return;
             
@@ -1894,7 +1898,7 @@ void CAlfBridge::HandleVisualVisibility( TInt aScreenNumber )
                 }
             else if (!layout->Effect() && !(layout->Flags() & EHuiVisualFlagInactive) &&
                      iFSFxData->State() == EWaitEndFullScreen &&
-                     iFSFxData->iEffectType != CFullScreenEffectState::ENotDefinedEffect &&
+                     iFSFxData->iEffectType == CFullScreenEffectState::EStartEffect &&
                      iFSFxData->iTwoPhaseEffect <= CFullScreenEffectState::ESecondPartActive &&
                      iFSFxData->iToWg == FindClientWindowGroupId(controlgroup) &&
                      PhHidePendingTarget(*layout, iFSFxData->iHandle, *iAlfScreens[0]->iDisplay))
@@ -1905,6 +1909,8 @@ void CAlfBridge::HandleVisualVisibility( TInt aScreenNumber )
                 // a white frame before the app. They are hidden and the screen below stays visible, for at most the
                 // server's app-start timeout. A wait with no defined effect is never re-checked and is not hidden
                 // (ad70ee9 hid it too: the app then stayed hidden until the next effect and the UI fell minutes behind).
+                // An exit effect waits as well, and its target is the CLOSING app, whose picture is complete: hidden, it
+                // flashed the view below, then came back for its own fade.
                 iTempRegion.Copy(regionBeforeGroup);
                 iTempRegion.Tidy();
                 fullscreenCovered = fullscreenCoveredBeforeGroup;
