@@ -2973,7 +2973,8 @@ COMPONENTS = {
     # Calendar's run-time set: the agenda server (calinterimapi connects to it), the default editors (ECOM),
     # the calendar server (alarms / missed alarms); their .rsg headers are also compile inputs of the closure
     "agsvexe": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.organizer/pimappservices/calendar/group/agsvexe.mmp"),
-    "calendefaulteditors": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.organizer/calendarui/editors/group/CalenDefaultEditors.mmp"),
+    "calendefaulteditors": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.organizer/calendarui/editors/group/CalenDefaultEditors.mmp",
+                                rsc_incs=["toolchain/shims/texts_fix"]),   # the entry form's texts
     "calensvr": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.organizer/calendarui/server/CalenSvr/group/CalenSvr.mmp"),
     "calensvrclient": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.organizer/calendarui/server/CalenSvrClient/group/CalenSvrClient.mmp"),
     # the root. PushMtmCommands.hrh: included, unused (unreleased_inc). mceui.cpp uses KMtmUiFunctionMessageInfo

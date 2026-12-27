@@ -1,0 +1,34 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
+
+// The release texts of the calendar's entry form: half of its labels began with a small letter ("subject" beside "Event Type"), one word was
+// misspelled ("Forthnightly") and some questions were not English
+#include_next <calendar.loc>
+#undef qtn_cale_note_subject
+#define qtn_cale_note_subject "Subject"
+#undef qtn_cale_note_end_meet_time
+#define qtn_cale_note_end_meet_time "End Time"
+#undef qtn_cale_day_end_date
+#define qtn_cale_day_end_date "End Date"
+#undef qtn_cale_note_meeting_repeat
+#define qtn_cale_note_meeting_repeat "Repeat"
+#undef qtn_cale_note_meeting_until
+#define qtn_cale_note_meeting_until "Repeat Until"
+#undef qtn_todo_note_duedate
+#define qtn_todo_note_duedate "Due Date"
+#undef qtn_calen_repeat_forthnightly
+#define qtn_calen_repeat_forthnightly "Fortnightly"
+#undef qtn_cale_date_alarm_past
+#define qtn_cale_date_alarm_past "The alarm date has already passed"
+#undef qtn_cale_not_expired
+#define qtn_cale_not_expired "The alarm time has already passed"
+#undef qtn_cale_later_date
+#define qtn_cale_later_date "The alarm is later than the entry"
+#undef qtn_cale_info_note_ends_before
+#define qtn_cale_info_note_ends_before "The entry ends before it starts"
+#undef qtn_cale_info_repeat_invalid
+#define qtn_cale_info_repeat_invalid "The last repeat has to be later than the start date"
+#undef qtn_cale_quest_change_start_day
+#define qtn_cale_quest_change_start_day "Change the start date of the selected recurring entry?"
+#undef qtn_calen_db_change_del_exeptions
+#define qtn_calen_db_change_del_exeptions "Exceptions will be deleted. Continue?"
