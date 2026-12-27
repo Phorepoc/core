@@ -2751,7 +2751,7 @@ COMPONENTS = {
         ("fstokenshared", "cryptoservices/filebasedcertificateandkeystores/group/fstokenshared.mmp", {}),
         # + the image's certificate authorities in the store, the user's changes to them for TLS (romroots.cpp)
         ("fstokenserver", "cryptoservices/filebasedcertificateandkeystores/group/fstokenserver.mmp",
-         dict(drop=["filecertstore.cpp", "CCertStoreConduit.cpp", "CFSCertAppsServer.cpp"], incs_first=["toolchain/shims/fstoken_trust"],
+         dict(drop=["filecertstore.cpp", "CCertStoreConduit.cpp", "CFSCertAppsServer.cpp"], incs_first=["toolchain/shims/fstoken_trust"], arm_incs_first=True,
               extra=["toolchain/shims/fstoken_trust/" + f for f in ("filecertstore.cpp", "CCertStoreConduit.cpp", "CFSCertAppsServer.cpp", "romroots.cpp")],
               libs=["x500.lib", "hash.lib"])),
         ("filecertstoreplugin", "cryptoservices/filebasedcertificateandkeystores/group/filecertstoreplugin.mmp", {}),
@@ -2899,7 +2899,7 @@ COMPONENTS = {
                             extra=["toolchain/shims/certmanui_ec/CertmanuiCertificateHelper.cpp",
                                    "toolchain/shims/certmanui_ec/CertmanuicontainerTrust.cpp", "toolchain/shims/certmanui_ec/CertmanuiviewTrust.cpp"],
                             rsc_incs=["toolchain/shims/certmanui_ec/loc"],
-                            incs_first=["toolchain/shims/x509_ec"], libs=["eikdlg.lib"], mmp="../symbian-rcl3/oss.FCL.sf.mw.securitysrv/pkiutilities/CertmanUi/GROUP/CertmanuiPlugin.mmp"),   # certmanui.rsg <- ctsecdialogimpl
+                            incs_first=["toolchain/shims/x509_ec"], arm_incs_first=True, libs=["eikdlg.lib"], mmp="../symbian-rcl3/oss.FCL.sf.mw.securitysrv/pkiutilities/CertmanUi/GROUP/CertmanuiPlugin.mmp"),   # certmanui.rsg <- ctsecdialogimpl
     # Control Panel entries the apps and services already in the image lack (RCL_3, S^3 Avkon): Security > Security
     # module, Device encryption; Date & time; Profiles/Tones; the Messaging, Calendar and Logs settings
     "secmodui": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.securitysrv/pkiutilities/SecModUI/group/SecModUIPlugin.mmp"),
