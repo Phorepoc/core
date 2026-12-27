@@ -1389,10 +1389,7 @@ TInt CFileDesc::Fcntl(TUint anArg, TUint aCmd)
 			}
 		case F_GETFD:
 			{
-			if(iFdAttrib & KCloseonExec)
-				{
-				retVal = 1;
-				}
+			retVal = (iFdAttrib & KCloseonExec) ? 1 : 0;		// OURS: "not set" is an answer (0), it was "not supported" (-1)
 			break;
 			}
 		case  F_SETFD:
@@ -1811,10 +1808,7 @@ TInt CSharedMemDesc::Fcntl(TUint anArg, TUint aCmd)
 			}
 		case F_GETFD:
 			{
-			if(iFdAttrib & KCloseonExec)
-				{
-				retVal = 1;
-				}
+			retVal = (iFdAttrib & KCloseonExec) ? 1 : 0;		// OURS: "not set" is an answer (0), it was "not supported" (-1)
 			break;
 			}
 		case  F_SETFD:

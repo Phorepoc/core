@@ -1070,6 +1070,21 @@ TInt CSocketDesc::Fcntl(TUint anArg, TUint aCmd)
     if (err != KErrNone)
         return err;
 
+    // OURS: close-on-exec, as for files (the 2010 code: "not supported", and a program that insists on it gave up). A started program
+    // never gets the sockets of its parent here, so the flag is only kept.
+    if (aCmd == F_GETFD)
+        return (iFdAttrib & KCloseonExec) ? 1 : 0;
+    if (aCmd == F_SETFD)
+        {
+        if (anArg > 1)
+            return KErrArgument;
+        if (anArg)
+            iFdAttrib |= KCloseonExec;
+        else
+            iFdAttrib &= ~KCloseonExec;
+        return anArg;
+        }
+
     return CSockDescBase::Fcntl(anArg, aCmd);
 	}
 
