@@ -25,6 +25,7 @@
 #include <e32math.h>
 #include <e32svr.h>
 #include <f32file.h>
+#include <f32file64.h>
 #include <d32comm.h>
 #include <e32keys.h>
 #include "../phetty/phetty.h"
@@ -130,18 +131,18 @@ public:
 		aReadOnly = EFalse;
 		TInt r = iFile.Open(Fs, aName, EFileWrite | EFileShareExclusive);
 		if (r != KErrNone) { aReadOnly = ETrue; r = iFile.Open(Fs, aName, EFileRead | EFileShareReadersOnly); }
-		TInt size = 0;
+		TInt64 size = 0;
 		if (r == KErrNone) r = iFile.Size(size);
-		aSize = (TUint)size;
+		aSize = (TVm64)size;
 		return r;
 		}
 	void Close() { iFile.Close(); }
 	bool Read(TVm64 aPos, TVm8* aTo, TVm32 aLen)
-		{ TPtr8 p(aTo, 0, (TInt)aLen); return iFile.Read((TInt)aPos, p, (TInt)aLen) == KErrNone && p.Length() == (TInt)aLen; }
-	bool Write(TVm64 aPos, const TVm8* aFrom, TVm32 aLen) { return iFile.Write((TInt)aPos, TPtrC8(aFrom, (TInt)aLen)) == KErrNone; }
+		{ TPtr8 p(aTo, 0, (TInt)aLen); return iFile.Read((TInt64)aPos, p, (TInt)aLen) == KErrNone && p.Length() == (TInt)aLen; }
+	bool Write(TVm64 aPos, const TVm8* aFrom, TVm32 aLen) { return iFile.Write((TInt64)aPos, TPtrC8(aFrom, (TInt)aLen)) == KErrNone; }
 	bool Flush() { return iFile.Flush() == KErrNone; }
 private:
-	RFile iFile;
+	RFile64 iFile;								// (a FAT drive holds files of up to 4 GB)
 	};
 
 struct TClock : public MVmClock
