@@ -1,0 +1,97 @@
+// Copyright (c) 2006-2009 Nokia Corporation and/or its subsidiary(-ies).
+// All rights reserved.
+// This component and the accompanying materials are made available
+// under the terms of "Eclipse Public License v1.0"
+// which accompanies this distribution, and is available
+// at the URL "http://www.eclipse.org/legal/epl-v10.html".
+//
+// Initial Contributors:
+// Nokia Corporation - initial contribution.
+//
+// Contributors:
+//
+// Description:
+//
+
+
+
+
+TARGET          hwrmserver.exe
+TARGETTYPE      exe
+
+TARGETPATH	sys/bin
+
+// Since this is an exe with no alternate implementations, 
+// just use same UID for both UID2 and UID3
+UID             0x101F7A02 0x101F7A02
+VENDORID        0x70000001
+// PHOREPOC delta: PowerMgmt. The light plug-in of this system switches the display through the HAL (EDisplayState), which the kernel grants only
+// with PowerMgmt; without it every "light off" was refused, the panel stayed lit and the touches on it were thrown away as wake-up taps.
+CAPABILITY	     ReadDeviceData WriteDeviceData ProtServ CommDD PowerMgmt
+
+SOURCEPATH	     ../../baseline/symbian-2010/oss.FCL.sf.os.devicesrv/resourcemgmt/hwresourcesmgr/server/src
+SOURCE          HWRMServerStartup.cpp
+SOURCE          HWRMServer.cpp
+SOURCE          HWRMSession.cpp
+SOURCE          HWRMServerActiveScheduler.cpp
+SOURCE          HWRMService.cpp
+SOURCE          HWRMLightService.cpp
+SOURCE          HWRMVibraService.cpp
+SOURCE          HWRMPowerService.cpp
+SOURCE          HWRMFmTxService.cpp
+SOURCE          HWRMGenericTimer.cpp
+SOURCE          HWRMVibraCommonData.cpp
+SOURCE          HWRMLightCommonData.cpp
+SOURCE          HWRMPowerCommonData.cpp
+SOURCE          HWRMFmTxCommonData.cpp
+SOURCE			HWRMFmTxRdsTextConverter.cpp
+SOURCE          HWRMFmTxStateUtility.cpp
+SOURCE          HWRMPluginHandler.cpp
+SOURCE          HWRMPluginTransactionList.cpp
+SOURCE          HWRMPolicy.cpp
+SOURCE          HWRMReservationHandler.cpp
+SOURCE          HWRMLightsTimeoutObserver.cpp
+SOURCE          HWRMPSChangeObserver.cpp
+SOURCE          HWRMPowerStatePluginHandler.cpp
+SOURCE          HWRMFmTxPowersaveTimer.cpp
+SOURCE          HWRMVibraCommonService.cpp
+SOURCE          HWRMFeatureMgr.cpp
+
+SOURCEPATH      ../../baseline/symbian-2010/oss.FCL.sf.os.devicesrv/resourcemgmt/hwresourcesmgr/common/src
+SOURCE			cenrepobserver.cpp
+
+USERINCLUDE     ../../baseline/symbian-2010/oss.FCL.sf.os.devicesrv/resourcemgmt/hwresourcesmgr/server/inc
+USERINCLUDE     ../../baseline/symbian-2010/oss.FCL.sf.os.devicesrv/resourcemgmt/hwresourcesmgr/server/plugininc
+USERINCLUDE     ../../baseline/symbian-2010/oss.FCL.sf.os.devicesrv/resourcemgmt/hwresourcesmgr/include
+USERINCLUDE     ../../baseline/symbian-2010/oss.FCL.sf.os.devicesrv/resourcemgmt/hwresourcesmgr/common/inc
+USERINCLUDE     ../../baseline/symbian-2010/oss.FCL.sf.os.devicesrv/resourcemgmt/hwresourcesmgr/client/inc
+USERINCLUDE     ../../baseline/symbian-2010/oss.FCL.sf.os.devicesrv/resourcemgmt/hwresourcesmgr/light/inc
+USERINCLUDE     ../../baseline/symbian-2010/oss.FCL.sf.os.devicesrv/resourcemgmt/hwresourcesmgr/vibra/inc
+USERINCLUDE     ../../baseline/symbian-2010/oss.FCL.sf.os.devicesrv/resourcemgmt/hwresourcesmgr/power/inc
+USERINCLUDE     ../../baseline/symbian-2010/oss.FCL.sf.os.devicesrv/resourceinterfaces/fmtransmittercontrol/inc
+
+OS_LAYER_SYSTEMINCLUDE_SYMBIAN
+
+//DEBUGLIBRARY	comsdbgutil.lib
+LIBRARY         efsrv.lib
+LIBRARY         estor.lib
+LIBRARY         euser.lib
+LIBRARY         centralrepository.lib
+LIBRARY         ecom.lib
+LIBRARY         hwrmcommon.lib
+LIBRARY         featmgr.lib
+
+LANG			SC
+
+#include <comms-infras/commsdebugutility.mmh>
+#include "../../baseline/symbian-2010/oss.FCL.sf.os.devicesrv/resourcemgmt/hwresourcesmgr/server/group/HWRMServer.mmh"
+
+// logging
+macro HWRM_SERVER
+//macro DISABLE_COMPONENT_TRACE //enable this macro to switch of debug logging
+
+// Enable this macro to enable audio routing flag
+// control from test code. 
+MACRO INSECURE_AUDIO_POLICY_KEYS
+
+SMPSAFE

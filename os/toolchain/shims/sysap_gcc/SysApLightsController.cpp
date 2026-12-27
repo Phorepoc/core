@@ -1046,6 +1046,12 @@ void CSysApLightsController::SetLightsOffL()
         // Only trace as leaving here accomplishes nothing.
         TRACES( RDebug::Print( _L( "CSysApLightsController::SetLightsOffL  failed: err: %d" ), err ) );
         }
+    // PHOREPOC delta: a locked phone goes dark, not only dim. With the light off every touch is thrown away until a key brings it back, so a
+    // lock screen that can still be read looks like one that does not answer
+    if ( iSysApAppUi.KeyLockState() || iSysApAppUi.DeviceLockState() )
+        {
+        HAL::Set( HAL::EBacklightState, 0 );
+        }
     iLightsCurrentlyOn = EFalse;
     if ( !iInactivityDetected )
         {
