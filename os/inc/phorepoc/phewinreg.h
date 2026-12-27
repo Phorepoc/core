@@ -12,9 +12,14 @@
 #ifndef PHEWINREG_H
 #define PHEWINREG_H
 #include <e32std.h>
+#include <e32property.h>
 
 _LIT(KPheWinRegServer, "phewinreg");
 _LIT(KPheWinRegExe, "phewinreg.exe");
+// the registry's property: 1 while its server runs, 0 after it. For a program that joins a running registry but does not start one:
+// a subscription completes when the server comes up, also when the property does not exist yet
+const TInt32 KPheWinRegPropertyCat = 0xE7016B40;		// the server's secure id
+const TUint KPheWinRegPropertyUp = 0x50574752;
 
 // the window types of the EWMH _NET_WM_WINDOW_TYPE set matchbox handles
 enum TPheWinType { EPheWinNormal, EPheWinDialog, EPheWinMenu, EPheWinNotification, EPheWinDesktop, EPheWinInput, EPheWinSplash };
@@ -48,7 +53,8 @@ typedef TPckgBuf<TPheWinInfo> TPheWinInfoPckg;
 enum TPheWinRegOp { EPheWinRegister, EPheWinUpdate, EPheWinContent, EPheWinRemove, EPheWinList, EPheWinNotify, EPheWinNotifyCancel, EPheWinWatchers, EPheWinWatchersCancel, EPheWinSubscribe, EPheWinContentNotify, EPheWinAction, EPheWinActionNotify, EPheWinActionCancel,
 	EPheWinPointer, EPheWinPointerNotify, EPheWinPointerCancel,
 	EPheWinSetHints, EPheWinHints, EPheWinResize, EPheWinPing, EPheWinPong,
-	EPheWinSetAppUid, EPheWinAppUid, EPheWinRaiseApp, EPheWinApps, EPheWinOpen };
+	EPheWinSetAppUid, EPheWinAppUid, EPheWinRaiseApp, EPheWinApps, EPheWinOpen,
+	EPheWinContentNext, EPheWinContentNextCancel };
 
 // a frame's decoration actions, sent back to the window's owner (hildon-port.md 7.53)
 enum TPheWinAction { EPheWinActClose = 1, EPheWinActMinimise = 2, EPheWinActMaximise = 3, EPheWinActFocus = 4, EPheWinActRaise = 5 };
@@ -127,6 +133,10 @@ public:
 	// for a compositor: completes with the content tick when a GPU window published its next frame (same token: nothing to re-list)
 	// after aSeen (0 = at the next one). Notify still reports everything else (metadata, new tokens, bitmaps)
 	inline void ContentNotify(TUint aSeen, TRequestStatus& aStatus) { SendReceive(EPheWinContentNotify, TIpcArgs((TInt)aSeen), aStatus); }
+	// for a compositor with several windows: completes with the id of a subscribed window that published its next GPU frame since it was
+	// last named here. Windows with news take turns; several frames of one window between two requests count once
+	inline void ContentNext(TRequestStatus& aStatus) { SendReceive(EPheWinContentNext, TIpcArgs(), aStatus); }
+	inline void ContentNextCancel() { SendReceive(EPheWinContentNextCancel, TIpcArgs()); }
 	// for a window owner: completes with its subscription serial when it differs from aSeen (-1 = at once): the serial moves whenever a
 	// subscription to one of the owner's windows changes; the owner then reads iSubscribers / iComposited of its windows (List).
 	// A window without subscribers publishes no content; when one appears it publishes a full frame
