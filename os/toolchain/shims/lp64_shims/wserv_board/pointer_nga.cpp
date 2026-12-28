@@ -112,6 +112,8 @@ private:
 static CPhHold* gPhHold = NULL;
 static TBool gPhHoldTried = EFalse;
 
+extern const TRect* PhGroupPlace(const CWsWindowGroup* aGroup);	// GroupWin_nga.cpp
+
 // Phorepoc: the pointer filter a render stage may offer (core os/src/phecomp declares the same)
 class MPhePointerFilter
 	{
@@ -1208,6 +1210,13 @@ Pointer Event Processing - stage 2 of 3:
 */
 void TWsPointer::ProcessEvent(TWsEvent& aEvent, TBool aNatural)
 	{
+	// OURS: a press on a group with a place of its own brings it to the front (phorepoc/phewgplace.h)
+	if (aNatural && aEvent.Pointer()->iType == TPointerEvent::EButton1Down)
+		{
+		CWsWindowGroup* const phGroup = iCurrentWindow->WinGroup();
+		if (phGroup && PhGroupPlace(phGroup))
+			phGroup->SetOrdinalPosition(0);
+		}
 	if (aNatural)
 		{
 		NotifyCClick(*aEvent.Pointer());

@@ -1,0 +1,313 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
+
+// phewgplacetest.cpp -- OURS: the test of a place per window group (phorepoc/phewgplace.h), a small desktop: it starts Clock and Calculator, gives each a
+// rectangle and a title bar, puts them beside each other and over each other, moves one, and then leaves them to the mouse: a title bar drags its
+// program, a press on a program or its bar brings it to the front. Each step and its times go to the log. Started as a UI shell's launcher.
+#include <e32std.h>
+#include <e32base.h>
+#include <e32debug.h>
+#include <e32hal.h>
+#include <hal.h>
+#include <w32std.h>
+#include <apgcli.h>
+#include <apgtask.h>
+#include <apacmdln.h>
+#include <phorepoc/phewgplace.h>
+
+const TInt KBar = 24;
+const TInt KPrograms = 2;
+const TUid KPrograms_[KPrograms] = { { 0x10005903 }, { 0x10005902 } };		// Clock, Calculator
+_LIT(KFont, "Series 60 Sans");
+
+class CDesk : public CBase
+	{
+public:
+	void RunL();
+
+private:
+	struct TProgram
+		{
+		TInt iGroup;			// the program's window group
+		TRect iRect;			// its place
+		RWindowGroup* iBarGroup;
+		RWindow* iBar;
+		TBuf<32> iName;
+		};
+	void StartL(TInt aIndex);
+	TInt Find(TInt aIndex);
+	void BarL(TInt aIndex);
+	void DrawBar(TInt aIndex);
+	void PlaceL(TInt aIndex, const TPoint& aPos);
+	void Raise(TInt aIndex);
+	void Events(TInt aMilliseconds);
+	void Event(const TWsEvent& aEvent);
+	void Report(const TDesC8& aStep);
+
+	RWsSession iWs;
+	CWsScreenDevice* iScreen;
+	CWindowGc* iGc;
+	CFont* iFont;
+	RWindowGroup iGroup;
+	RWindow iBack;
+	TSize iSize;				// the screen
+	TSize iProgram;				// a program's window
+	TProgram iPrograms[KPrograms];
+	TInt iFront;
+	TInt iDragged;
+	TPoint iGrip;
+	TRequestStatus iEvent;
+	};
+
+void CDesk::Report(const TDesC8& aStep)
+	{
+	TInt ram = 0;
+	HAL::Get(HAL::EMemoryRAMFree, ram);
+	RDebug::Printf("[place] +%u ms: %S; free RAM %d kB", User::NTickCount(), &aStep, ram / 1024);
+	}
+
+void CDesk::StartL(TInt aIndex)
+	{
+	RApaLsSession ls;
+	User::LeaveIfError(ls.Connect());
+	CleanupClosePushL(ls);
+	TApaAppInfo info;
+	TInt err = KErrNotReady;
+	for (TInt i = 0; i < 60 && err; ++i)		// the list of applications is not there yet at the start
+		{
+		ls.GetAllApps();
+		err = ls.GetAppInfo(info, KPrograms_[aIndex]);
+		if (err)
+			User::After(500000);
+		}
+	User::LeaveIfError(err);
+	CApaCommandLine* line = CApaCommandLine::NewLC();
+	line->SetExecutableNameL(info.iFullName);
+	line->SetCommandL(EApaCommandRun);
+	User::LeaveIfError(ls.StartApp(*line));
+	iPrograms[aIndex].iName = info.iCaption.Left(32);
+	CleanupStack::PopAndDestroy(2);
+	}
+
+TInt CDesk::Find(TInt aIndex)
+	{
+	TApaTaskList list(iWs);
+	TApaTask task = list.FindApp(KPrograms_[aIndex]);
+	return task.Exists() ? task.WgId() : KErrNotFound;
+	}
+
+void CDesk::BarL(TInt aIndex)
+	{
+	TProgram& p = iPrograms[aIndex];
+	p.iBarGroup = new (ELeave) RWindowGroup(iWs);
+	User::LeaveIfError(p.iBarGroup->Construct(100 + aIndex, EFalse));
+	p.iBar = new (ELeave) RWindow(iWs);
+	User::LeaveIfError(p.iBar->Construct(*p.iBarGroup, 200 + aIndex));
+	p.iBar->SetExtent(TPoint(0, 0), TSize(iProgram.iWidth, KBar));
+	p.iBar->SetBackgroundColor(TRgb(40, 60, 60));
+	p.iBar->PointerFilter(EPointerFilterDrag, 0);
+	p.iBar->SetPointerGrab(ETrue);
+	p.iBar->Activate();
+	DrawBar(aIndex);
+	}
+
+void CDesk::DrawBar(TInt aIndex)
+	{
+	RWindow& w = *iPrograms[aIndex].iBar;
+	const TRect all(TSize(iProgram.iWidth, KBar));
+	w.Invalidate(all);
+	w.BeginRedraw(all);
+	iGc->Activate(w);
+	iGc->SetBrushStyle(CGraphicsContext::ESolidBrush);
+	iGc->SetBrushColor(aIndex == iFront ? TRgb(20, 110, 110) : TRgb(50, 60, 60));
+	iGc->SetPenStyle(CGraphicsContext::ENullPen);
+	iGc->DrawRect(all);
+	iGc->SetPenStyle(CGraphicsContext::ESolidPen);
+	iGc->SetBrushStyle(CGraphicsContext::ENullBrush);
+	iGc->SetPenColor(KRgbWhite);
+	if (iFont)
+		{
+		iGc->UseFont(iFont);
+		iGc->DrawText(iPrograms[aIndex].iName, TPoint(8, KBar - 7));
+		iGc->DiscardFont();
+		}
+	iGc->Deactivate();
+	w.EndRedraw();
+	}
+
+// the program at aPos with its bar above it
+void CDesk::PlaceL(TInt aIndex, const TPoint& aPos)
+	{
+	TProgram& p = iPrograms[aIndex];
+	p.iRect = TRect(aPos, iProgram);
+	const TInt err = PheWgPlace::Place(iWs, p.iGroup, p.iRect);
+	const TInt err2 = PheWgPlace::Place(iWs, p.iBarGroup->Identifier(), TRect(aPos - TPoint(0, KBar), TSize(iProgram.iWidth, KBar)));
+	if (err || err2)
+		{
+		RDebug::Printf("[place] group %d: %d, bar %d", p.iGroup, err, err2);
+		User::Leave(err ? err : err2);
+		}
+	}
+
+void CDesk::Raise(TInt aIndex)
+	{
+	iWs.SetWindowGroupOrdinalPosition(iPrograms[aIndex].iGroup, 0);
+	iPrograms[aIndex].iBarGroup->SetOrdinalPosition(0);
+	const TInt before = iFront;
+	iFront = aIndex;
+	DrawBar(aIndex);
+	if (before != aIndex)
+		DrawBar(before);
+	iWs.Flush();
+	}
+
+void CDesk::Event(const TWsEvent& aEvent)
+	{
+	const TInt type = aEvent.Type();
+	const TInt bar = aEvent.Handle() - 200;
+	if (type == EEventPointer && bar >= 0 && bar < KPrograms)
+		{
+		const TPointerEvent& e = *aEvent.Pointer();
+		if (e.iType == TPointerEvent::EButton1Down)
+			{
+			iDragged = bar;
+			iGrip = e.iPosition;
+			Raise(bar);
+			RDebug::Printf("[place] bar %d pressed at %d,%d", bar, e.iPosition.iX, e.iPosition.iY);
+			}
+		else if (iDragged == bar)
+			{
+			// the position is relative to the bar, which moves along
+			TRect now;
+			PheWgPlace::Rect(iWs, iPrograms[bar].iGroup, now);
+			TRAP_IGNORE(PlaceL(bar, now.iTl + e.iPosition - iGrip));
+			if (e.iType == TPointerEvent::EButton1Up)
+				{
+				iDragged = -1;
+				RDebug::Printf("[place] bar %d dropped, program at %d,%d", bar, iPrograms[bar].iRect.iTl.iX, iPrograms[bar].iRect.iTl.iY);
+				}
+			}
+		}
+	else if (type == EEventWindowGroupsChanged || type == EEventFocusGroupChanged)
+		{
+		// a press on a program: the window server has brought it to the front, its bar follows
+		const TInt focus = iWs.GetFocusWindowGroup();
+		for (TInt i = 0; i < KPrograms; ++i)
+			if (i != iFront && iPrograms[i].iBar && iPrograms[i].iGroup == focus)
+				{
+				RDebug::Printf("[place] program %d came to the front", i);
+				Raise(i);
+				}
+		}
+	}
+
+void CDesk::Events(TInt aMilliseconds)
+	{
+	RTimer timer;
+	timer.CreateLocal();
+	TRequestStatus due = KRequestPending;
+	if (aMilliseconds >= 0)
+		timer.After(due, aMilliseconds * 1000);
+	while (due == KRequestPending)
+		{
+		User::WaitForRequest(iEvent, due);
+		if (iEvent != KRequestPending)
+			{
+			TWsEvent e;
+			iWs.GetEvent(e);
+			Event(e);
+			iWs.EventReady(&iEvent);
+			iWs.Flush();
+			}
+		}
+	timer.Close();
+	}
+
+void CDesk::RunL()
+	{
+	User::LeaveIfError(iWs.Connect());
+	iScreen = new (ELeave) CWsScreenDevice(iWs);
+	User::LeaveIfError(iScreen->Construct());
+	User::LeaveIfError(iScreen->CreateContext(iGc));
+	iSize = iScreen->SizeInPixels();
+	TFontSpec spec(KFont, 200);
+	iScreen->GetNearestFontToDesignHeightInPixels(iFont, TFontSpec(KFont, 16));
+	iDragged = -1;
+	iGroup = RWindowGroup(iWs);
+	User::LeaveIfError(iGroup.Construct(1, EFalse));
+	iBack = RWindow(iWs);
+	User::LeaveIfError(iBack.Construct(iGroup, 2));
+	iBack.SetExtent(TPoint(0, 0), iSize);
+	iBack.SetBackgroundColor(TRgb(30, 40, 90));
+	iBack.Activate();
+	iBack.Invalidate();
+	iBack.BeginRedraw();
+	iGc->Activate(iBack);
+	iGc->Clear();
+	iGc->Deactivate();
+	iBack.EndRedraw();
+	iGroup.EnableGroupListChangeEvents();
+	iGroup.EnableFocusChangeEvents();
+	iWs.EventReady(&iEvent);
+	iWs.Flush();
+	RProcess::Rendezvous(KErrNone);
+
+	// a program is as large as the phone's screen; on a screen of that size itself it is cut
+	iProgram = iSize.iWidth >= 1000 ? TSize(640, 360) : TSize(iSize.iWidth / 2 - 8, iSize.iHeight - 2 * KBar);
+	for (TInt i = 0; i < KPrograms; ++i)
+		{
+		StartL(i);
+		for (TInt n = 0; n < 100 && (iPrograms[i].iGroup = Find(i)) < 0; ++n)
+			User::After(200000);
+		RDebug::Printf("[place] program %d is window group %d", i, iPrograms[i].iGroup);
+		User::LeaveIfError(iPrograms[i].iGroup);
+		Events(4000);
+		}
+	Report(_L8("both on the whole screen, 10 s"));
+	Events(10000);
+
+	const TPoint left(4, KBar + 8), right(iSize.iWidth - iProgram.iWidth - 4, KBar + 8);
+	for (TInt i = 0; i < KPrograms; ++i)
+		{
+		BarL(i);
+		PlaceL(i, i ? right : left);
+		}
+	Raise(0);
+	Raise(1);
+	Report(_L8("beside each other, 10 s"));
+	Events(10000);
+
+	PlaceL(1, left + TPoint(iProgram.iWidth / 3, iProgram.iHeight / 4));
+	iWs.Finish();
+	Report(_L8("over each other, 10 s"));
+	Events(10000);
+
+	const TUint32 t = User::NTickCount();
+	const TInt steps = 200;
+	for (TInt i = 0; i < steps; ++i)
+		{
+		PlaceL(1, TPoint(left.iX + (iSize.iWidth - iProgram.iWidth - 8) * (i % 100) / 100, left.iY + (i % 50) * 2));
+		Events(16);
+		}
+	const TUint32 ms = User::NTickCount() - t;
+	RDebug::Printf("[place] %d moves in %u ms", steps, ms);
+	PlaceL(1, left + TPoint(iProgram.iWidth / 3, iProgram.iHeight / 4));
+	Raise(1);
+	Report(_L8("over each other, for the mouse"));
+	Events(-1);
+	}
+
+GLDEF_C TInt E32Main()
+	{
+	CTrapCleanup* cleanup = CTrapCleanup::New();
+	CDesk* desk = new CDesk;
+	TInt err = desk ? KErrNone : KErrNoMemory;
+	if (desk)
+		{
+		TRAP(err, desk->RunL());
+		}
+	RDebug::Printf("[place] ended: %d", err);
+	delete desk;
+	delete cleanup;
+	return err;
+	}

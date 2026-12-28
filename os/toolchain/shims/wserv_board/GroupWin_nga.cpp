@@ -58,6 +58,64 @@ CWsWindowGroup* CWsWindowGroup::NewL(CWsClient* aOwner, CScreen* aScreen,
 	return self;
 	}
 
+// OURS (2026-12-28, phorepoc/phewgplace.h): the place a window manager gave a group. windowgroup.h is the 2010 one, so the rectangles are kept here;
+// with none set Origin (), AbsRect () and Size () answer what they always did.
+struct TPhPlace
+	{
+	const CWsWindowGroup* iGroup;
+	TRect iRect;
+	};
+static RArray<TPhPlace>* PhPlaces = NULL;
+
+static TInt PhFindPlace(const CWsWindowGroup* aGroup)
+	{
+	if (PhPlaces)
+		for (TInt i = PhPlaces->Count() - 1; i >= 0; --i)
+			if ((*PhPlaces)[i].iGroup == aGroup)
+				return i;
+	return KErrNotFound;
+	}
+
+const TRect* PhGroupPlace(const CWsWindowGroup* aGroup)
+	{
+	const TInt i = PhFindPlace(aGroup);
+	return i >= 0 ? &(*PhPlaces)[i].iRect : NULL;
+	}
+
+extern void PhMoveGroupWindows(CWsWindowGroup& aGroup);		// cliwin_nga.cpp
+
+// an empty rectangle = no place
+TInt PhPlaceGroup(CWsWindowGroup& aGroup, const TRect& aRect)
+	{
+	const TInt i = PhFindPlace(&aGroup);
+	if (i >= 0 ? (*PhPlaces)[i].iRect == aRect : aRect.IsEmpty())
+		return KErrNone;
+	if (i >= 0)
+		{
+		if (aRect.IsEmpty())
+			PhPlaces->Remove(i);
+		else
+			(*PhPlaces)[i].iRect = aRect;
+		}
+	else
+		{
+		if (!PhPlaces && (PhPlaces = new RArray<TPhPlace>(8)) == NULL)
+			return KErrNoMemory;
+		TPhPlace place;
+		place.iGroup = &aGroup;
+		place.iRect = aRect;
+		const TInt err = PhPlaces->Append(place);
+		if (err)
+			return err;
+		}
+	// the render stage first: it moves the group as a whole, the windows inside keep their places in it
+	MWsWindowTreeObserver* const observer = aGroup.Screen() ? aGroup.Screen()->WindowTreeObserver() : NULL;
+	if (observer)
+		observer->NodeExtentChanged(aGroup, aRect);
+	PhMoveGroupWindows(aGroup);
+	return KErrNone;
+	}
+
 CWsWindowGroup::CWsWindowGroup(CWsClient* aOwner, CScreen* aScreen) : CWsWindowBase(aOwner,WS_HANDLE_GROUP_WINDOW,aScreen)
 	{
 	__DECLARE_NAME(_S("CWsWindowGroup"));
@@ -131,6 +189,8 @@ CWsWindowGroup::~CWsWindowGroup()
 				//This node is part of chain, send notification unless this is the last node in the chain
 				windowTreeObserver->WindowGroupChainBrokenAfter(*this);
 				}
+			if (PhFindPlace(this) >= 0)
+				windowTreeObserver->NodeExtentChanged(*this, TRect());		// the render stage forgets the place with the group
 			windowTreeObserver->NodeReleased(*this);
 			iBaseWinFlags &= ~EBaseWinNodeCreated;
 			}
@@ -213,6 +273,9 @@ CWsWindowGroup::~CWsWindowGroup()
 		SwitchToOwningWindow(this);
 	delete iGroupName;
 	delete iMessageArray;
+	const TInt phPlace = PhFindPlace(this);
+	if (phPlace >= 0)
+		PhPlaces->Remove(phPlace);
 	}
 
 void CWsWindowGroup::DisconnectFloatingSprites()
@@ -822,22 +885,31 @@ void CWsWindowGroup::CommandL(TInt aOpcode, const TAny *aCmdData)
 	
 TPoint CWsWindowGroup::Origin() const
 	{
-	return TPoint(0,0);
+	const TRect* const place = PhGroupPlace(this);
+	return place ? place->iTl : TPoint(0,0);
 	}
 	
 TRect CWsWindowGroup::AbsRect() const
 	{
-	return (TRect(RootWindow()->Abs().iTl,RootWindow()->Size()));
+	TRect rect(RootWindow()->Abs().iTl,RootWindow()->Size());
+	const TRect* const place = PhGroupPlace(this);
+	if (place)
+		rect.Intersection(*place);
+	return rect;
 	}
 
 TSize CWsWindowGroup::Size() const
 	{
-	return RootWindow()->Size();
+	const TRect* const place = PhGroupPlace(this);
+	return place ? place->Size() : RootWindow()->Size();
 	}
 
 void CWsWindowGroup::SendState(MWsWindowTreeObserver& aWindowTreeObserver) const
 	{	
 	aWindowTreeObserver.NodeCreated(*this, ParentNode());
+	const TRect* const place = PhGroupPlace(this);
+	if (place)
+		aWindowTreeObserver.NodeExtentChanged(*this, *place);
 	}
 
 void CWsWindowGroup::SendStateWindowGroupChain(MWsWindowTreeObserver& aWindowTreeObserver) const

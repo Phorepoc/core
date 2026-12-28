@@ -44,6 +44,7 @@
 
 #include "windowelementset.h"
 #include "drawresource.h"
+#include <phorepoc/phewgplace.h>
 
 extern CDebugLogBase* wsDebugLog;
 _LIT(KWSERVSessionPanicCategory,"WSERV");
@@ -1937,6 +1938,33 @@ private:
 	RMessagePtr2 iMessage;
 	};
 
+extern const TRect* PhGroupPlace(const CWsWindowGroup* aGroup);	// GroupWin_nga.cpp
+extern TInt PhPlaceGroup(CWsWindowGroup& aGroup, const TRect& aRect);
+
+// OURS: the messages of phorepoc/phewgplace.h
+static TInt PhPlaceMessage(const RMessage2& aMessage)
+	{
+	const TBool set = aMessage.Function() == EPheWgPlaceSet;
+	if (set && !KSecurityPolicy_SwEvent().CheckPolicy(aMessage,__PLATSEC_DIAGNOSTIC_STRING("Capability check failed for PheWgPlace::Place")))
+		return KErrPermissionDenied;
+	CWsWindowGroup* const group = CWsWindowGroup::WindowGroupFromIdentifier(aMessage.Int0());
+	if (!group)
+		return KErrNotFound;
+	if (set)
+		{
+		TPckgBuf<TRect> rect;
+		const TInt err = aMessage.Read(1, rect);
+		if (err)
+			return err;
+		if (rect.Length() != sizeof(TRect) || rect().iBr.iX < rect().iTl.iX || rect().iBr.iY < rect().iTl.iY)
+			return KErrArgument;
+		return PhPlaceGroup(*group, rect());
+		}
+	const TRect* const place = PhGroupPlace(group);
+	const TPckgC<TRect> rect(place ? *place : group->AbsRect());
+	return aMessage.Write(1, rect);
+	}
+
 void CWsClient::DoServiceL(const RMessage2& aMessage, TBool& aCompleteRequest)	// (step #2)
 	{
 	if (aMessage.IsNull())
@@ -1998,6 +2026,10 @@ void CWsClient::DoServiceL(const RMessage2& aMessage, TBool& aCompleteRequest)	/
 		else
 			Screen()->DoRedrawNow();
 		}
+		break;
+	case EPheWgPlaceSet:
+	case EPheWgPlaceGet:
+		SetReply(PhPlaceMessage(aMessage));
 		break;
 	default:
 		if (function&EWservMessAsynchronousService)

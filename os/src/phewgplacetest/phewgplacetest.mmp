@@ -1,0 +1,17 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
+
+// phewgplacetest.mmp -- see phewgplacetest.cpp. SwEvent: PheWgPlace::Place
+TARGET			phewgplacetest.exe
+TARGETTYPE		exe
+UID				0x1000007a 0xE7016BA8
+CAPABILITY		SwEvent ReadDeviceData WriteDeviceData
+VENDORID		0
+EPOCSTACKSIZE	0x8000
+OS_LAYER_SYSTEMINCLUDE_SYMBIAN
+MW_LAYER_SYSTEMINCLUDE_SYMBIAN
+SYSTEMINCLUDE	../../inc
+SOURCEPATH		.
+SOURCE			phewgplacetest.cpp
+LIBRARY			euser.lib ws32.lib gdi.lib apparc.lib apgrfx.lib hal.lib
+SMPSAFE

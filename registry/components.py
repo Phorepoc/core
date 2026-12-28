@@ -364,7 +364,7 @@ COMPONENTS = {
                          if os.environ.get("WSERV_DBG") == "1" else
                          {"drop": ["INIFILE.CPP", "CLIENT.CPP", "WINBASE.CPP", "POINTER.CPP", "EVENT.CPP", "DIRECT.CPP", "SCREEN.CPP", "GROUPWIN.CPP", "wnredraw.cpp", "redrawmsgwindow.cpp", "cliwin.cpp", "SCRDEV.CPP", "walkwindowtree.cpp"], "extra": ["toolchain/shims/wserv_board/GroupWin_nga.cpp", "toolchain/shims/wserv_board/Direct_nga.cpp", "toolchain/shims/wserv_board/screen_nga.cpp", "toolchain/shims/wserv_board/inifile_board.cpp", "toolchain/shims/wserv_board/client_nga.cpp", "toolchain/shims/wserv_board/winbase_nga.cpp", "toolchain/shims/wserv_board/pointer_nga.cpp", "toolchain/shims/wserv_board/event_nga.cpp", "toolchain/shims/wserv_board/wnredraw_nga.cpp", "toolchain/shims/wserv_board/redrawmsgwindow_nga.cpp", "toolchain/shims/wserv_board/cliwin_nga.cpp", "toolchain/shims/wserv_board/scrdev_nga.cpp", "toolchain/shims/wserv_board/walkwindowtree_nga.cpp"]}),
                       defs=["PH_WS_NGA"] + (["LOG_WSERV_EVENTS"] if os.environ.get("WSERV_EVLOG") == "1" else []), libs=["centralrepository.lib"],
-                      flags=["-finput-charset=ISO-8859-1"] if os.environ.get("WSERV_EVLOG") == "1" else []),   # (EVQUEUE.CPP's trace texts are Latin-1)
+                      flags=["-I", os.path.join(OS_ROOT, "inc")] + (["-finput-charset=ISO-8859-1"] if os.environ.get("WSERV_EVLOG") == "1" else [])),   # (EVQUEUE.CPP's trace texts are Latin-1)
     # the NGA standard render stage: displayrenderstage -> libWFC (+ the fb/debugbar stages); replaces 2001b70b
     "wsstdplugin_nga": dict(mmp=f"{G}/windowing/windowserverplugins/openwfc/group/stdplugin.mmp", nga=True,
                             rom="10286378.dll",
@@ -380,6 +380,8 @@ COMPONENTS = {
     "phecomp": dict(mmp=os.path.join(OS_ROOT, "src/phecomp/phecomp.mmp"), nga=True),
     # OURS: R1 test client (etesian-port.md section 29): switches the window server's screen mode and back; SSM_TEST=phemodetest
     "phemodetest": dict(mmp=os.path.join(OS_ROOT, "src/phemodetest/phemodetest.mmp"), test=True),
+    # OURS: windows at places of their own (inc/phorepoc/phewgplace.h): a small desktop with Clock and Calculator, started as a UI shell
+    "phewgplacetest": dict(mmp=os.path.join(OS_ROOT, "src/phewgplacetest/phewgplacetest.mmp"), test=True, sis=True),
     # OURS: R2e test client: a native group (asks for screen mode 0, draws a full-screen grid); SSM_TEST=phenative
     "phenative": dict(mmp=os.path.join(OS_ROOT, "src/phenative/phenative.mmp"), test=True),
     # OURS: the HAL timer attributes against the kernel (ENanoTickPeriod x NTickCount, FastCounter / EFastCounterFrequency

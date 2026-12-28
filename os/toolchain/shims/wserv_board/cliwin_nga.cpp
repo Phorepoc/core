@@ -159,6 +159,8 @@ void CWsClientWindow::ConstructL(const TWsClCmdCreateWindow &aCmd, CWsWindowBase
 	SetPointerCursor(aParent->PointerCursor());
 	iAbs=inherit->Abs();
 	iOrigin=aParent->Origin();
+	if (aParent->WinType()==EWinTypeGroup)
+		iAbs=aParent->AbsRect();	// (the screen, or the place of the group)
 	iRel.iBr.iX=inherit->Rel().iBr.iX-inherit->Rel().iTl.iX;
 	iRel.iBr.iY=inherit->Rel().iBr.iY-inherit->Rel().iTl.iY;
 	switch(aCmd.type)
@@ -566,6 +568,8 @@ void CWsClientWindow::SetAbsFromRel()
 	iAbs.Intersection(iParent->AbsRect());
 	}
 
+static TBool PhGroupMoving = EFalse;	// SetExtentL is called because the group's place changed, not the window's place in the group
+
 void CWsClientWindow::SetExtentL(const TPoint *aPos,const TSize *aSize)
 	{
 	if (iParent==NULL)
@@ -579,7 +583,7 @@ void CWsClientWindow::SetExtentL(const TPoint *aPos,const TSize *aSize)
 	if (aPos)
 		{
 		offset = *aPos+iParent->Origin()-iOrigin;
-		if (offset.iX != 0 || offset.iY != 0)
+		if (offset.iX != 0 || offset.iY != 0 || PhGroupMoving)
 			{
 			posChanged = ETrue;
 			}
@@ -606,7 +610,7 @@ void CWsClientWindow::SetExtentL(const TPoint *aPos,const TSize *aSize)
 
 	if (posChanged)
 		{
-		iRel.Move(offset);
+		iRel.Move(*aPos - iRel.iTl);	// (= offset, unless the group moved)
 		RecalcChildAbs(&offset);      // Also calls UpdateElementExtent(offset)
 		TWalkWindowTreeOffsetTransparentRegions offsetTransparent(offset);
 		WalkWindowTree(offsetTransparent, EWalkChildren);
@@ -664,6 +668,28 @@ void CWsClientWindow::SetExtentL(const TPoint *aPos,const TSize *aSize)
 		}
 	}
 
+
+// OURS: the group has a new place (GroupWin_nga.cpp PhPlaceGroup): every window on it moves along and is cut anew
+class TPhGroupMover : public CWsClientWindow		// (for SetExtentL, which is protected; there is no object of this class)
+	{
+public:
+	static void MoveL(CWsClientWindow* aWindow)
+		{
+		const TPoint pos = aWindow->Rel().iTl;
+		static_cast<TPhGroupMover*>(aWindow)->SetExtentL(&pos, NULL);
+		}
+	};
+
+void PhMoveGroupWindows(CWsWindowGroup& aGroup)
+	{
+	PhGroupMoving = ETrue;
+	for (CWsClientWindow* win = aGroup.Child(); win; win = win->NextSibling())
+		{
+		TRAP_IGNORE(TPhGroupMover::MoveL(win));		// (only a change of size can leave)
+		}
+	PhGroupMoving = EFalse;
+	CWsTop::TriggerRedraws(aGroup.RootWindow());
+	}
 
 void CWsClientWindow::GetElementFlipAndRotation(TBool& aElemetFlip, MWsElement::TElementRotation& aElemenetRotation)
     {

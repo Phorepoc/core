@@ -372,18 +372,20 @@ TUint Mix(TUint aSum, TUint aValue)
 	}
 
 // the places and states of a tree of windows as one number
-TUint Layout(const CHuiVisual& aVisual, TUint aSum)
+// (positions inside the group: moving the whole group changes nothing in its picture)
+TUint Layout(const CHuiVisual& aVisual, TUint aSum, const TPoint& aOrigin)
 	{
-	const THuiRealRect r = aVisual.DisplayRect();
+	TRect r(aVisual.DisplayRect());
+	r.Move(-aOrigin);
 	aSum = Mix(aSum, (TUint)(TUintPtr)&aVisual);
 	aSum = Mix(aSum, (TUint)(aVisual.Flags() & ~KCoveredFlags));
 	aSum = Mix(aSum, (TUint)(TInt)(aVisual.iOpacity.Now() * 255));
-	aSum = Mix(aSum, (TUint)(TInt)r.iTl.iX);
-	aSum = Mix(aSum, (TUint)(TInt)r.iTl.iY);
-	aSum = Mix(aSum, (TUint)(TInt)r.iBr.iX);
-	aSum = Mix(aSum, (TUint)(TInt)r.iBr.iY);
+	aSum = Mix(aSum, (TUint)r.iTl.iX);
+	aSum = Mix(aSum, (TUint)r.iTl.iY);
+	aSum = Mix(aSum, (TUint)r.iBr.iX);
+	aSum = Mix(aSum, (TUint)r.iBr.iY);
 	for (TInt i = aVisual.Count() - 1; i >= 0; --i)
-		aSum = Layout(aVisual.Visual(i), aSum);
+		aSum = Layout(aVisual.Visual(i), aSum, aOrigin);
 	return aSum;
 	}
 
@@ -471,6 +473,10 @@ void CPhGroupServer::DrawL(CPhGroup& aGroup, CHuiVisual& aRoot, const TSize& aSi
 	if (!buffer)
 		User::Leave(KErrNoMemory);
 
+	const TPoint at = aRoot.Clipping() ? TRect(aRoot.DisplayRect()).iTl : TPoint();
+	const TBool changed = aRoot.Changed();
+	if (at != TPoint())
+		aRoot.SetPos(TPoint());		// the picture starts at the group's corner
 	iFlags.Reset();
 	TRAPD(err, UncoverL(aRoot, iFlags));
 	if (err == KErrNone)
@@ -494,6 +500,12 @@ void CPhGroupServer::DrawL(CPhGroup& aGroup, CHuiVisual& aRoot, const TSize& aSi
 		}
 	TInt next = 0;
 	Cover(aRoot, iFlags, next);
+	if (at != TPoint())
+		{
+		aRoot.SetPos(at);
+		if (!changed)
+			aRoot.ClearChanged();
+		}
 	engine->ReleaseRenderbuffer(buffer);
 	User::LeaveIfError(err);
 	}
@@ -517,12 +529,14 @@ TBool CPhGroupServer::WorkOne(CPhGroupSession& aSession, CPhGroup& aGroup)
 		return ETrue;
 		}
 	CHuiVisual& root = cg->Control(0).Visual(0);
-	const TSize size = iBridge.Display(0)->VisibleArea().Size();
+	// a group with a place of its own (phorepoc/phewgplace.h) is cut at its rectangle
+	const TRect area = root.Clipping() ? TRect(root.DisplayRect()) : TRect(iBridge.Display(0)->VisibleArea().Size());
+	const TSize size = area.Size();
 	const TBool look = aGroup.iSeen != 1;	// new, or windows moved
 	aGroup.iSeen = 1;
 	if (look)
 		{
-		const TUint layout = Mix(Layout(root, 2166136261u), (TUint)(size.iWidth << 16 | size.iHeight));
+		const TUint layout = Mix(Layout(root, 2166136261u, area.iTl), (TUint)(size.iWidth << 16 | size.iHeight));
 		if (layout != aGroup.iLayout)
 			{
 			aGroup.iLayout = layout;

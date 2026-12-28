@@ -45,6 +45,7 @@
 #include "alfcommanddebug.h"
 #endif
 #include "alfnodes.h"
+#include "../ph_place.h"
 #include "huiwscanvascommands.h"
 
 #include "mwsgraphicscontexttobitgdimappings.h"
@@ -852,6 +853,46 @@ void CAlfHierarchyModel::DoNodeActivatedL()
 // DoNodeExtentChangedL
 // ---------------------------------------------------------------------------
 //
+// OURS: the places of window groups (phorepoc/phewgplace.h). The window server sends a group's rectangle and the windows' ones, all in screen
+// coordinates; a window's visual is placed inside its group's, so the group's place is taken off here and a moved group is ONE changed visual.
+struct TPhGroupOrigin
+    {
+    TUint32 iNode;
+    TPoint iPos;
+    };
+static RArray<TPhGroupOrigin>* gPhGroupOrigins = NULL;
+
+static TInt PhFindGroupOrigin(TUint32 aNode)
+    {
+    if (gPhGroupOrigins)
+        for (TInt i = gPhGroupOrigins->Count() - 1; i >= 0; --i)
+            if ((*gPhGroupOrigins)[i].iNode == aNode)
+                return i;
+    return KErrNotFound;
+    }
+
+static void PhSetGroupOriginL(TUint32 aNode, const TRect& aRect)
+    {
+    const TInt i = PhFindGroupOrigin(aNode);
+    if (aRect.IsEmpty())
+        {
+        if (i >= 0)
+            gPhGroupOrigins->Remove(i);
+        return;
+        }
+    if (i >= 0)
+        {
+        (*gPhGroupOrigins)[i].iPos = aRect.iTl;
+        return;
+        }
+    if (!gPhGroupOrigins)
+        gPhGroupOrigins = new (ELeave) RArray<TPhGroupOrigin>(8);
+    TPhGroupOrigin o;
+    o.iNode = aNode;
+    o.iPos = aRect.iTl;
+    gPhGroupOrigins->AppendL(o);
+    }
+
 void CAlfHierarchyModel::DoNodeExtentChangedL()
     {
     TRect rect;
@@ -859,8 +900,27 @@ void CAlfHierarchyModel::DoNodeExtentChangedL()
     TUint32 nodeId = (TUint32)iStream->ReadUint32L();
 
     CAlfNodeVisual* node = (CAlfNodeVisual*)FindNode( nodeId );
-    if ( node )
+    if ( node && node->Type() == MWsWindowTreeNode::EWinTreeNodeGroup )
        {
+       PhSetGroupOriginL( nodeId, rect );
+       iServer.Bridge()->AddData( KPhAlfPlaceGroup, (TInt)nodeId, (rect.iTl.iX << 16) | (rect.iTl.iY & 0xffff),
+                                  (TAny*)(TUintPtr)(TUint32)((rect.Width() << 16) | (rect.Height() & 0xffff)) );
+       }
+    else if ( node )
+       {
+       if ( gPhGroupOrigins && gPhGroupOrigins->Count() )
+           {
+           CAlfNode* group = node;
+           while ( group && group->Type() != MWsWindowTreeNode::EWinTreeNodeGroup )
+               {
+               group = group->iParent;
+               }
+           const TInt place = group ? PhFindGroupOrigin( group->iId ) : KErrNotFound;
+           if ( place >= 0 )
+               {
+               rect.Move( -(*gPhGroupOrigins)[place].iPos );
+               }
+           }
        node->SetExtent( rect );
        }
     else
