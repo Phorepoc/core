@@ -2001,6 +2001,9 @@ COMPONENTS = {
     "pheproc_top": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/top.mmp"), rom="top.exe", defs=["__SOFTFP="], cdriver=True),
     "pheproc_mount": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/mount.mmp"), rom="mount.exe", defs=["__SOFTFP="], cdriver=True),
     "pheproc_telnet": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/telnet.mmp"), rom="telnet.exe", defs=["__SOFTFP="], cdriver=True),
+    "pheproc_ping": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/ping.mmp"), rom="ping.exe", defs=["__SOFTFP="], cdriver=True),
+    "pheproc_ifconfig": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/ifconfig.mmp"), rom="ifconfig.exe", defs=["__SOFTFP="], cdriver=True),
+    "pheproc_nslookup": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/nslookup.mmp"), rom="nslookup.exe", defs=["__SOFTFP="], cdriver=True),
     # ssh = the dropbear client (MIT, unmodified; os/src/phedropbear/README.md) with its bundled libtomcrypt/libtommath
     "phedbtm": dict(mmp=os.path.join(OS_ROOT, "src/phedropbear/phedbtm.mmp"), defs=["__SOFTFP="], cdriver=True,
                     flags=["-U__linux__", "-include", os.path.join(OS_ROOT, "src/phedropbear/port/phe_dropbear.h")]),

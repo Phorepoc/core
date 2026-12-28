@@ -1,4 +1,4 @@
-# pheproc -- ps, kill, uname, hostname, clear, printenv, df, free, uptime, settime, phedevkey, reboot, base64, hexdump, stat, more, gzip, diff
+# pheproc -- ps, kill, uname, hostname, clear, printenv, df, free, uptime, settime, phedevkey, reboot, base64, hexdump, stat, more, gzip, diff, ping, ifconfig, nslookup
 
 `ps [word]` lists the running processes (PID = the kernel's process id, what P.I.P.S. `getpid()` returns; threads,
 priority, full name). `kill [-SIGNAL | -s SIGNAL] pid|name...` ends processes by id or by a part of the name
@@ -21,3 +21,7 @@ the starter call is phessmreset.exe (SSM imports kept out of reboot.exe); withou
 at a time; Enter = next, q = quit) cover what sbase has no tool for.
 `gzip`/`gunzip`/`zcat` (one source, ./gzip.c, on the platform zlib) and `diff` (Myers; normal or `-u`/`-U N`, `-q`,
 `-r`, `-N`).
+`ping [-4|-6] [-c count] [-i seconds] [-s bytes] [-W seconds] host` sends ICMP or ICMPv6 echo requests (4 without a count, `-c 0` =
+until Ctrl-C) and reports time, loss and errors on the way. `ifconfig [-a] [interface]` shows the interfaces with address, network,
+gateway and name servers; it changes nothing. A connection comes up with the first program that uses the network, so "no connection"
+can be the right answer after a start. `nslookup name|address...` asks the system's resolver, as every program does.
