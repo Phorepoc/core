@@ -363,6 +363,9 @@ void CPheBootAnim::Event(const TWsEvent& aEvent)
 
 void CPheBootAnim::RunL()
 	{
+	// The start is not a time without use: the light would go off while the animation runs, or as soon as it ends.
+	if (iState != EHidden)
+		User::ResetInactivityTime();
 	if (iState != EHidden && TInt64(User::NTickCount() - iBegun) * iTick > TInt64(KLongest) * 1000000)
 		{ CActiveScheduler::Stop(); return; }
 	if (!iAnim || iState == EHidden)

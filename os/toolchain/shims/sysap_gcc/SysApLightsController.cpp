@@ -1251,6 +1251,20 @@ void CSysApLightsController::SetDisplayLightsOnWithoutResettingInactivityTimersL
 void CSysApLightsController::TimerExpiredL()
     {
     TRACES( RDebug::Print( _L( "CSysApLightsController::TimerExpiredL" ) ) );
+    // PHOREPOC delta: a device that was locked before a restart is locked again while the start-up animation still covers the display. The time until
+    // the light goes off counts from the end of the animation (it resets the inactivity time as long as it runs), else nobody sees the lock screen
+    static TBool atStart = ETrue;
+    if ( atStart )
+        {
+        const TInt left = KLightsOffPeriodLockJustActivated - User::InactivityTime().Int();
+        if ( left > 0 )
+            {
+            iSysApTimer->ActivateTimerL( left );
+            return;
+            }
+        atStart = EFalse;
+        }
+
     
 #ifdef RD_LIGHT_CONTROL_CHANGE    
     iLightPluginHandler->HandleEvent( SysApLightExtension::ELightsOffTimerStop, TPckgBuf<TBool>(ETrue) );
