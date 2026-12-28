@@ -190,7 +190,7 @@ static TInt PhPowerKeyAction( TBool aLong )
     return v;
     }
 static TBool PhUnlockedThisPress = EFalse;		// the key-up after an unlocking press must not lock again
-// the hold timing (user, 2026-10-15): the long action at 2 s while the key is still held, switch off at 5 s (as the menu's
+// the hold timing: the long action at 2 s while the key is still held, switch off at 5 s (as the menu's
 // Switch off); the PMIC's own 10 s power-off stays. Timed from the press on the window server's key repeats.
 const TInt KPhPkLongUs = 2000000, KPhPkOffUs = 5000000;
 static TTime PhPressTime;

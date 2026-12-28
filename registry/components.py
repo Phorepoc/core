@@ -325,6 +325,7 @@ COMPONENTS = {
     # link_wrap: every allocation of the GL implementation on one process-wide heap (src/symgl/symgl_heap.cpp: the GL
     # threads of one process may run on different heaps)
     "phgl": dict(mmp=os.path.join(OS_ROOT, "src/phgl/phgl.mmp"), nga=True, vfp=True, static_ctors=True, allow_wsd=True,
+                 def_gaps=True,      # the EGL and GLES functions come from the Mesa layer; core alone builds the library without them
                  link_wrap=["malloc", "calloc", "realloc", "free", "strdup", "strndup", "asprintf", "vasprintf",
                             "_Znwj", "_Znaj", "_ZdlPv", "_ZdaPv", "_ZdlPvj",
                             "_Znwm", "_Znam", "_ZdlPvm", "_ZdaPvm"],
