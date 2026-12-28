@@ -687,16 +687,17 @@ COMPONENTS = {
                  # steps, so small blocks were 4 mod 8; GLib keeps lock bits in a pointer's low three bits)
                  # ucrt0.cpp: a command line's < / > redirections count only outside quotes (2010 cut every argument
                  # holding one: `zsh -c 'wc < f'` lost its redirection, awk '$1>2' its program)
+                 # getaddrinfo.c: whole IPv6 addresses when any family is asked for, and "localhost" in both
                  # getnameinfo.c: takes the short IPv4 address that getsockname() and accept() return (ssh -L, libdbus)
                  # clock_funcs.cpp: clock_gettime() gave microseconds since the year 0 as nanoseconds; CLOCK_MONOTONIC
-                 drop=["getenv.c", "getnameinfo.c", "ualloc.cpp", "ucrt0.cpp", "clock_funcs.cpp"],
-                 extra=["toolchain/shims/libc_findenv/getenv.c", "toolchain/shims/libc_getnameinfo/getnameinfo.c", "toolchain/shims/libc_alloc8/ualloc.cpp",
+                 drop=["getenv.c", "getaddrinfo.c", "getnameinfo.c", "ualloc.cpp", "ucrt0.cpp", "clock_funcs.cpp"],
+                 extra=["toolchain/shims/libc_findenv/getenv.c", "toolchain/shims/libc_getaddrinfo/getaddrinfo.c", "toolchain/shims/libc_getnameinfo/getnameinfo.c", "toolchain/shims/libc_alloc8/ualloc.cpp",
                         "toolchain/shims/libc_cmdline/ucrt0.cpp", "toolchain/shims/libc_clock/clock_funcs.cpp"],
-                 x32_drop=["jmp_marm.cia", "vfscanf.c", "getenv.c", "getnameinfo.c", "ualloc.cpp", "ucrt0.cpp", "clock_funcs.cpp"],
+                 x32_drop=["jmp_marm.cia", "vfscanf.c", "getenv.c", "getaddrinfo.c", "getnameinfo.c", "ualloc.cpp", "ucrt0.cpp", "clock_funcs.cpp"],
                  x32_extra=["toolchain/x32/x64user/xu_setjmp.cpp",
                             "toolchain/x32/x64user/libc_vfscanf_x32.c",
                             "toolchain/shims/libc_findenv/getenv.c",
-                            "toolchain/shims/libc_getnameinfo/getnameinfo.c",
+                            "toolchain/shims/libc_getaddrinfo/getaddrinfo.c", "toolchain/shims/libc_getnameinfo/getnameinfo.c",
                             "toolchain/shims/libc_alloc8/ualloc.cpp",
                             "toolchain/shims/libc_cmdline/ucrt0.cpp", "toolchain/shims/libc_clock/clock_funcs.cpp"]),
     # the comms/time client DLLs backend + libc import (thin RSessionBase clients: their servers

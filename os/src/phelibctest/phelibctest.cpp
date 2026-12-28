@@ -177,6 +177,16 @@ int main()
 	Stack();
 	Names("::1", AF_INET6, "::1");
 	Names("localhost", AF_INET6, "::1");
+	Names("localhost", AF_UNSPEC, "::1");
+	// a name of more than 64 characters: an answer (there is none), and the program goes on
+	addrinfo hints;
+	memset(&hints, 0, sizeof hints);
+	hints.ai_family = AF_INET;
+	addrinfo* list = NULL;
+	const int r = getaddrinfo("a-name-that-is-rather-long.and-goes-on-for-more-than-sixty-four-characters.phorepoc.invalid", NULL, &hints, &list);
+	SAY(r != 0 && !list, "getaddrinfo(long name): %d", r);
+	const hostent* h = gethostbyname("localhost");
+	SAY(h && h->h_length == 4 && *(const unsigned char*)h->h_addr_list[0] == 127, "gethostbyname(localhost): %d", h ? h->h_length : -1);
 	if (gFail)
 		RDebug::Printf("PH: [libctest] %d FAULTS", gFail);
 	else

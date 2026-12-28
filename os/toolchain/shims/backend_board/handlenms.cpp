@@ -409,6 +409,22 @@ EXPORT_C struct hostent* _gethostbyname_r (struct _reent* rp, const char* name)
 	{
 	TInt err = KErrNone;
 	struct hostent* retval = NULL;
+	const TPtrC8 name8(REINTERPRET_CAST(const TUint8*, name));
+	if (name8.Length() > THostName().MaxLength())
+		{
+		MapError(HOST_NOT_FOUND, rp->_errno);
+		return retval;
+		}
+	if (name8.CompareF(_L8("localhost")) == 0)		// needs neither a server nor a connection (RFC 6761)
+		{
+		TNameRecord local;
+		TInetAddr addr;
+		addr.SetAddress(KInetAddrLoop);
+		local.iAddr = addr;
+		local.iName.Copy(name8);
+		return mapNameRecord(rp, local, sizeof(struct in_addr), AF_INET);
+		}
+
 	RSocketServ& ss = Backend()->SockServSession();
 	// connect to the Socket Server if necessary
 	if (ss.Handle() == 0)
@@ -442,14 +458,6 @@ EXPORT_C struct hostent* _gethostbyname_r (struct _reent* rp, const char* name)
         THostName hostname;
         hostname.Copy(ptr);
 
-        if (hostname.CompareF(_L("localhost")) == KErrNone)
-            {
-            TInetAddr addr;
-            addr.SetAddress(KInetAddrLoop);
-            entry().iAddr = addr;
-            entry().iName.Copy(hostname);
-            }
-        else
             {
             err = r.GetByName(hostname, entry);
             while (err == KErrNone)
@@ -613,27 +621,41 @@ EXPORT_C int _getaddrinfo_r(int* aErrno, const char* aHostName,
 	if(!aHostName || !aHints || !aRes)
 		return EAI_FAIL;
 
-#ifdef _UNICODE
-	TPtrC8 hNamePtr(REINTERPRET_CAST(const TUint8*, aHostName));
-	TBuf<0x40> hostName;
-	hostName.Copy(hNamePtr);
-#else
-	TPtrC8 hostName(REINTERPRET_CAST(const TUint8*, aHostName));
-#endif /* _UNICODE */
+	// (was a buffer of 64 characters: a longer name closed the program)
+	const TPtrC8 name8(REINTERPRET_CAST(const TUint8*, aHostName));
+	THostName hostName;
+	if (name8.Length() > hostName.MaxLength())
+		return EAI_NONAME;
+	hostName.Copy(name8);
 
-	//Check for 'localhost'.
-    TBuf<64> localHostName;
-    _LIT(KNameBuf, "localhost");
-    localHostName.Copy(KNameBuf);
-	if(hostName.CompareF(localHostName) == 0 && aHints->ai_family == AF_INET)
+	// "localhost" is this device in both families, and needs neither a server nor a connection (RFC 6761)
+	if (hostName.CompareF(_L("localhost")) == 0)
 		{
-		TInetAddr localAddr;
+		*aRes = NULL;
+		struct addrinfo** node = aRes;
 		TNameRecord nameRec;
-		localAddr.SetAddress(INET_ADDR(127, 0, 0, 1));
-		nameRec.iAddr = localAddr;
-		nameRec.iName.Copy(localHostName);
-
-		return CreateAddrInfoNode(nameRec, aHints, aRes);
+		nameRec.iName.Copy(hostName);
+		TInetAddr localAddr;
+		if (aHints->ai_family != AF_INET6)
+			{
+			localAddr.SetAddress(KInetAddrLoop);
+			nameRec.iAddr = localAddr;
+			err = CreateAddrInfoNode(nameRec, aHints, node);
+			if (err == 0)
+				node = &(*node)->ai_next;
+			}
+		if (err == 0 && aHints->ai_family != AF_INET)
+			{
+			localAddr.SetAddress(KInet6AddrLoop);
+			nameRec.iAddr = localAddr;
+			err = CreateAddrInfoNode(nameRec, aHints, node);
+			}
+		if (err != 0 && *aRes != NULL)
+			{
+			_freeaddrinfo_r(*aRes);
+			*aRes = NULL;
+			}
+		return err;
 		}
 
     // connect to the Socket Server if necessary
