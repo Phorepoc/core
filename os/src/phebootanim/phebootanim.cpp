@@ -3,7 +3,8 @@
 
 // phebootanim.cpp -- OURS: the start-up animation (Etesian's, see NOTICE), in place of the release's SplashScreen.
 // The loop runs while the system starts. The end is played once, as soon as the home screen is up (KPSIdlePhase1Ok). Startup says a little later
-// that the start-up picture is to go (KPSSplashShutdown): only then the last picture fades, and from then on a tap ends it at once. A question for
+// that the start-up picture is to go (KPSSplashShutdown): only then the last picture fades, and from then on a tap ends it at once. A home screen
+// that is not up yet by then (a shell from a package draws its icons at its first start) gets KHomeWait more seconds of the loop. A question for
 // a PIN takes the picture away too: then the window goes, and the end is played when the question has been answered.
 // Settings, central repository 0xE7015840: 1 = animation (0: only the word, standing, and no end), 2 = the word (empty: the one in the data).
 // A UI shell from a package may bring its own animation, and a program that goes with the end of it (phedevmenu/pheshells.h: bootanim, bootend).
@@ -17,6 +18,7 @@ _LIT(KWsIni, "z:\\system\\data\\wsini.ini");
 const TUid KSettings = { TInt(0xE7015840) };
 const TUint32 KOrientation = 13;									// pheorient.h, KPheDevKeyOrientation
 const TInt KLongest = 120;											// seconds: the picture never stays longer (as in the release)
+const TInt KHomeWait = 20;													// seconds for a home screen that is later than Startup
 const TInt KEndWait = 700000, KStandingFrame = 30, KFadeFrames = 8;
 
 class CPheBootAnim;
@@ -91,7 +93,7 @@ private:
 	RWsSession iWs; CWsScreenDevice* iScreen; CWindowGc* iGc; RWindowGroup iGroup; RWindow iWindow; CPheEvents* iEvents;
 	CPheWatch iSplash, iPhase, iIdle;
 	TPheBootFrame* iAnim; HBufC8* iData; CFbsBitmap* iBitmap; CFbsBitmap* iShown; HBufC* iWord; HBufC* iEndProgram; CPheEnd* iEnd;
-	TState iState; TUint32 iStart; TInt iTick, iAnimated, iFrames, iMode; TBool iGone, iHeld; TUint32 iBegun, iAsked;
+	TState iState; TUint32 iStart; TInt iTick, iAnimated, iFrames, iMode; TBool iGone, iHeld, iLate; TUint32 iBegun, iAsked, iLateSince;
 	};
 
 void CPheWatch::RunL()
@@ -343,7 +345,7 @@ void CPheBootAnim::Paint()
 
 void CPheBootAnim::Event(const TWsEvent& aEvent)
 	{
-	if (aEvent.Type() == EEventPointer && iState == EEnd && iGone && aEvent.Pointer()->iType == TPointerEvent::EButton1Down)
+	if (aEvent.Type() == EEventPointer && iState != EHidden && iGone && aEvent.Pointer()->iType == TPointerEvent::EButton1Down)
 		{
 		RDebug::Printf("PH: [bootanim] ended by a tap");
 		Cancel(); CActiveScheduler::Stop();
@@ -370,6 +372,8 @@ void CPheBootAnim::RunL()
 		}
 	if (iState == EWaitEnd && TInt64(User::NTickCount() - iAsked) * iTick > KEndWait)
 		{ Begin(); return; }
+	if (iState == ELoop && iLate && TInt64(User::NTickCount() - iLateSince) * iTick > TInt64(KHomeWait) * 1000000)
+		{ iLate = EFalse; Play(); return; }
 	const TInt loop = iAnim->LoopFrames(), last = iAnim->Frames() - loop;
 	TInt n = Ticks(), fade = 256, frame;
 	if (iState == EEnd)
@@ -430,8 +434,15 @@ void CPheBootAnim::Finale()
 		{ iWindow.SetVisible(ETrue); iGroup.SetOrdinalPosition(0, ECoeWinPriorityAlwaysAtFront + 1); }
 	iGone = ETrue;
 	iGroup.EnableReceiptOfFocus(EFalse);											// what comes up below gets the keys
-	if (iState == ELoop || iState == EHidden)
-		Play();
+	if (iState != ELoop && iState != EHidden)
+		return;
+	if (iIdle.Value() != EIdlePhase1Ok)
+		{
+		RDebug::Printf("PH: [bootanim] the home screen is not up yet: the loop goes on");
+		iState = ELoop; iLate = ETrue; iLateSince = User::NTickCount();
+		return;
+		}
+	Play();
 	}
 
 // The end, with the program that goes with it
