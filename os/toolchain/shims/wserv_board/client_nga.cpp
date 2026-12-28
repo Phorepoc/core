@@ -99,10 +99,12 @@ CWsClient::CWsClient(RThread aClient) : iClient(aClient), iGraphicMessageQueue(t
 
 extern TInt PhWheelTake(CWsClient* aClient, TBool aSteps);	// ph_wheel.cpp
 extern void PhWheelGone(CWsClient* aClient);
+static void PhFinishClientGone(const CWsClient* aClient);
 
 CWsClient::~CWsClient()
 	{
 	PhWheelGone(this);
+	PhFinishClientGone(this);
 	CWsTop::WindowServer()->RemoveAllGraphicDrawers(*this); // deindexes all graphic drawers owned by this client
 
 	delete iTempCustomTextCursor.iCursor;
@@ -1919,18 +1921,46 @@ void CWsClient::SetResponseHandle(RHandleBase* aHandle)
 // OURS (2026-12-28): RWsSession::Finish() without holding up the server. The 2010 one waits in DoRedrawNow() with a scheduler that serves the redraw
 // only. ALFRED draws in answer to that redraw, and when it needs an answer of this server for it (a surface registered for its first picture), each
 // waited for the other for ever. The client's message is completed when the picture is done; the client waits as long as before.
+// A program can end while it waits. Its message is gone with the session then, and completing it afterwards is KERN-EXEC 44 for this server: the
+// session completes what it still holds in its destructor.
 class CPhFinish : public CBase, public MWsAnimationScheduler::MScreenUpdateObserver
 	{
 public:
-	CPhFinish(const RMessage2& aMessage) : iMessage(aMessage) {}
+	CPhFinish(const RMessage2& aMessage, const CWsClient* aClient) : iMessage(aMessage), iClient(aClient), iNext(iFirst) { iFirst = this; }
+	~CPhFinish()
+		{
+		CPhFinish** p = &iFirst;
+		while (*p != this)
+			p = &(*p)->iNext;
+		*p = iNext;
+		}
 	void ScreenUpdateComplete(TInt)
 		{
-		iMessage.Complete(KErrNone);
+		if (iClient)
+			iMessage.Complete(KErrNone);
 		delete this;
+		}
+	static void ClientGone(const CWsClient* aClient)
+		{
+		for (CPhFinish* f = iFirst; f; f = f->iNext)
+			if (f->iClient == aClient)
+				{
+				f->iMessage.Complete(KErrCancel);
+				f->iClient = NULL;			// (the object stays until the scheduler lets go of it)
+				}
 		}
 private:
 	RMessagePtr2 iMessage;
+	const CWsClient* iClient;
+	CPhFinish* iNext;
+	static CPhFinish* iFirst;
 	};
+CPhFinish* CPhFinish::iFirst = NULL;
+
+static void PhFinishClientGone(const CWsClient* aClient)
+	{
+	CPhFinish::ClientGone(aClient);
+	}
 
 extern const TRect* PhGroupPlace(const CWsWindowGroup* aGroup);	// GroupWin_nga.cpp
 extern TInt PhPlaceGroup(CWsWindowGroup& aGroup, const TRect& aRect);
@@ -2008,7 +2038,7 @@ void CWsClient::DoServiceL(const RMessage2& aMessage, TBool& aCompleteRequest)	/
 		break;
 	case EWservMessFinish:
 		{
-		CPhFinish* const finish = new CPhFinish(aMessage);
+		CPhFinish* const finish = new CPhFinish(aMessage, this);
 		if (finish)
 			{
 			aCompleteRequest = EFalse;
