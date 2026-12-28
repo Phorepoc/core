@@ -36,7 +36,7 @@ CXX="gcc -mx32 -ffreestanding -fno-pic -fno-stack-protector -nostdinc -std=gnu++
      -fno-exceptions -fno-rtti -fno-lifetime-dse -fstack-reuse=named_vars -fno-strict-aliasing -fno-delete-null-pointer-checks -w -masm=intel -O2 -fno-builtin -fno-tree-loop-distribute-patterns \
      -fshort-wchar -fno-access-control"
 DEFS="-D__CPU_X86 -D__GCC32__ -D__EPOC32__ -D__SYMBIAN32__ -D_UNICODE -D__EXE__ \
-      -DSYMBIAN_ENABLE_64_BIT_FILE_SERVER_API -DSYMBIAN_DISTINCT_LOCALE_MODEL ${EFILE_DEBUG:+-D_DEBUG} ${EXTRA_DEFS:-}"
+      -DSYMBIAN_ENABLE_64_BIT_FILE_SERVER_API -DSYMBIAN_DISTINCT_LOCALE_MODEL -DSYMBIAN_ENABLE_FAT_DIRECTORY_OPT ${EFILE_DEBUG:+-D_DEBUG} ${EXTRA_DEFS:-}"
 # SYMBIAN_DISTINCT_LOCALE_MODEL (X4.72, variant-wide on S^3): the loader's LoadLocale (sf_ldr.cpp) otherwise takes the
 # old-model path and calls a new-model locale DLL's missing FAT-utility export -- the loader thread jumped to 0
 # -iquote is searched before every -I for "quote" includes: the fileserver's own headers win.

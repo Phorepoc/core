@@ -1,0 +1,13 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
+
+// phedirtest.mmp -- OURS: the time to find a name in a large folder (see phedirtest.cpp)
+TARGET			phedirtest.exe
+TARGETTYPE		exe
+UID				0x1000007a 0xE70157A9
+VENDORID		0
+
+OS_LAYER_SYSTEMINCLUDE
+SOURCEPATH		.
+SOURCE			phedirtest.cpp
+LIBRARY			euser.lib efsrv.lib bafl.lib hal.lib
