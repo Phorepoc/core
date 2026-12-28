@@ -1,0 +1,16 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
+
+// phesocktest.mmp -- non-blocking Open C sockets that leave the device (see phesocktest.cpp)
+TARGET			phesocktest.exe
+TARGETTYPE		exe
+UID				0x1000007a 0xE70157AA
+CAPABILITY		NetworkServices
+VENDORID		0
+OS_LAYER_SYSTEMINCLUDE_SYMBIAN
+OS_LAYER_LIBC_SYSTEMINCLUDE
+SOURCEPATH		.
+SOURCE			phesocktest.cpp
+STATICLIBRARY	libcrt0.lib
+LIBRARY			libc.lib euser.lib
+SMPSAFE

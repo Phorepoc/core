@@ -1298,6 +1298,7 @@ COMPONENTS = {
     "sigtest": dict(mmp=os.path.join(OS_ROOT, "src/sigtest/sigtest.mmp")),
     "phealloctest": dict(mmp=os.path.join(OS_ROOT, "src/phealloctest/phealloctest.mmp")),   # allocator / fast-exec cost (perf 2026-10-26)
     "phedirtest": dict(mmp=os.path.join(OS_ROOT, "src/phedirtest/phedirtest.mmp"), test=True),   # the time to find a name in a folder of many files
+    "phesocktest": dict(mmp=os.path.join(OS_ROOT, "src/phesocktest/phesocktest.mmp"), cdriver=True, test=True),   # non-blocking sockets of the C library to another device
     "pheicontest": dict(mmp=os.path.join(OS_ROOT, "src/pheicontest/pheicontest.mmp"), test=True),   # pictures of a MIF file at given sizes; switches the "device has keys" property
     "sistestdll": dict(mmp=os.path.join(OS_ROOT, "src/sistest/sistestdll.mmp"), sis=True, allow_wsd=True),
     "sistest": dict(mmp=os.path.join(OS_ROOT, "src/sistest/sistest.mmp"), sis=True),
@@ -2716,7 +2717,9 @@ COMPONENTS = {
         # (NetCfgExtnBase.mmp is a dead leftover: its NetCfgExtnBase/src is gone, the code lives in netcfgext)
         ("genericscprparams", "linklayercontrol/genericscprparameters/group/genericscprparams.mmp", {}),
         ("nullagt", "linklayercontrol/nullagt/group/nullagt.mmp", dict(rom="nullagt.agt")),
-        ("ethint", "linklayerprotocols/ethernetnif/group/ethproto.mmp", dict(rom="ethint.nif")),
+        # Ethbase.cpp: the Ethernet header needs no network buffer of its own; an empty pool ended TCP connections
+        ("ethint", "linklayerprotocols/ethernetnif/group/ethproto.mmp", dict(rom="ethint.nif", drop=["Ethbase.cpp"],
+                                                                          extra=["toolchain/shims/ethint_fix/Ethbase.cpp"])),
         ("ether802", "linklayerprotocols/ethernetnif/group/ether802.mmp", {}),
         # CardDll.cpp: a received frame waits a moment for a network buffer instead of being dropped at once
         ("etherpkt", "linklayerprotocols/ethernetnif/group/EtherPkt.mmp", dict(rom="etherpkt.drv", drop=["CardDll.cpp"],

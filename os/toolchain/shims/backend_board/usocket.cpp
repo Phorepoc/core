@@ -305,7 +305,7 @@ TInt CSocketDesc::Socket(RSocketServ& aSs, int family, int style, int protocol)
 	{
 	if (protocol == 0)
 		{
-		if (family == AF_INET)
+		if (family == AF_INET || family == AF_INET6)	// OURS (Phorepoc): AF_INET6 too, it is opened as KAfInet below; a datagram socket failed without a protocol
 			{
 			switch (style)
 				{
@@ -423,9 +423,29 @@ void CSocketDesc::Write (TDes8& aBuf, TRequestStatus& aStatus)
         return;
         }
 	
+	// OURS (Phorepoc): the answer is all that was sent. The base class gives the length of the last piece only, or the error of the last
+	// piece when earlier ones are already on their way: the caller then sends them twice.
 	iWriteLock.Wait();
-	CSockDescBase::Write(aBuf, aStatus);
-	iWriteLock.Signal();	
+	const TInt length = aBuf.Length();
+	TInt sent = 0;
+	do
+		{
+		TRequestStatus status;
+		TSockXfrLength len = 0;
+		ATOMICSOCKETOP(iSocket.Send(aBuf.Mid(sent), 0, status, len), Complete(status, KErrBadHandle))
+		User::WaitForRequest(status);
+		err = status.Int();
+		if (err == KErrNone && len() == 0 && length > 0)
+			{
+			err = KErrWouldBlock;
+			}
+		if (err == KErrNone)
+			{
+			sent += len();
+			}
+		} while (err == KErrNone && sent < length);
+	iWriteLock.Signal();
+	Complete(aStatus, sent > 0 ? sent : err);
 	}
 
 void CSocketDesc::WriteCancel()
@@ -811,9 +831,29 @@ void CSocketDesc::SendTo(TDes8& aDesc, const struct sockaddr* anAddr, unsigned l
         return;
 	    }
 	
-	iWriteLock.Wait();  
-	CSockDescBase::SendTo(aDesc, toAddr, flags, aStatus);
+	// OURS (Phorepoc): a non-blocking socket that takes nothing answers with length 0: that is "would block", not success. A datagram socket
+	// does so while its first datagram waits for the route; no caller expects that of a datagram, so it is tried again for a short time.
+	const TInt KTries = 100, KBetween = 5000;
+	iWriteLock.Wait();
+	for (TInt i = 0; ; i++)
+		{
+		TRequestStatus status = KRequestPending;
+		CSockDescBase::SendTo(aDesc, toAddr, flags, status);
+		User::WaitForRequest(status);
+		err = status.Int();
+		if (err != 0 || aDesc.Length() == 0)
+			{
+			break;
+			}
+		err = KErrWouldBlock;
+		if (iStyle != SOCK_DGRAM || i == KTries)
+			{
+			break;
+			}
+		User::After(KBetween);
+		}
 	iWriteLock.Signal();
+	Complete(aStatus, err);
 	}
 
 void CSocketDesc::SendToCancel()
@@ -1833,6 +1873,10 @@ TInt CSocketDesc::EnsureConnectionFor(const TSockAddr& aAddr)
 				}
 			}
 		ClearSavedOpts();
+		if (ret == KErrNone && (iFcntlFlag & O_NONBLOCK))		// set by Fcntl(), which is not among the saved options
+			{
+			ret = iSocket.SetOpt(KSONonBlockingIO, KSOLSocket);
+			}
 		}
 	iReadLock.Signal();
 	return ret;
