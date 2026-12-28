@@ -915,7 +915,13 @@ RDebug::Printf("PH: alf: CAlfAppUi::ConstructL L858 iData->iPlainWindow = new (E
 RDebug::Printf("PH: alf: CAlfAppUi::ConstructL L859 iData->iPlainWindow->Construct(*CHuiStatic::Root");
     iData->iPlainWindow->Construct(*CHuiStatic::RootWin(),0x000FAB10); // FYI: multiple display support neglegted atm
 RDebug::Printf("PH: alf: CAlfAppUi::ConstructL L860 iData->iPlainWindow->SetExtentErr(TPoint(0,0),CH");
-    iData->iPlainWindow->SetExtentErr(TPoint(0,0),CHuiStatic::ScreenDevice()->SizeInPixels()); // FYI: multiple display support neglegted atm            
+    // OURS (2026-12-28): the surface has the size of the upright screen, the turned one is drawn into it (as AdjustWindowGroupPositionL has it);
+    // on a screen that is already turned SizeInPixels() is the turned size, and the picture was cut off
+    TPixelsAndRotation phNow;
+    CHuiStatic::ScreenDevice()->GetScreenModeSizeAndRotation(CHuiStatic::ScreenDevice()->CurrentScreenMode(), phNow);
+    if (phNow.iRotation == CFbsBitGc::EGraphicsOrientationRotated90 || phNow.iRotation == CFbsBitGc::EGraphicsOrientationRotated270)
+        phNow.iPixelSize.SetSize(phNow.iPixelSize.iHeight, phNow.iPixelSize.iWidth);
+    iData->iPlainWindow->SetExtentErr(TPoint(0,0), phNow.iPixelSize); // FYI: multiple display support neglegted atm
 RDebug::Printf("PH: alf: CAlfAppUi::ConstructL L861 iData->iPlainWindow->Size(); // to populate size");
     iData->iPlainWindow->Size(); // to populate size cache
 RDebug::Printf("PH: alf: CAlfAppUi::ConstructL L862 iData->iPlainWindow->Activate();");
@@ -953,6 +959,15 @@ RDebug::Printf("PH: alf: CAlfAppUi::ConstructL L880 iData->iBridgeObj->AddNewScr
     iData->iBridgeObj->AddNewScreenFromWindowL(iData->iPlainWindow);
 RDebug::Printf("PH: alf: CAlfAppUi::ConstructL L881 iData->iEventAo = new (ELeave) CAlfEventBridge(*");
     iData->iEventAo = new (ELeave) CAlfEventBridge(*this, *iData->iBridgeObj->Display(0));
+    // OURS (2026-12-28): a turn of the screen is told by a message (EAlfSetScreenRotation), and one before this server runs is lost: the display
+    // stayed upright on a screen that was already turned. Ask for the present one.
+    {
+    CWsScreenDevice* sd = CHuiStatic::ScreenDevice();
+    TPixelsAndRotation now;
+    sd->GetScreenModeSizeAndRotation(sd->CurrentScreenMode(), now);
+    if (now.iRotation != CFbsBitGc::EGraphicsOrientationNormal)
+        iData->iBridge->AddData(EAlfBridgeSetScreenRotation, now.iRotation);
+    }
         
 RDebug::Printf("PH: alf: CAlfAppUi::ConstructL L883 RThread eventThread;");
     RThread eventThread;

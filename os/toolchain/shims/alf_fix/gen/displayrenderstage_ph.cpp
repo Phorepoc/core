@@ -1095,6 +1095,8 @@ void CDisplayRenderStage::AlfBridgeCallback(TInt aEvent, TAny* aData)
       {
       case MAlfBridge::EAlfBridgeCreated:
         iAlfBridge = (MAlfBridge*) aData;
+        if (iAlfBridge)	//OURS (2026-12-28): the screen may have been turned before the bridge existed
+            iAlfBridge->SetOrientation(SceneRotation());
         return;
       case MAlfBridge::EAlfNativeWindowCreated:
         AlfWindowListenerCallback((TAlfNativeWindowData*)aData);
