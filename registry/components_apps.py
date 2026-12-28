@@ -422,6 +422,7 @@ for _k in ("osncore", "alfresourcepool", "glxfullscreenview", "alfwidgetmodel", 
            "alfcontainerwidget", "alfviewwidget", "alfscrollbarwidget", "mulsliderwidget", "mulcoverflowwidget"):
     COMPONENTS[_k]["eh"] = True
 COMPONENTS["pheeh"] = dict(mmp=os.path.join(OS_ROOT, "src/pheeh/pheeh.mmp"), allow_wsd=True, static_ctors=True, eh=True,
+                           def_gaps=True,      # empty on ARM, whose exceptions are EHABI
                            x32_sys_archives=["libgcc_eh.a", "libsupc++.a"],
                            **{"def": os.path.join(OS_ROOT, "src/pheeh/pheeh.def")})
 
