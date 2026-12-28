@@ -18,6 +18,8 @@ COMPONENTS = {
                     rom_data=["resource\\apps\\pheterm_icon.mif=" + os.path.join(OS_ROOT, "src/pheterm/data/pheterm_icon.mif")]),
     # headless self-test client (SSM_TEST=phettyctl; not in the default ROM)
     "phettyctl": dict(mmp=os.path.join(OS_ROOT, "src/phetty/phettyctl.mmp"), test=True),
+    # what a program without rights may ask the daemon
+    "phettysec": dict(mmp=os.path.join(OS_ROOT, "src/phetty/phettysec.mmp"), test=True, sis=True),
     # the Open C stdio server (stdioserver.exe): a program a phetty shell started writes/reads that tty
     "phestdio": dict(mmp=os.path.join(OS_ROOT, "src/phestdio/phestdio.mmp"), rom="stdioserver.exe"),
 }

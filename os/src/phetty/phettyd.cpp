@@ -651,11 +651,58 @@ static TUint ClientPid(const RMessage2& aMsg)
 	return pid;
 	}
 
+// Who may ask what. A terminal's shell can do nearly everything, so typing into it, reading what it shows and starting or
+// ending it need rights that an installed program does not get by itself. The console side (the text and the keys of one
+// terminal) is for the stdio server and for the programs that belong to this terminal. The other questions tell nothing.
+static const TUint32 KStdioServerSid = 0xE70157FB;
+
+static TBool Allowed(const RMessage2& aMsg, CPheServer& aServer)
+	{
+	switch (aMsg.Function())
+		{
+	case EPtReadCancel:
+	case EPtConReadCancel:
+	case EPtConSize:
+	case EPtShellState:
+	case EPtTtyOf:
+	case EPtShells:
+		return ETrue;
+	default:
+		break;
+		}
+	if ((aMsg.HasCapability(ECapabilityPowerMgmt) && aMsg.HasCapability(ECapabilitySwEvent)) || aMsg.HasCapability(ECapabilityTCB))
+		return ETrue;
+	switch (aMsg.Function())
+		{
+	case EPtConWrite:
+	case EPtConRead:
+	case EPtConTitle:
+	case EPtAdopt:
+		{
+		if (aMsg.SecureId().iId == KStdioServerSid)
+			return ETrue;
+		const TUint pid = ClientPid(aMsg);
+		CTty* const t = aServer.Tty(aMsg.Int0());
+		return pid && t && (aServer.TtyOf(pid) == t->iId || (t->iProc.Handle() && (TUint)t->iProc.Id() == pid));
+		}
+	case EPtKeep:
+	case EPtInterrupt:
+		return aMsg.SecureId().iId == KStdioServerSid;
+	default:
+		return EFalse;
+		}
+	}
+
 void CPheSession::ServiceL(const RMessage2& m)
 	{
 	CPheServer& srv = Srv();
 	TInt op = m.Function();
 	CTty* t = NULL;
+	if (!Allowed(m, srv))
+		{
+		m.Complete(KErrPermissionDenied);
+		return;
+		}
 	if (op != EPtNew && op != EPtList && op != EPtReadCancel && op != EPtConReadCancel && op != EPtTtyOf && op != EPtShells && op != EPtKeep && op != EPtInterrupt)
 		{
 		t = srv.Tty(m.Int0());

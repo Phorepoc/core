@@ -1,0 +1,18 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
+
+// phettysec.mmp -- the console server's access rules, seen by a program without rights (phettysec.cpp)
+#include <platform_paths.hrh>
+
+TARGET			phettysec.exe
+TARGETTYPE		exe
+UID				0x1000007a 0xE7015905
+CAPABILITY		None
+VENDORID		0
+
+SOURCEPATH		.
+SOURCE			phettysec.cpp pheclient.cpp
+
+APP_LAYER_SYSTEMINCLUDE
+LIBRARY			euser.lib
+EPOCSTACKSIZE	0x4000
