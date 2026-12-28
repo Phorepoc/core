@@ -58,6 +58,8 @@ public:
 	virtual void GroupPlacement(TInt aGroupId, const TSize& aAppSize, TInt aScale, const TPoint& aOrigin) = 0;
 	};
 
+const TRect* PhGroupPlace(const CWsWindowGroup* aGroup);		// GroupWin_nga.cpp
+
 void PhAnnounceGroup(CScreen* aScreen, CWsWindowGroup* aGroup)
 	{
 	if (PhLegacyAppMode() < 0 || !aScreen || !aGroup || !aGroup->Device())
@@ -72,7 +74,8 @@ void PhAnnounceGroup(CScreen* aScreen, CWsWindowGroup* aGroup)
 	const TSize screen = aScreen->SizeInPixels();
 	TInt scale = 1;
 	TPoint origin(0, 0);
-	if (app.iWidth > 0 && app.iHeight > 0 && app.iWidth <= screen.iWidth && app.iHeight <= screen.iHeight && app != screen)
+	// (a group with a place of its own, phewgplace.h, is a window: it stands there at its own size)
+	if (!PhGroupPlace(aGroup) && app.iWidth > 0 && app.iHeight > 0 && app.iWidth <= screen.iWidth && app.iHeight <= screen.iHeight && app != screen)
 		{
 		scale = Min(screen.iWidth / app.iWidth, screen.iHeight / app.iHeight);
 		origin = TPoint((screen.iWidth - app.iWidth * scale) / 2, (screen.iHeight - app.iHeight * scale) / 2);

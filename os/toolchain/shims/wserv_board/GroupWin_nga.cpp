@@ -108,6 +108,7 @@ TInt PhPlaceGroup(CWsWindowGroup& aGroup, const TRect& aRect)
 		if (err)
 			return err;
 		}
+	PhAnnounceGroup(aGroup.Screen(), &aGroup);		// not scaled to the screen while it has a place
 	// the render stage first: it moves the group as a whole, the windows inside keep their places in it
 	MWsWindowTreeObserver* const observer = aGroup.Screen() ? aGroup.Screen()->WindowTreeObserver() : NULL;
 	if (observer)
