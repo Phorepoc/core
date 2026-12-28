@@ -1,0 +1,16 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
+
+// phelibctest.mmp -- functions of the C library that ported programs rely on (see phelibctest.cpp)
+TARGET			phelibctest.exe
+TARGETTYPE		exe
+UID				0x1000007a 0xE70157AB
+CAPABILITY		NetworkServices
+VENDORID		0
+OS_LAYER_SYSTEMINCLUDE_SYMBIAN
+OS_LAYER_LIBC_SYSTEMINCLUDE
+SOURCEPATH		.
+SOURCE			phelibctest.cpp
+STATICLIBRARY	libcrt0.lib
+LIBRARY			libc.lib libpthread.lib euser.lib
+SMPSAFE

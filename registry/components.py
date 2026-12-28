@@ -94,7 +94,7 @@ BUILTIN = {
 _SFVG = "oss.FCL.sf.os.graphics/openvg/openvgrefimplementation/sfopenvg/group/"
 _OENV = "oss.FCL.sf.os.ossrv/genericopenlibs/openenvcore/"
 _PTHR = ("mutex.cpp", "condvar.cpp", "pthread_mutex_unlock.cpp", "pthread_mutex_trylock.cpp", "pthread_mutex_destroy.cpp",
-         "pthread_getspecific.cpp", "pthread_key_create.cpp", "pthread_key_delete.cpp")   # libpthread_board copies
+         "pthread_getspecific.cpp", "pthread_key_create.cpp", "pthread_key_delete.cpp", "pthread_once.cpp")   # libpthread_board copies
 _ALF = "oss.FCL.sf.mw.uiaccelerator/uiacceltk/hitchcock/"
 # ALF_LOG=1 phe component build -arch arm alfrenderstage alfappservercore alfdecoderserverclient_real: the release's own RDebug::Print logging
 # (alflogger.h _ALF_LOGGING) -- "CAlfRenderStage: ready to rock", connect/bridge steps; per-frame lines too, so first boots only
@@ -640,8 +640,8 @@ COMPONENTS = {
     # ftable.cpp + inc/sysif.h: OURS copies -- the fd table as a flat, pre-reserved array (the segmented one's unlocked
     "backend": dict(mmp=_OENV + "backend/group/backend.mmp", cdriver=True, allow_wsd=True, static_ctors=True, defs=["__SOFTFP="],
                     incs_first=["toolchain/shims/backend_board/inc"], arm_incs_first=True,   # (ftable.cpp needs its sysif.h on ARM too)
-                    drop=["ftable.cpp", "fdesc.cpp", "handlefms.cpp", "upipedesc.cpp", "uredirdesc.cpp", "usocket.cpp", "utilityfuns.cpp"], extra=["toolchain/shims/backend_board/ftable.cpp", "toolchain/shims/backend_board/utilityfuns.cpp", "toolchain/shims/backend_board/fdesc.cpp", "toolchain/shims/backend_board/upipedesc.cpp", "toolchain/shims/backend_board/uredirdesc.cpp",
-                           "toolchain/shims/backend_board/usocket.cpp", "toolchain/shims/backend_board/handlefms_ph.cpp"]),   # (fdesc.cpp: /dev/null = the null device, whose write() reports the bytes taken)
+                    drop=["ftable.cpp", "fdesc.cpp", "handlefms.cpp", "handlenms.cpp", "upipedesc.cpp", "uredirdesc.cpp", "usocket.cpp", "utilityfuns.cpp"], extra=["toolchain/shims/backend_board/ftable.cpp", "toolchain/shims/backend_board/utilityfuns.cpp", "toolchain/shims/backend_board/fdesc.cpp", "toolchain/shims/backend_board/upipedesc.cpp", "toolchain/shims/backend_board/uredirdesc.cpp",
+                           "toolchain/shims/backend_board/usocket.cpp", "toolchain/shims/backend_board/handlefms_ph.cpp", "toolchain/shims/backend_board/handlenms.cpp"]),   # (fdesc.cpp: /dev/null = the null device, whose write() reports the bytes taken)
     # mutex.cpp + condvar.cpp: OURS copies fixing the static-initializer race (_InitOnce / _staticCondInit read the state
     "libpthread": dict(mmp=_OENV + "libpthread/group/libpthread.mmp", cdriver=True, allow_wsd=True, static_ctors=True, defs=["__SOFTFP="],
                        # + lock-free pthread_getspecific (key nodes kept on delete, inserts published with a barrier)
@@ -688,16 +688,17 @@ COMPONENTS = {
                  # ucrt0.cpp: a command line's < / > redirections count only outside quotes (2010 cut every argument
                  # holding one: `zsh -c 'wc < f'` lost its redirection, awk '$1>2' its program)
                  # getnameinfo.c: takes the short IPv4 address that getsockname() and accept() return (ssh -L, libdbus)
-                 drop=["getenv.c", "getnameinfo.c", "ualloc.cpp", "ucrt0.cpp"],
+                 # clock_funcs.cpp: clock_gettime() gave microseconds since the year 0 as nanoseconds; CLOCK_MONOTONIC
+                 drop=["getenv.c", "getnameinfo.c", "ualloc.cpp", "ucrt0.cpp", "clock_funcs.cpp"],
                  extra=["toolchain/shims/libc_findenv/getenv.c", "toolchain/shims/libc_getnameinfo/getnameinfo.c", "toolchain/shims/libc_alloc8/ualloc.cpp",
-                        "toolchain/shims/libc_cmdline/ucrt0.cpp"],
-                 x32_drop=["jmp_marm.cia", "vfscanf.c", "getenv.c", "getnameinfo.c", "ualloc.cpp", "ucrt0.cpp"],
+                        "toolchain/shims/libc_cmdline/ucrt0.cpp", "toolchain/shims/libc_clock/clock_funcs.cpp"],
+                 x32_drop=["jmp_marm.cia", "vfscanf.c", "getenv.c", "getnameinfo.c", "ualloc.cpp", "ucrt0.cpp", "clock_funcs.cpp"],
                  x32_extra=["toolchain/x32/x64user/xu_setjmp.cpp",
                             "toolchain/x32/x64user/libc_vfscanf_x32.c",
                             "toolchain/shims/libc_findenv/getenv.c",
                             "toolchain/shims/libc_getnameinfo/getnameinfo.c",
                             "toolchain/shims/libc_alloc8/ualloc.cpp",
-                            "toolchain/shims/libc_cmdline/ucrt0.cpp"]),
+                            "toolchain/shims/libc_cmdline/ucrt0.cpp", "toolchain/shims/libc_clock/clock_funcs.cpp"]),
     # the comms/time client DLLs backend + libc import (thin RSessionBase clients: their servers
     # are absent, so Connect() fails cleanly instead of hitting a loud unimpl stub)
     "rpipe": dict(mmp="oss.FCL.sf.os.kernelhwsrv/kernel/eka/euser/rpipe.mmp"),
@@ -1301,6 +1302,7 @@ COMPONENTS = {
     "phealloctest": dict(mmp=os.path.join(OS_ROOT, "src/phealloctest/phealloctest.mmp")),   # allocator / fast-exec cost (perf 2026-10-26)
     "phedirtest": dict(mmp=os.path.join(OS_ROOT, "src/phedirtest/phedirtest.mmp"), test=True),   # the time to find a name in a folder of many files
     "phesocktest": dict(mmp=os.path.join(OS_ROOT, "src/phesocktest/phesocktest.mmp"), cdriver=True, test=True),   # non-blocking sockets of the C library to another device
+    "phelibctest": dict(mmp=os.path.join(OS_ROOT, "src/phelibctest/phelibctest.mmp"), cdriver=True, test=True, sis=True),   # clocks, pthread_once, thread stacks, IPv6 names of the C library
     "pheicontest": dict(mmp=os.path.join(OS_ROOT, "src/pheicontest/pheicontest.mmp"), test=True),   # pictures of a MIF file at given sizes; switches the "device has keys" property
     "sistestdll": dict(mmp=os.path.join(OS_ROOT, "src/sistest/sistestdll.mmp"), sis=True, allow_wsd=True),
     "sistest": dict(mmp=os.path.join(OS_ROOT, "src/sistest/sistest.mmp"), sis=True),

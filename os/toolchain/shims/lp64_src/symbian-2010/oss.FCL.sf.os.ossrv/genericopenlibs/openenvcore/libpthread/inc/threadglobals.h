@@ -141,7 +141,7 @@ typedef struct _sem_node
 
 
 // Thread default attributes
-#define DEFAULT_STACK_SIZE   0x2000
+#define DEFAULT_STACK_SIZE   0x10000  // (was 0x2000: software from other systems expects 128 KB and more; the 64-bit kernels double what is asked for)
 #define DEFAULT_DETACH_STATE PTHREAD_CREATE_JOINABLE
 
 #define THR_DISABLE_PTHREAD_TRACE 1
