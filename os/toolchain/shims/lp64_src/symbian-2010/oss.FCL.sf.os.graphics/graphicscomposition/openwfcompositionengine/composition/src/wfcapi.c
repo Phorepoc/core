@@ -137,9 +137,7 @@ static void WFC_Lock()
         xatexit(WFC_Cleanup);   // Use adaptation version of atexit
         xprintf("[nga] wfc: xatexit done\n");
     }
-    xprintf("[nga] wfc: lock\n");
     OWF_Mutex_Lock(&mutex);
-    xprintf("[nga] wfc: locked\n");
 }
 
 static void WFC_Unlock()

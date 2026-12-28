@@ -1346,7 +1346,9 @@ void CWsRedrawMsgWindow::DrawWindow()
 		{
 		screen->WindowElements().UnassignPlacedElements(*iRedrawRegion,*CliWin(),CPlaybackGc::Instance()->GcDrawingCount());
 		}
+#ifdef PH_DRAW_TRACE
 	RDebug::Printf("PH: redrawmsg DrawWindow grp=%d win=%d,%d-%d,%d hasElem=%d segments=%d", CliWin()->WinGroup() ? CliWin()->WinGroup()->Identifier() : -1, CliWin()->AbsRect().iTl.iX, CliWin()->AbsRect().iTl.iY, CliWin()->AbsRect().iBr.iX, CliWin()->AbsRect().iBr.iY, (TInt)HasElement(), iRedrawSegments.Count());
+#endif
 	// If valid commands have been stored, draw them.
 	if (iRedrawSegments.Count() > 0)
 		{

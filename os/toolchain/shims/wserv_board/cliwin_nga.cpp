@@ -904,8 +904,10 @@ void CWsClientWindow::SetVisible(TBool aState)
 
 void CWsClientWindow::CommandL(TInt aOpcode, const TAny *aCmdData)
 	{
+#ifdef PH_DRAW_TRACE
 	if (aOpcode==EWsWinOpSetBackgroundColor || aOpcode==EWsWinOpSetNoBackgroundColor || aOpcode==EWsWinOpSetTransparencyAlphaChannel || aOpcode==EWsWinOpSetTransparentRegion || aOpcode==EWsWinOpSetTransparencyPolicy || aOpcode==EWsWinOpSetBackgroundSurface || aOpcode==EWsWinOpSetSurfaceTransparency || aOpcode==EWsWinOpSetOrdinalPosition)
 		RDebug::Printf("PH: winop %d on window %d,%d-%d,%d colour %08x (bg=%d noBg=%d alphaCh=%d transReg=%d transPol=%d surf=%d surfTr=%d)", aOpcode, AbsRect().iTl.iX, AbsRect().iTl.iY, AbsRect().iBr.iX, AbsRect().iBr.iY, aOpcode == EWsWinOpSetBackgroundColor ? *(const TUint32*)aCmdData : 0u, (TInt)EWsWinOpSetBackgroundColor, (TInt)EWsWinOpSetNoBackgroundColor, (TInt)EWsWinOpSetTransparencyAlphaChannel, (TInt)EWsWinOpSetTransparentRegion, (TInt)EWsWinOpSetTransparencyPolicy, (TInt)EWsWinOpSetBackgroundSurface, (TInt)EWsWinOpSetSurfaceTransparency);
+#endif
 #ifdef _DEBUG
 	// Save root window for performing CheckTree at the end of this func.
 	// When aOpcode is EWsWinOpFree, this object would've been destroyed

@@ -1293,12 +1293,14 @@ void CPheCompStage::NodeCreated(const MWsWindowTreeNode& aNode, const MWsWindowT
 		const MWsWindow* w = aNode.Window();
 		if (g && w && !g->AddTop(aNode, w->AbsRect()))
 			RDebug::Printf("PH: [phecomp] group %d: no memory for top window %d, not tracked", g->iId, g->iTops + 1);
+#ifdef PH_DRAW_TRACE
 		if (g && w)
 			{
 			const TRect r = w->AbsRect();
 			RDebug::Printf("PH: [phecomp] group %d: top window %08x (%d,%d %dx%d)", g->iId, w->Handle(), r.iTl.iX, r.iTl.iY,
 						   r.Width(), r.Height());
 			}
+#endif
 		}
 	}
 
@@ -1393,8 +1395,10 @@ void CPheCompStage::NodeExtentChanged(const MWsWindowTreeNode& aNode, const TRec
 			g->iBounds = aRect;
 		else
 			g->iBounds.BoundingRect(aRect);
+#ifdef PH_DRAW_TRACE
 		RDebug::Printf("PH: [phecomp] group %d: top window at (%d,%d %dx%d)", g->iId, aRect.iTl.iX, aRect.iTl.iY, aRect.Width(),
 					   aRect.Height());
+#endif
 		}
 	}
 
@@ -1428,7 +1432,9 @@ void CPheCompStage::FlagChanged(const MWsWindowTreeNode& aNode, TFlags aFlag, TB
 		if (TGroup* ag = GroupOfTop(aNode, at))
 			{
 			ag->iTop[at].iAlpha = aNewValue;
+#ifdef PH_DRAW_TRACE
 			RDebug::Printf("PH: [phecomp] group %d: top window alpha %d", ag->iId, aNewValue);
+#endif
 			}
 		return;
 		}
@@ -1453,10 +1459,12 @@ void CPheCompStage::FlagChanged(const MWsWindowTreeNode& aNode, TFlags aFlag, TB
 		r.Move(-parent->AbsRect().iTl);
 		const_cast<MWsWindow*>(parent)->Invalidate(&r);
 		}
+#ifdef PH_DRAW_TRACE
 	const MWsWindowTreeNode* p = aNode.ParentNode();
 	if (p && p->NodeType() == MWsWindowTreeNode::EWinTreeNodeGroup)
 		if (TGroup* g = Group(p))
 			RDebug::Printf("PH: [phecomp] group %d: top window %s", g->iId, aNewValue ? "shown" : "hidden");
+#endif
 	}
 
 void CPheCompStage::ElementAdded(const MWsWindowTreeNode& aNode, const MWsElement&)

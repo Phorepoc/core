@@ -364,7 +364,7 @@ COMPONENTS = {
                                                                           "toolchain/shims/wserv_board/client_nga.cpp", "toolchain/shims/wserv_board/winbase_nga.cpp", "toolchain/shims/wserv_board/pointer_nga.cpp", "toolchain/shims/wserv_board/event_nga.cpp", "toolchain/shims/wserv_board/ph_wheel.cpp"]}
                          if os.environ.get("WSERV_DBG") == "1" else
                          {"drop": ["INIFILE.CPP", "CLIENT.CPP", "WINBASE.CPP", "POINTER.CPP", "EVENT.CPP", "DIRECT.CPP", "SCREEN.CPP", "GROUPWIN.CPP", "wnredraw.cpp", "redrawmsgwindow.cpp", "cliwin.cpp", "SCRDEV.CPP", "walkwindowtree.cpp", "ROOTWIN.CPP"], "extra": ["toolchain/shims/wserv_board/rootwin_nga.cpp", "toolchain/shims/wserv_board/GroupWin_nga.cpp", "toolchain/shims/wserv_board/Direct_nga.cpp", "toolchain/shims/wserv_board/screen_nga.cpp", "toolchain/shims/wserv_board/inifile_board.cpp", "toolchain/shims/wserv_board/client_nga.cpp", "toolchain/shims/wserv_board/winbase_nga.cpp", "toolchain/shims/wserv_board/pointer_nga.cpp", "toolchain/shims/wserv_board/event_nga.cpp", "toolchain/shims/wserv_board/ph_wheel.cpp", "toolchain/shims/wserv_board/wnredraw_nga.cpp", "toolchain/shims/wserv_board/redrawmsgwindow_nga.cpp", "toolchain/shims/wserv_board/cliwin_nga.cpp", "toolchain/shims/wserv_board/scrdev_nga.cpp", "toolchain/shims/wserv_board/walkwindowtree_nga.cpp"]}),
-                      defs=["PH_WS_NGA"] + (["LOG_WSERV_EVENTS"] if os.environ.get("WSERV_EVLOG") == "1" else []), libs=["centralrepository.lib"],
+                      defs=["PH_WS_NGA"] + (["LOG_WSERV_EVENTS"] if os.environ.get("WSERV_EVLOG") == "1" else []) + (["PH_DRAW_TRACE"] if os.environ.get("DRAW_TRACE") == "1" else []), libs=["centralrepository.lib"],
                       flags=["-I", os.path.join(OS_ROOT, "inc")] + (["-finput-charset=ISO-8859-1"] if os.environ.get("WSERV_EVLOG") == "1" else [])),   # (EVQUEUE.CPP's trace texts are Latin-1)
     # the NGA standard render stage: displayrenderstage -> libWFC (+ the fb/debugbar stages); replaces 2001b70b
     "wsstdplugin_nga": dict(mmp=f"{G}/windowing/windowserverplugins/openwfc/group/stdplugin.mmp", nga=True,
@@ -378,7 +378,7 @@ COMPONENTS = {
                                    "toolchain/shims/wsstdplugin_board/directgdigcwrapper_ph.cpp",	# the text cursor in two tones: visible on every background
                                    "toolchain/shims/wsstdplugin_board/rendertarget.cpp"]),
     # OURS: phecomp, the window compositor as a render stage (os/src/phecomp; BSD-2). wsini: PHECOMP=1 at ROM time puts it first in the chain
-    "phecomp": dict(mmp=os.path.join(OS_ROOT, "src/phecomp/phecomp.mmp"), nga=True),
+    "phecomp": dict(mmp=os.path.join(OS_ROOT, "src/phecomp/phecomp.mmp"), nga=True, defs=["PH_DRAW_TRACE"] if os.environ.get("DRAW_TRACE") == "1" else []),   # DRAW_TRACE=1: a log line per redraw and window change
     # OURS: R1 test client: switches the window server's screen mode and back; SSM_TEST=phemodetest
     "phemodetest": dict(mmp=os.path.join(OS_ROOT, "src/phemodetest/phemodetest.mmp"), test=True),
     # OURS: windows at places of their own (inc/phorepoc/phewgplace.h): a small desktop with Clock and Calculator, started as a UI shell

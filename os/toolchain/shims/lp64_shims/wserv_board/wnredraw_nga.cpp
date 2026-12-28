@@ -446,8 +446,10 @@ TInt CWsWindowRedraw::DrawBackgroundColor(const TRegion& aRegion, TBool	aDoFillC
 	
 	CPlaybackGc* playback = CPlaybackGc::Instance();
 	MWsGraphicsContext* gc = static_cast<MWsGraphicsContext*>(playback->ResolveObjectInterface(KMWsGraphicsContext));
+#ifdef PH_DRAW_TRACE
 	RDebug::Printf("PH: wnredraw   grp=%d", CliWin()->WinGroup() ? CliWin()->WinGroup()->Identifier() : -1);
 	RDebug::Printf("PH: wnredraw DrawBackgroundColor win=%d,%d-%d,%d fillwin=%d,%d-%d,%d hole=%d,%d-%d,%d back=%08x hasElem=%d doFill=%d", CliWin()->AbsRect().iTl.iX, CliWin()->AbsRect().iTl.iY, CliWin()->AbsRect().iBr.iX, CliWin()->AbsRect().iBr.iY, winAbs.iTl.iX, winAbs.iTl.iY, winAbs.iBr.iX, winAbs.iBr.iY, surfaceAbs.iTl.iX, surfaceAbs.iTl.iY, surfaceAbs.iBr.iX, surfaceAbs.iBr.iY, (TInt)BackColor().Internal(), (TInt)HasElement(), (TInt)aDoFillColor);
+#endif
 	gc->SetClippingRegion(aRegion);
 	gc->SetBrushStyle(MWsGraphicsContext::ESolidBrush);
 	gc->SetPenStyle(MWsGraphicsContext::ENullPen);
@@ -549,7 +551,9 @@ void CWsWindowRedraw::SetDsaElementL()
 	sc.SetExtent(extentOut.Size());
 	sc.SetViewport(extentInDSA);
 
+#ifdef PH_DRAW_TRACE
 	RDebug::Printf("PH: wnredraw SetDsaElementL extent=%d,%d-%d,%d", extentOut.iTl.iX, extentOut.iTl.iY, extentOut.iBr.iX, extentOut.iBr.iY);
+#endif
 	SetBackgroundSurfaceL(sc, ETrue, ETrue);
 	}
 
