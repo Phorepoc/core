@@ -99,10 +99,10 @@ extern "C" int phe_bin_access(const char* aPath, int aMode)
 // only when the ROM changes (C:\bin\.rom holds the image's build-record stamp); stale entries of ours (empty) go, nothing else.
 static const char* const KBinNames[] = {
 	"awk", "base64", "basename", "cal", "cat", "chmod", "cksum", "clear", "cmp", "cols",
-	"comm", "cp", "cut", "date", "dd", "df", "diff", "dirname", "du", "echo",
+	"comm", "cp", "cut", "date", "dd", "df", "diff", "dirname", "dmesg", "du", "echo",
 	"ed", "env", "expand", "expr", "false", "file", "find", "fold", "free", "grep",
 	"gunzip", "gzip", "head", "hexdump", "hostname", "ifconfig", "join", "kill", "less", "ln", "logname",
-	"ls", "md5sum", "mkdir", "mktemp", "more", "mount", "mv", "nl", "nslookup", "od", "paste",
+	"ls", "md5sum", "mkdir", "mktemp", "more", "mount", "mv", "nl", "nproc", "nslookup", "od", "paste",
 	"ping", "printenv", "printf", "ps", "pwd", "readlink", "reboot", "rev", "rm", "rmdir", "sed",
 	"seq", "settime", "sha1sum", "sha256sum", "sha512sum", "sleep", "sort", "split", "sponge", "ssh",
 	"stat", "strings", "sync", "tail", "tar", "tee", "telnet", "test", "time", "top", "touch",
