@@ -1937,7 +1937,7 @@ TInt E32Image::Construct(RImageFinder& aFinder)
 	if(iHeader->iExportDirOffset)
 		iExportDirLoad = iExportDir;		// only set this if not already loaded
 
-	// PHOREPOC SoP64 (sop64.md S4): a 32-bit ARM E32Image ('EPOC', not P64) runs as a 32-bit process: its code segment
+	// PHOREPOC SoP64: a 32-bit ARM E32Image ('EPOC', not P64) runs as a 32-bit process: its code segment
 	// carries KCodeSegAttSop64 (kern_priv.h), which the kernel turns into DProcess::ESop64 for an EXE. Its 32-bit
 	// relocations already land in the low-4 GB view: they are computed in TUint32, so run address 4 GB + x -> x.
 	if (!P64Image(*this) && iHeader->iSignature == 0x434f5045u)

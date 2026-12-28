@@ -1,7 +1,7 @@
 // Copyright The Phorepoc Authors
 // SPDX-License-Identifier: BSD-2-Clause
 //
-// phewinreg.h -- the window registry (hildon-port.md C4): every application's GDK/Clutter backend registers its top-level
+// phewinreg.h -- the window registry: every application's GDK/Clutter backend registers its top-level
 // windows here with the metadata a compositor needs (what libmatchbox2 reads from X window properties: type, title,
 // transient-for, geometry, state) and publishes its front bitmap (an FBSERV CFbsBitmap handle, shareable between
 // processes); the frame process lists them and waits for changes, then imports each bitmap as a texture. The registry
@@ -40,13 +40,13 @@ public:
 	TInt iBitmap;				// the front bitmap's FBSERV handle (CFbsBitmap::Handle()), 0 = no content yet
 	TUint iContentSerial;		// counts content updates (the registry increments it)
 	TRect iDamage;				// the area of the last content update, in window coordinates
-	TInt iGpuToken;				// the front texture's SVGA share token (EGL_SYMBIAN_SVGA_SHARE_PH, hildon-port.md 7.47), 0 = bitmap only
+	TInt iGpuToken;				// the front texture's SVGA share token (EGL_SYMBIAN_SVGA_SHARE_PH), 0 = bitmap only
 	TInt iSubscribers;			// frame sessions that subscribed to this window's content (the registry fills it)
 	TInt iComposited;			// ... of them, those that composite it: the owner keeps the window off the window server's screen
 	TBuf<64> iTitle;
 	};
 
-// Subscribe() modes (hildon-port.md 7.48)
+// Subscribe() modes
 enum TPheWinSubscription { EPheWinUnsubscribe = 0, EPheWinWatch = 1, EPheWinComposite = 2 };
 typedef TPckgBuf<TPheWinInfo> TPheWinInfoPckg;
 
@@ -56,7 +56,7 @@ enum TPheWinRegOp { EPheWinRegister, EPheWinUpdate, EPheWinContent, EPheWinRemov
 	EPheWinSetAppUid, EPheWinAppUid, EPheWinRaiseApp, EPheWinApps, EPheWinOpen,
 	EPheWinContentNext, EPheWinContentNextCancel };
 
-// a frame's decoration actions, sent back to the window's owner (hildon-port.md 7.53)
+// a frame's decoration actions, sent back to the window's owner
 enum TPheWinAction { EPheWinActClose = 1, EPheWinActMinimise = 2, EPheWinActMaximise = 3, EPheWinActFocus = 4, EPheWinActRaise = 5 };
 // actions that only the registry queues, never Action(): EPheWinActResize (a frame's Resize; the owner reads the rect with Hints),
 // EPheWinActPing (a frame's Ping; the owner answers with Pong)
@@ -79,7 +79,7 @@ public:
 	};
 typedef TPckgBuf<TPheWinPointer> TPheWinPointerPckg;
 
-// per-window data beside TPheWinInfo (hildon-port.md C5 items 4 and 5): the owner's size hints and icon, the frame's last
+// per-window data beside TPheWinInfo: the owner's size hints and icon, the frame's last
 // geometry request, and the ping state. The owner sets the hints part (SetHints); the registry fills the rest
 class TPheWinHints
 	{
@@ -93,14 +93,14 @@ public:
 	TRect iRequested;			// registry: the frame's last Resize request (empty = none since the owner set its hints)
 	TInt iPingPending;			// registry: pings the owner has not answered yet
 	TInt iPingAgeMs;			// registry: ms since the oldest unanswered ping (0 when none): a frame shows "not responding" past its limit
-	TInt iIconMask;				// owner: an FBSERV handle of the icon's mask (EGray256), 0 = none (hildon-port.md 7.51.23)
+	TInt iIconMask;				// owner: an FBSERV handle of the icon's mask (EGray256), 0 = none
 	TUint iFlags;				// owner: EPheWinHint... flags
 	};
 typedef TPckgBuf<TPheWinHints> TPheWinHintsPckg;
 // TPheWinHints::iFlags: the window cannot be closed (screen 0, the phone screen: a close ends the app in front, the screen stays)
 enum { EPheWinHintPermanent = 1 };
 
-// one launchable classic app (RPheWinReg::Apps, hildon-port.md 7.51.23): AppArc's list minus hidden and non-classic apps
+// one launchable classic app (RPheWinReg::Apps): AppArc's list minus hidden and non-classic apps
 class TPheWinApp
 	{
 public:

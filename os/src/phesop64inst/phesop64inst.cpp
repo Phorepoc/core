@@ -1,7 +1,7 @@
 // Copyright The Phorepoc Authors
 // SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
 
-// phesop64inst.cpp -- OURS (SoP64, docs/phorepoc/sop64.md): installs the image's 32-bit payload at boot.
+// phesop64inst.cpp -- OURS (SoP64): installs the image's 32-bit payload at boot.
 //
 // The image carries 32-bit ARM binaries as plain ROM data under z:\sop64\ (rombuild would turn files under sys\bin
 // into 64-bit XIP images). A 32-bit process loads its DLLs from \sys\bin32\ and its EXE from \sys\bin\ (sf_lepoc.cpp),

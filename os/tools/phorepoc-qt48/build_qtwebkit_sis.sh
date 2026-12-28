@@ -15,7 +15,7 @@
 #              Source/WebKit/qt/symbian/eabi/QtWebKitu.def ordinals    (PHOREPOC_QT48=1 ARM_VFP=1)
 #   sis        <build>/qt48/qtwebkit-4.8.1.sis
 #
-# First-step configuration (recorded in docs/phorepoc/qt48-build.md): JavaScriptCore runs as an interpreter (JIT, YARR JIT and
+# First-step configuration: JavaScriptCore runs as an interpreter (JIT, YARR JIT and
 # the assembler are off); no exceptions (QT_NO_EXCEPTIONS, as for Qt itself); video/WebGL/web audio are off as in the mmp.
 set -eu
 HERE="$(cd "$(dirname "$0")" && pwd)"

@@ -536,7 +536,7 @@ void TWindowServerEvent::SendScreenDeviceChangedEvents(CScreen* aScreen)
 	TInt phNotified = 0, phSkipped = 0;
 	while((qPtr=iter++)!=NULL)
 		{
-		// R1 (etesian-port.md section 29): with per-client modes a window group hears of a mode change only when ITS mode is the one that is now
+		// R1: with per-client modes a window group hears of a mode change only when ITS mode is the one that is now
 		// current (the client that asked for it, and the legacy ones when the server returns to their mode): the others keep the layout they have
 		if (PhLegacyAppMode() >= 0)
 			{

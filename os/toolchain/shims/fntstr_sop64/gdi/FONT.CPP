@@ -1258,7 +1258,7 @@ EXPORT_C TInt CFont::DoExtendedFunction(TUid aFunctionId, TAny* /* aParam */) co
 	}
 
 #if defined(__SOP64_LP64_SHARED__)
-// PHOREPOC SoP64 (OURS; docs/phorepoc/sop64.md S8): the 64-bit image's 32-bit library set. A CBitmapFont in the LP64
+// PHOREPOC SoP64 (OURS): the 64-bit image's 32-bit library set. A CBitmapFont in the LP64
 // FBSERV's shared heap (CFbsFont::Address()) carries the server's 64-bit vptr: a call through it goes to a truncated
 // 64-bit fntstr.dll address. 32-bit code lies below 0x80000000, so a vptr word at or above it marks such a font, and
 // these wrappers call this process's 32-bit fntstr.dll (built with the LP64 layout) by its CBitmapFont::Do* exports.

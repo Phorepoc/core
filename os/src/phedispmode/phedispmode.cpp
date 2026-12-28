@@ -1,7 +1,7 @@
 // Copyright The Phorepoc Authors
 // SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
 
-// phedispmode.cpp -- OURS: the display-mode follower of the PC image (dynamic resolution, x86-64-port.md X4.139, hildon-port.md 7.39).
+// phedispmode.cpp -- OURS: the display-mode follower of the PC image (dynamic resolution).
 //
 // The PC display HAL (DYNRES=1) changes its active size when the host window is resized (VMMDev) or a client asks (HAL 0x7102).
 // Non-NGA WSERV learns a new size only from a client: a screen mode's attributes and SetScreenMode (CScreen::doSetScreenMode sends

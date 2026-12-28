@@ -32,7 +32,7 @@
 #include "akncapserverdiscreetpopuphandler.h"
 #include <u32std.h>	// PHOREPOC SoP64: KProcessFlagSop64
 #include "AknLayoutConfigInternal.h"
-// PHOREPOC SoP64 (docs/phorepoc/sop64.md S8): a 32-bit avkon unpacks the layout config with the ILP32 SAknLayoutConfig
+// PHOREPOC SoP64: a 32-bit avkon unpacks the layout config with the ILP32 SAknLayoutConfig
 // (two pointer fields = 4 bytes each: a 16-byte header; the screen-mode / hardware-state arrays have no pointers) and
 // panics AVKON 75 (EAknPanicLayoutConfigUnpackFail) on the LP64 one. The header is rebuilt with the packed offsets.
 const TInt KSop64LayoutConfigHeader = 16;

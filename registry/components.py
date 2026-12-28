@@ -98,7 +98,7 @@ _PTHR = ("mutex.cpp", "condvar.cpp", "pthread_mutex_unlock.cpp", "pthread_mutex_
 _ALF = "oss.FCL.sf.mw.uiaccelerator/uiacceltk/hitchcock/"
 # ALF_LOG=1 phe component build -arch arm alfrenderstage alfappservercore alfdecoderserverclient_real: the release's own RDebug::Print logging
 # (alflogger.h _ALF_LOGGING) -- "CAlfRenderStage: ready to rock", connect/bridge steps; per-frame lines too, so first boots only
-# OURS SoP64 (docs/phorepoc/sop64.md S8): SOP64_LP64_SHARED=1 builds the 32-bit font/bitmap client libraries with
+# OURS SoP64: SOP64_LP64_SHARED=1 builds the 32-bit font/bitmap client libraries with
 # the LP64 FBSERV's shared-heap layout (pointer members in 8-byte slots: toolchain/shims/fntstr_sop64) -- the bin32 set
 _SOP64SH = (dict(incs_first=["toolchain/shims/fntstr_sop64", "toolchain/shims/fntstr_sop64/uc"], arm_incs_first=True,
                  defs=["__SOP64_LP64_SHARED__"]) if os.environ.get("SOP64_LP64_SHARED") == "1" else {})
@@ -378,7 +378,7 @@ COMPONENTS = {
                                    "toolchain/shims/wsstdplugin_board/rendertarget.cpp"]),
     # OURS: phecomp, the window compositor as a render stage (os/src/phecomp; BSD-2). wsini: PHECOMP=1 at ROM time puts it first in the chain
     "phecomp": dict(mmp=os.path.join(OS_ROOT, "src/phecomp/phecomp.mmp"), nga=True),
-    # OURS: R1 test client (etesian-port.md section 29): switches the window server's screen mode and back; SSM_TEST=phemodetest
+    # OURS: R1 test client: switches the window server's screen mode and back; SSM_TEST=phemodetest
     "phemodetest": dict(mmp=os.path.join(OS_ROOT, "src/phemodetest/phemodetest.mmp"), test=True),
     # OURS: windows at places of their own (inc/phorepoc/phewgplace.h): a small desktop with Clock and Calculator, started as a UI shell
     "phewgplacetest": dict(mmp=os.path.join(OS_ROOT, "src/phewgplacetest/phewgplacetest.mmp"), test=True, sis=True),
@@ -409,7 +409,7 @@ COMPONENTS = {
                        package_only=True),
     # OURS: load probe (RLibrary pheeh.dll + RProcess phecxxtest.exe, results printed); SSM_TEST=phestarttest
     "phestarttest": dict(mmp=os.path.join(OS_ROOT, "src/phestarttest/phestarttest.mmp"), test=True),
-    # OURS: the composition benchmark navigation, in the guest (composition.md round 38: VMware has no host key injection); SSM_TEST=phenav
+    # OURS: the composition benchmark navigation, in the guest (VMware has no host key injection); SSM_TEST=phenav
     "phenav": dict(mmp=os.path.join(OS_ROOT, "src/phenav/phenav.mmp"), test=True),
     # "keyrouter.dll" (wsini KEYROUTERPLUGIN overrides) and LEAVES without it -- the NGA boot's EWsPanicFailedToInitialise
     "keyrouter": dict(mmp=f"{G}/windowing/windowserverplugins/keyeventrouting/group/keyeventrouting.mmp", nga=True,

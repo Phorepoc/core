@@ -1,7 +1,7 @@
 // Copyright The Phorepoc Authors
 // SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
 
-// phenav.cpp -- OURS: the nav.sh sequence (composition.md rounds 34-38) from inside the guest. After a settle delay it runs the phases idle,
+// phenav.cpp -- OURS: the nav.sh sequence from inside the guest. After a settle delay it runs the phases idle,
 // menu, switch, launch, idle2 with the keys the PC keyboard driver produces for nav.sh's scancodes (F10 = the Menu key EStdKeyApplication0,
 // F7/F6 = the softkeys, the grey arrows), and logs "PH: [nav] <phase> begin/end" so a host script cuts the serial log per phase.
 #include <e32std.h>

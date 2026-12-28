@@ -32,7 +32,7 @@
 #include "panics.h"
 #include "inifile.h"
 
-// R1 (etesian-port.md section 29): per-client screen modes. wsini LEGACY_APPMODE <n>: every client sees screen mode n as its current mode (the legacy S60
+// R1: per-client screen modes. wsini LEGACY_APPMODE <n>: every client sees screen mode n as its current mode (the legacy S60
 // mode its layout packs exist for) until it asks for another one itself, and is told of a screen mode change only when its own mode is the one that
 // changed (event_nga.cpp SendScreenDeviceChangedEvents). Without the key nothing changes: a client's current mode is the server's.
 TInt PhLegacyAppMode()
@@ -48,7 +48,7 @@ TInt PhLegacyAppMode()
 	return legacy;
 	}
 
-// R2 / W3 (etesian-port.md section 29): per-group scale and placement. A group whose screen device (its app screen mode, R1) is smaller than the
+// R2 / W3: per-group scale and placement. A group whose screen device (its app screen mode, R1) is smaller than the
 // screen is shown scaled: the integer scale that fits, centred. The window server announces it to the render stage (MPheGroupPlacement), which
 // draws the group that way (W4) and maps the pointer back (W5). With LEGACY_APPMODE unset every group is placed 1:1 and nothing is announced.
 class MPheGroupPlacement

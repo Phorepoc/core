@@ -66,7 +66,7 @@ COMPONENTS = {
 }
 
 # Q2: QtScript (JavaScriptCore) + QtDeclarative (Qt Quick 1) -- the mmps qmake generated (qconfig.h edited to drop
-# QT_NO_SCRIPT/QT_NO_DECLARATIVE/QT_NO_XMLPATTERNS, see qt48-build.md Q2)
+# QT_NO_SCRIPT/QT_NO_DECLARATIVE/QT_NO_XMLPATTERNS)
 COMPONENTS.update({
     "qt48_script": _dll("script", "QtScript_dll.mmp", "QtScript.dll", "QtScriptu.def", noinc=["stl-off"],
                         flags=["-I" + os.path.join(OS_ROOT, "tools", "phorepoc-qt48", "shims"),

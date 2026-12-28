@@ -1,7 +1,7 @@
 // Copyright The Phorepoc Authors
 // SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
 
-// phenav: the composition benchmark's navigation, driven from inside the guest (docs/phorepoc/composition.md round 38), so hosts without
+// phenav: the composition benchmark's navigation, driven from inside the guest, so hosts without
 // key injection (VMware Workstation) measure the same sequence as the host-side nav.sh. Started by SSM at boot (-O ssm-test=phenav).
 TARGET			phenav.exe
 TARGETTYPE		exe

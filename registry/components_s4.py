@@ -36,7 +36,7 @@ def _qt(module: str, mmp: str, flags=(), **kw) -> dict:
 
 
 # Qt on this board: no ARMv6 atomics (qatomic_symbian.cpp -> __e32_atomic_*, SYMBIAN_E32_ATOMIC_API), no C++
-# exceptions (QT_NO_EXCEPTIONS; the Symbian leave/throw bridges are the open question, symbian4-build.md s.6)
+# exceptions (QT_NO_EXCEPTIONS; the Symbian leave/throw bridges are the open question)
 _QTDEFS = ["SYMBIAN_E32_ATOMIC_API", "QT_NO_EXCEPTIONS", "__declspec(x)="]
 # force-included after the variant .hrh: the S^4-only WSERV features our S^3 WSERV lacks (s4_undefs.h)
 _S4UNDEFS = ["-include", os.path.join(OS_ROOT, "toolchain", "shims", "qt_cxxstd", "s4_undefs.h")]

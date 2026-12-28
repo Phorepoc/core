@@ -1,7 +1,7 @@
 // Copyright The Phorepoc Authors
 // SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
 
-// phemodetest.cpp -- OURS: the R1 test client of the per-client screen mode (etesian-port.md section 29).
+// phemodetest.cpp -- OURS: the R1 test client of the per-client screen mode.
 // After the system is up it lists the window server's screen modes, switches the GLOBAL mode to the last one (the test image's wsini names a
 // mode no Avkon layout pack has a size for), and a while later back to the first. What it proves is in the logs of the OTHER clients: with
 // the stock server every Avkon client re-lays out at the odd size and the servers panic CdlEng 7; with per-client modes (wsini LEGACY_APPMODE)

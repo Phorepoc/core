@@ -17,7 +17,7 @@
 #include <f32file.h>
 
 // An install is something the user asked for: while it runs (the Hildon theme package takes minutes under QEMU) the phone must
-// not drift into the screensaver's display off, or the app started next comes up on a dark screen (hildon-port.md 7.93).
+// not drift into the screensaver's display off, or the app started next comes up on a dark screen.
 // A small thread resets the user inactivity timer every few seconds until the install returns, and once more after it.
 static volatile TBool gInstalling;
 static TInt KeepAwake(TAny*)
