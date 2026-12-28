@@ -513,7 +513,25 @@ void CHuiCanvasVisual::Draw(CHuiGc& aGc) const
         Effectable()->EffectSetOpacityAdditive(0.0f, ETrue);
         
         // PrepareDraw will update iEffectOpacity to correct opacity for this effect frame        
-        if(Effect()->PrepareDrawL(aGc, area))
+        // OURS: the effect draws only what is on the display, and asks the graphics context for that. An enlarged group and its windows are in their program's
+        // units here, so the display is given to it in them (the graphics context's clip region goes with its display area, so it is put back too)
+        CHuiVisual* const zoomed = (Flags() & KPhVisualFlagZoom) ? const_cast<CHuiCanvasVisual*>(this) : PhZoomRoot<CHuiVisual>(this);
+        const TRect display = aGc.DisplayArea();
+        if (zoomed)
+            {
+            const TReal32 scale = zoomed->Transformation().Step(1).iParams[EHuiTransformParamScaleX].Now();
+            const THuiRealPoint at = zoomed->DisplayRect().iTl;
+            aGc.PushClip();
+            aGc.SetDisplayArea(TRect((TInt)(at.iX + (display.iTl.iX - at.iX) / scale) - 1, (TInt)(at.iY + (display.iTl.iY - at.iY) / scale) - 1,
+                                     (TInt)(at.iX + (display.iBr.iX - at.iX) / scale) + 1, (TInt)(at.iY + (display.iBr.iY - at.iY) / scale) + 1));
+            }
+        const TBool prepared = Effect()->PrepareDrawL(aGc, area);
+        if (zoomed)
+            {
+            aGc.SetDisplayArea(display);
+            aGc.PopClip();
+            }
+        if(prepared)
             {
 			// let's still check if effect is making visual fully transparent
             if(!CanSkipDrawing())
