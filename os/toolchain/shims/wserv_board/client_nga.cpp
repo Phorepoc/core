@@ -1910,6 +1910,22 @@ void CWsClient::SetResponseHandle(RHandleBase* aHandle)
 	iResponseHandle = aHandle;
 	}
 
+// OURS (2026-12-28): RWsSession::Finish() without holding up the server. The 2010 one waits in DoRedrawNow() with a scheduler that serves the redraw
+// only. ALFRED draws in answer to that redraw, and when it needs an answer of this server for it (a surface registered for its first picture), each
+// waited for the other for ever. The client's message is completed when the picture is done; the client waits as long as before.
+class CPhFinish : public CBase, public MWsAnimationScheduler::MScreenUpdateObserver
+	{
+public:
+	CPhFinish(const RMessage2& aMessage) : iMessage(aMessage) {}
+	void ScreenUpdateComplete(TInt)
+		{
+		iMessage.Complete(KErrNone);
+		delete this;
+		}
+private:
+	RMessagePtr2 iMessage;
+	};
+
 void CWsClient::DoServiceL(const RMessage2& aMessage, TBool& aCompleteRequest)	// (step #2)
 	{
 	if (aMessage.IsNull())
@@ -1958,7 +1974,16 @@ void CWsClient::DoServiceL(const RMessage2& aMessage, TBool& aCompleteRequest)	/
 		}
 		break;
 	case EWservMessFinish:
-		Screen()->DoRedrawNow();
+		{
+		CPhFinish* const finish = new CPhFinish(aMessage);
+		if (finish)
+			{
+			aCompleteRequest = EFalse;
+			CWsTop::WindowServer()->AnimationScheduler()->DoRedrawNow(*Screen(), *finish);		// (may be done, and finish gone, at once)
+			}
+		else
+			Screen()->DoRedrawNow();
+		}
 		break;
 	default:
 		if (function&EWservMessAsynchronousService)
