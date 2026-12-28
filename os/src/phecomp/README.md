@@ -58,9 +58,6 @@ Seen as a side effect: windows drawn with an alpha channel over others (the Note
 middle softkey clock) come out right in compose mode, while the standard NGA chain without `CHANGETRACKING` draws them white
 or black.
 
-## Next
+## Identifiers and licence
 
-MWsScene elements instead of the per-frame copy; z-order for overlays (the task switcher draws under the tiles); then the
-window manager (`phewm`: placement, stacking, decorations).
-
-UIDs: DLL 0xE7017C00, implementation 0xE7017C01. Licence: BSD-2-Clause (the three 2010 plug-in sources it builds: EPL-1.0).
+DLL 0xE7017C00, implementation 0xE7017C01. Licence: BSD-2-Clause (the three 2010 plug-in sources it builds: EPL-1.0).
