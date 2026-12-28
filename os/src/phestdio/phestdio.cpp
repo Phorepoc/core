@@ -112,13 +112,22 @@ class CKeyReader : public CActive
 	{
 public:
 	CKeyReader(CStdioSession& aOwner) : CActive(EPriorityStandard), iOwner(aOwner) { CActiveScheduler::Add(this); }
-	~CKeyReader() { Cancel(); }
-	void Start(RPheTty& aTty, TInt aId) { iTty = &aTty; aTty.ConRead(aId, iKey, iStatus); SetActive(); }
+	~CKeyReader() { Cancel(); iTimer.Close(); }
+	void Start(RPheTty& aTty, TInt aId) { iTty = &aTty; iId = aId; iWaits = EFalse; aTty.ConRead(aId, iKey, iStatus); SetActive(); }
 private:
 	void RunL();
-	void DoCancel() { iTty->ConReadCancel(); }
+	void DoCancel()
+		{
+		if (iWaits)
+			iTimer.Cancel();
+		else
+			iTty->ConReadCancel(iId);
+		}
 	CStdioSession& iOwner;
 	RPheTty* iTty;
+	TInt iId;
+	RTimer iTimer;
+	TBool iWaits;               // another program still reads this tty: asks again shortly
 	TPheKeyBuf iKey;
 	};
 
@@ -195,6 +204,20 @@ CSession2* CStdioServer::NewSessionL(const TVersion& /*aVersion*/, const RMessag
 
 void CKeyReader::RunL()
 	{
+	if (iWaits)
+		{
+		Start(*iTty, iId);
+		return;
+		}
+	// The tty has one reader at a time. A program that was ended while it read is one until its session is gone, and the
+	// shell reads again before that: this is not the end of the input.
+	if (iStatus == KErrInUse && (iTimer.Handle() || iTimer.CreateLocal() == KErrNone))
+		{
+		iWaits = ETrue;
+		iTimer.After(iStatus, 20000);
+		SetActive();
+		return;
+		}
 	iOwner.KeyL(iStatus.Int(), iKey());
 	}
 
@@ -322,12 +345,11 @@ void CStdioSession::KeyL(TInt aStatus, const TPheKey& aKey)
 	else if (c == 3)                         // Ctrl-C: the end of the program; a shell gets an empty line, which gives a new prompt
 		{
 		iLine.Zero();
-		if (Srv().Tty().Interrupt(iPid) != KErrNone)
-			{
-			Echo(_L8("^C\r\n"));
-			iReady.Append(_L8("\n"));
-			DeliverRead();
-			}
+		if (Srv().Tty().Interrupt(iPid) == KErrNone)
+			return;                      // it has ended: no more keys for it
+		Echo(_L8("^C\r\n"));
+		iReady.Append(_L8("\n"));
+		DeliverRead();
 		}
 	else if (c == 4)                         // Ctrl-D: end of file (after the current line, if any)
 		{

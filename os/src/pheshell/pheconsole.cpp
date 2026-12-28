@@ -193,7 +193,7 @@ void CPheConsole::Read(TRequestStatus& aStatus)
 
 void CPheConsole::ReadCancel()
 	{
-	iTty.ConReadCancel();
+	iTty.ConReadCancel(iId);
 	}
 
 TPoint CPheConsole::CursorPos() const { return TPoint(iX, iY); }

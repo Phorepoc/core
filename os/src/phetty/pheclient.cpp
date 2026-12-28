@@ -85,8 +85,8 @@ TInt RPheTty::ConWrite(TInt aId, const TDesC8& aBytes)
 void RPheTty::ConRead(TInt aId, TPheKeyBuf& aKey, TRequestStatus& aStatus)
 	{ SendReceive(EPtConRead, TIpcArgs(aId, &aKey), aStatus); }
 
-void RPheTty::ConReadCancel()
-	{ SendReceive(EPtConReadCancel); }
+void RPheTty::ConReadCancel(TInt aId)
+	{ SendReceive(EPtConReadCancel, TIpcArgs(aId)); }
 
 TInt RPheTty::ConSize(TInt aId)
 	{ return SendReceive(EPtConSize, TIpcArgs(aId)); }

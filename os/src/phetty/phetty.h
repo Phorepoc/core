@@ -39,7 +39,7 @@ enum TPheTtyOp
 	EPtReadCancel,   // cancels this session's pending EPtRead
 	EPtConWrite,     // (console side) a0 id, a1 des8 (read) ANSI bytes -> cols<<16 | rows
 	EPtConRead,      // (console side, async) a0 id, a1 TPckg<TPheKey> (write)
-	EPtConReadCancel,
+	EPtConReadCancel, // a0 id: this session's pending EPtConRead on that tty
 	EPtConSize,      // a0 id -> cols<<16 | rows
 	EPtConTitle,     // a0 id, a1 des16 (read)
 	EPtShellState,   // a0 id -> 0 = dead, 1 = running, 2 = running and restarted at least once, 3 = no shell (EPheShellNone)
@@ -88,7 +88,7 @@ public:
 	void ReadCancel();
 	TInt ConWrite(TInt aId, const TDesC8& aBytes);
 	void ConRead(TInt aId, TPheKeyBuf& aKey, TRequestStatus& aStatus);
-	void ConReadCancel();
+	void ConReadCancel(TInt aId);
 	TInt ConSize(TInt aId);
 	TInt ConTitle(TInt aId, const TDesC& aTitle);
 	TInt ShellState(TInt aId);

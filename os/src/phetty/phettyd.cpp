@@ -810,15 +810,14 @@ void CPheSession::ServiceL(const RMessage2& m)
 		t->ConRead(m, this);
 		break;
 	case EPtConReadCancel:
-		for (TInt i = 1; i <= KPheTtyMax; i++)
+		{
+		CTty* const x = srv.Tty(m.Int0());	// (one tty only: the stdio server reads several with one session)
+		if (x && x->iConPending && x->iConOwner == this)
 			{
-			CTty* x = srv.Tty(i);
-			if (x && x->iConPending && x->iConOwner == this)
-				{
-				x->iConPending = EFalse;
-				x->iConMsg.Complete(KErrCancel);
-				}
+			x->iConPending = EFalse;
+			x->iConMsg.Complete(KErrCancel);
 			}
+		}
 		m.Complete(KErrNone);
 		break;
 	case EPtConSize:
