@@ -24,6 +24,7 @@
 #include "alfdecoderserverclient.h"
 #include "alfstreamerconsts.h"
 #include <graphics/wselement.h>
+#include <graphics/wsgraphicdrawerinterface.h>
 #include <hal.h>
 #include "openwfcwrapper.h"
 #include "panic.h"
@@ -40,6 +41,9 @@
 #include "alflogger.h"
 #include <phorepoc/phewgzoom.h>      // OURS
 void PhElementZoom(CElementWrapper& aElement, const TPhZoom* aZoom);    // elementwrapper.cpp
+
+static MWsScreenRedraw* gPhRedraw;       // OURS: the window server's redraw, from the factory
+void PhSetScreenRedraw(MWsScreenRedraw* aRedraw) { gPhRedraw = aRedraw; }
 
 CDisplayRenderStage* CDisplayRenderStage::NewL(MWsGraphicDrawerEnvironment* aEnv,MWsScreen* aScreen, TInt aScreenNumber)
     {
@@ -360,6 +364,10 @@ void CDisplayRenderStage::DestroySceneElement(MWsElement* aElement)
     if (iTargetElement && static_cast<MWsElement*>(iTargetElement) == aElement)
         iTargetElement = NULL;			// (no flush: the element is going)
     iOpenWfcWrapper->DestroyElement(aElement);
+    //OURS: a picture is needed to take it off the display. The window server draws one only when a window has something new to show, and what was behind
+    //the element often has not: the last picture of an ended program stayed.
+    if (gPhRedraw)
+        gPhRedraw->ScheduleRender(0);
     }
 
 TInt CDisplayRenderStage::InsertSceneElement(MWsElement* aInsertElement, MWsElement* aSubordinateElement)
