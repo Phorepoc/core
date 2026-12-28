@@ -54,6 +54,11 @@ RESOURCE TBUF r_phemachines_noimages { buf = "Copy a disk image (.qcow2, .img, .
 RESOURCE TBUF r_phemachines_askuser { buf = "Make a user with a password in %S? Ready-made cloud images need one, other disks have their own."; }
 RESOURCE TBUF r_phemachines_baduser { buf = "A user name begins with a letter. Letters a to z, digits, - and _ only."; }
 RESOURCE TBUF r_phemachines_failed { buf = "The machine did not start (%d)"; }
+RESOURCE TBUF r_phemachines_nofile { buf = "The machine did not start: a file is missing (its disk, its kernel or the firmware)."; }
+RESOURCE TBUF r_phemachines_badfile { buf = "The machine did not start: its disk or its settings cannot be read."; }
+RESOURCE TBUF r_phemachines_kind { buf = "The machine did not start: its disk or its kernel is of a kind that is not supported (64-bit ARM is)."; }
+RESOURCE TBUF r_phemachines_inuse { buf = "The machine did not start: another program uses its disk."; }
+RESOURCE TBUF r_phemachines_nohardware { buf = "This device cannot run virtual machines."; }
 RESOURCE TBUF r_phemachines_nomemory { buf = "Not enough memory. Switch another machine off, or give this one less."; }
 RESOURCE TBUF r_phemachines_error { buf = "That did not work (%d)"; }
 

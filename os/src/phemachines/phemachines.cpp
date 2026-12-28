@@ -213,7 +213,20 @@ private:
 			iWaiting.Zero();
 			Quiet();
 			iStart.Close();
-			NoteL(why == KErrNoMemory ? R_PHEMACHINES_NOMEMORY : R_PHEMACHINES_FAILED, why);
+			NoteL(Why(why), why);
+			}
+		}
+	static TInt Why(TInt aError)					// the sentence for the error a machine ended with
+		{
+		switch (aError)
+			{
+			case KErrNoMemory: return R_PHEMACHINES_NOMEMORY;
+			case KErrNotFound: case KErrPathNotFound: return R_PHEMACHINES_NOFILE;
+			case KErrCorrupt: case KErrArgument: case KErrEof: return R_PHEMACHINES_BADFILE;
+			case KErrInUse: case KErrLocked: return R_PHEMACHINES_INUSE;
+			case KErrNotSupported: return R_PHEMACHINES_KIND;
+			case KErrHardwareNotAvailable: return R_PHEMACHINES_NOHARDWARE;
+			default: return R_PHEMACHINES_FAILED;
 			}
 		}
 	void Quiet() { if (iFront) Tick(KTick); else iTimer->Cancel(); }

@@ -25,6 +25,8 @@ const TUid KUidPheVmView = { 0xE7017211 };
 const TInt KLeft = 0x110, KRight = 0x111;
 const TInt KSlack = 8;							// a finger that moves less than this has not moved
 const TInt KLongTap = 600000;
+const TInt KAwake = 120000;						// ms: for so long after a touch or a key the system does not lock itself; people read what a machine prints
+const TInt KAwakeEvery = 5000000;
 
 // what the monitor gave: the picture, its changes, the way back
 class TLink : public MPheKeys
@@ -310,9 +312,13 @@ public:
 		iEnd = new (ELeave) CMonitorEnd(*this);
 		iEnd->StartL(iLink.Picture().iMonitor);
 		iChanges->Start();
+		iTouched = User::NTickCount();
+		iAwake = CPeriodic::NewL(CActive::EPriorityStandard);
+		iAwake->Start(KAwakeEvery, KAwakeEvery, TCallBack(StayAwake, this));
 		}
 	~CPheVmViewAppUi()
 		{
+		delete iAwake;
 		delete iEnd;
 		delete iChanges;
 		if (iView) RemoveFromStack(iView);
@@ -372,6 +378,7 @@ public:
 	void HandleWsEventL(const TWsEvent& aEvent, CCoeControl* aTarget)
 		{
 		const TInt type = aEvent.Type();
+		if (type == EEventPointer || type == EEventKeyDown || type == EEventFocusGained) iTouched = User::NTickCount();
 		if ((type == EEventKeyDown || type == EEventKeyUp) && !IsDisplayingMenuOrDialog())
 			{
 			const TInt code = Evdev(aEvent.Key()->iScanCode);
@@ -380,6 +387,12 @@ public:
 		CAknAppUi::HandleWsEventL(aEvent, aTarget);
 		}
 private:
+	static TInt StayAwake(TAny* aThis)
+		{
+		const CPheVmViewAppUi& ui = *static_cast<CPheVmViewAppUi*>(aThis);
+		if (ui.IsForeground() && User::NTickCount() - ui.iTouched < (TUint32)KAwake) User::ResetInactivityTime();
+		return 0;
+		}
 	void TitleL()								// the list of open applications shows the machine's name
 		{
 		const TVmPicture& p = iLink.Picture();
@@ -416,6 +429,8 @@ private:
 	CView* iView;
 	CChanges* iChanges;
 	CMonitorEnd* iEnd;
+	CPeriodic* iAwake;
+	TUint32 iTouched;							// when the user last did something here
 	};
 
 class CPheVmViewDocument : public CAknDocument

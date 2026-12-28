@@ -956,6 +956,7 @@ static TVmEnd RunOnce()
 	info.iRamBase = KVmRamBase; info.iRamSize = (TUint64)Cfg.iMem << 20; info.iVcpus = Cfg.iCpus;
 	End = EVmRunning;
 	TInt r = Hv.Open();
+	if (r == KErrNotSupported || r == KErrNotFound) r = KErrHardwareNotAvailable;	// (no driver, or a processor without it: not the fault of a file of the machine)
 	if (r == KErrNone) r = Hv.Create(info, ram);
 	if (r != KErrNone) { Print(_L8("no machine: error %d"), r); Hv.Close(); FailedWith = r; return EVmFailed; }
 	Ram = ram.Base();
