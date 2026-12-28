@@ -376,6 +376,7 @@ GLDEF_C TInt E32Main()
 	// One page stays for good: with the last page of a chunk its page table goes too, and that is told to every processor in any case.
 	if (Check(chunk.Commit(KPages * KPage * 3, KPage), "page that stays") != KErrNone)
 		return KErrGeneral;
+	User::After(500000);					// (the start of the program itself is over)
 	Cost(chunk, 1);
 	Cost(chunk, KPages);
 	const TInt a = cpus > 1 ? Threads(chunk, rounds, Min(cpus - 1, KMaxReaders)) : KErrNone;
