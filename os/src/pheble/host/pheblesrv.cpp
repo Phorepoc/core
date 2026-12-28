@@ -128,10 +128,12 @@ private:
 	void Request(const RMessage2& aMessage, TOpReq& aReq, const TDesC8& aData);
 	};
 
-CSession2* CPheBleServer::NewSessionL(const TVersion& aVersion, const RMessage2&) const
+CSession2* CPheBleServer::NewSessionL(const TVersion& aVersion, const RMessage2& aMessage) const
 	{
 	if (!User::QueryVersionSupported(TVersion(KPheBleMajor, KPheBleMinor, 0), aVersion))
 		User::Leave(KErrNotSupported);
+	if (!aMessage.HasCapability(ECapabilityLocalServices))		// as for the system's other Bluetooth interfaces
+		User::Leave(KErrPermissionDenied);
 	return new (ELeave) CPheBleSession;
 	}
 
