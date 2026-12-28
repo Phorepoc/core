@@ -47,6 +47,7 @@
 #endif
 #include "alfnodes.h"
 #include "../ph_place.h"
+#include <phorepoc/phewgzoom.h>
 #include "huiwscanvascommands.h"
 
 #include "mwsgraphicscontexttobitgdimappings.h"
@@ -901,7 +902,14 @@ void CAlfHierarchyModel::DoNodeExtentChangedL()
     TUint32 nodeId = (TUint32)iStream->ReadUint32L();
 
     CAlfNodeVisual* node = (CAlfNodeVisual*)FindNode( nodeId );
-    if ( node && node->Type() == MWsWindowTreeNode::EWinTreeNodeGroup )
+    if ( rect.iBr.iY == KPhZoomMark )
+       {
+       if ( node )
+           {
+           iServer.Bridge()->AddData( KPhAlfZoomGroup, (TInt)nodeId, (rect.iTl.iX << 16) | (rect.iTl.iY & 0xffff), (TAny*)(TUintPtr)(TUint32)rect.iBr.iX );
+           }
+       }
+    else if ( node && node->Type() == MWsWindowTreeNode::EWinTreeNodeGroup )
        {
        PhSetGroupOriginL( nodeId, rect );
        iServer.Bridge()->AddData( KPhAlfPlaceGroup, (TInt)nodeId, (rect.iTl.iX << 16) | (rect.iTl.iY & 0xffff),

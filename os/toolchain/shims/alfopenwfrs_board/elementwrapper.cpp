@@ -19,12 +19,14 @@
 // 
 //
 
+#include <phorepoc/phewgzoom.h>      // OURS
 #include <e32debug.h>
 #include "openwfcpanics.h"
 #include "elementwrapper.h"
 #include <WF/wfc.h>
 #include <graphics/surfacetypes.h>
 #include <hal.h>
+void PhElementZoom(CElementWrapper& aElement, const TPhZoom* aZoom);     // OURS, below
 
 CElementWrapper* CElementWrapper::NewL(COpenWfcWrapper& aCOpenWfcWrapper, CElementWrapper*& aCleanupPrevRef)
     {
@@ -42,6 +44,7 @@ CElementWrapper::CElementWrapper(COpenWfcWrapper& aOpenWfcWrapper):
     }
 CElementWrapper::~CElementWrapper()
     {
+    PhElementZoom(*this, NULL);      // OURS
     wfcDestroyElement(iOpenWfcWrapper.Device(),iElement);
 
     UnsetSurface(iSurfaceId);
@@ -164,6 +167,57 @@ TInt CElementWrapper::SetGlobalAlpha(const TInt aAlpha)
 void CElementWrapper::GlobalAlpha(TInt& aAlpha) const
     {
     aAlpha = iGlobalAlpha;
+    }
+
+// OURS: the elements of enlarged window groups (phorepoc/phewgzoom.h). The window server and ALFRED keep an element's rectangle in the program's
+// coordinates; the compositor gets the one on the display
+struct TPhElementZoom { const CElementWrapper* iElement; TPhZoom iZoom; };
+static RArray<TPhElementZoom>* gPhElementZooms = NULL;
+
+static TInt PhFindZoom(const CElementWrapper* aElement)
+    {
+    for (TInt i = gPhElementZooms ? gPhElementZooms->Count() - 1 : -1; i >= 0; --i)
+        if ((*gPhElementZooms)[i].iElement == aElement)
+            return i;
+    return KErrNotFound;
+    }
+
+static const TPhZoom* PhZoomOf(const CElementWrapper* aElement)
+    {
+    const TInt i = PhFindZoom(aElement);
+    return i >= 0 ? &(*gPhElementZooms)[i].iZoom : NULL;
+    }
+
+// aZoom NULL: the element is not enlarged
+void PhElementZoom(CElementWrapper& aElement, const TPhZoom* aZoom)
+    {
+    const TInt i = PhFindZoom(&aElement);
+    if (!aZoom && i < 0)
+        return;
+    if (!aZoom)
+        gPhElementZooms->Remove(i);
+    else if (i >= 0)
+        {
+        TPhZoom& now = (*gPhElementZooms)[i].iZoom;
+        if (now.iAt == aZoom->iAt && now.iScale == aZoom->iScale)
+            return;
+        now = *aZoom;
+        }
+    else
+        {
+        TPhElementZoom e;
+        e.iElement = &aElement;
+        e.iZoom = *aZoom;
+        if ((!gPhElementZooms && (gPhElementZooms = new RArray<TPhElementZoom>(4)) == NULL) || gPhElementZooms->Append(e) != KErrNone)
+            return;
+        }
+    // the same rectangle again, so that the next composition takes it
+    TRect rect;
+    if (aElement.GetDestinationRectangle(rect) == KErrNone)
+        {
+        aElement.SetDestinationRectangle(TRect(rect.iTl, rect.Size() + TSize(1, 1)));
+        aElement.SetDestinationRectangle(rect);
+        }
     }
 
 TInt CElementWrapper::SetDestinationRectangle(const TRect& aDest)
@@ -784,6 +838,8 @@ void CElementWrapper::SetEltDestinationRectangle(WFCElement aElement)const
     	{
     	destinationRect.Intersection(iDestinationClippingRect);
     	}
+    if (const TPhZoom* const zoom = PhZoomOf(this))
+        destinationRect = zoom->Out(destinationRect);
     float destRect[4]={destinationRect.iTl.iX,destinationRect.iTl.iY,destinationRect.Width()<0?0:destinationRect.Width(),destinationRect.Height()<0?0:destinationRect.Height()};
     wfcSetElementAttribfv(iOpenWfcWrapper.Device(),aElement,WFC_ELEMENT_DESTINATION_RECTANGLE,4,destRect);
 
@@ -803,6 +859,8 @@ void CElementWrapper::SetEltDestinationRectangle(WFCElement aElement, const TPoi
         {
         destinationRect.Intersection(iDestinationClippingRect);
         }
+    if (const TPhZoom* const zoom = PhZoomOf(this))
+        destinationRect = zoom->Out(destinationRect);
     float rect[4]={destinationRect.iTl.iX+aOffset.iX,destinationRect.iTl.iY+aOffset.iY,destinationRect.Width(),destinationRect.Height()};
     wfcSetElementAttribfv(iOpenWfcWrapper.Device(),aElement,WFC_ELEMENT_DESTINATION_RECTANGLE,4,rect);
     }

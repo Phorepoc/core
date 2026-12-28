@@ -15,6 +15,7 @@
 // 
 //
 
+#include <phorepoc/phewgzoom.h>
 #include <e32debug.h>
 #include <e32std.h>
 #include "W32STD.H"
@@ -60,10 +61,13 @@ CWsWindowGroup* CWsWindowGroup::NewL(CWsClient* aOwner, CScreen* aScreen,
 
 // OURS (2026-12-28, phorepoc/phewgplace.h): the place a window manager gave a group. windowgroup.h is the 2010 one, so the rectangles are kept here;
 // with none set Origin (), AbsRect () and Size () answer what they always did.
+// An enlarged group stands at 0,0 here (phorepoc/phewgzoom.h); iShown is its place on the display.
 struct TPhPlace
 	{
 	const CWsWindowGroup* iGroup;
 	TRect iRect;
+	TRect iShown;
+	TPhZoom iZoom;
 	};
 static RArray<TPhPlace>* PhPlaces = NULL;
 
@@ -80,6 +84,30 @@ const TRect* PhGroupPlace(const CWsWindowGroup* aGroup)
 	{
 	const TInt i = PhFindPlace(aGroup);
 	return i >= 0 ? &(*PhPlaces)[i].iRect : NULL;
+	}
+
+const TRect* PhGroupShown(const CWsWindowGroup* aGroup)
+	{
+	const TInt i = PhFindPlace(aGroup);
+	return i >= 0 ? &(*PhPlaces)[i].iShown : NULL;
+	}
+
+const TPhZoom* PhGroupZoom(const CWsWindowGroup* aGroup)
+	{
+	const TInt i = PhFindPlace(aGroup);
+	return i >= 0 && (*PhPlaces)[i].iZoom.iScale != KPhZoomOne ? &(*PhPlaces)[i].iZoom : NULL;
+	}
+
+// a position on the display as the group's windows have it
+TPoint PhPointInGroup(const CWsWindowGroup* aGroup, const TPoint& aPoint)
+	{
+	const TPhZoom* const zoom = PhGroupZoom(aGroup);
+	return zoom ? zoom->In(aPoint) : aPoint;
+	}
+
+static void PhSendZoom(const CWsWindowGroup& aGroup, const TPhZoom& aZoom, MWsWindowTreeObserver& aObserver)
+	{
+	aObserver.NodeExtentChanged(aGroup, TRect(aZoom.iAt, TPoint(aZoom.iScale, KPhZoomMark)));
 	}
 
 extern void PhMoveGroupWindows(CWsWindowGroup& aGroup);		// cliwin_nga.cpp
@@ -175,34 +203,52 @@ TInt PhSetClientScreen(CWsWindowGroup& aGroup, const TSize& aSize)
 	}
 
 // an empty rectangle = no place
-TInt PhPlaceGroup(CWsWindowGroup& aGroup, const TRect& aRect)
+TInt PhPlaceGroup(CWsWindowGroup& aGroup, const TRect& aRect, TInt aScale)
 	{
 	const TInt i = PhFindPlace(&aGroup);
-	if (i >= 0 ? (*PhPlaces)[i].iRect == aRect : aRect.IsEmpty())
+	if (i >= 0 ? (*PhPlaces)[i].iShown == aRect && (*PhPlaces)[i].iZoom.iScale == aScale : aRect.IsEmpty())
 		return KErrNone;
+	MWsWindowTreeObserver* const observer = aGroup.Screen() ? aGroup.Screen()->WindowTreeObserver() : NULL;
+	MPhGroupZoom* const surfaces = observer ? static_cast<MPhGroupZoom*>(observer->ResolveObjectInterface(MPhGroupZoom::ETypeId)) : NULL;
+	const TBool enlarge = aScale != KPhZoomOne && !aRect.IsEmpty();
+	if (enlarge && !surfaces)
+		return KErrNotSupported;
+	TPhPlace place;
+	place.iGroup = &aGroup;
+	place.iRect = aRect;
+	place.iShown = aRect;
+	place.iZoom.iAt = aRect.iTl;
+	place.iZoom.iScale = KPhZoomOne;
+	if (enlarge)
+		{
+		place.iZoom.iScale = aScale;
+		// (a pixel that is shown in part counts)
+		place.iRect = TRect(TPoint(), TSize((TInt)((((TInt64)aRect.Width() << 16) + aScale - 1) / aScale), (TInt)((((TInt64)aRect.Height() << 16) + aScale - 1) / aScale)));
+		}
+	const TBool zoom = enlarge || PhGroupZoom(&aGroup) != NULL;
 	if (i >= 0)
 		{
 		if (aRect.IsEmpty())
 			PhPlaces->Remove(i);
 		else
-			(*PhPlaces)[i].iRect = aRect;
+			(*PhPlaces)[i] = place;
 		}
 	else
 		{
 		if (!PhPlaces && (PhPlaces = new RArray<TPhPlace>(8)) == NULL)
 			return KErrNoMemory;
-		TPhPlace place;
-		place.iGroup = &aGroup;
-		place.iRect = aRect;
 		const TInt err = PhPlaces->Append(place);
 		if (err)
 			return err;
 		}
 	PhAnnounceGroup(aGroup.Screen(), &aGroup);		// not scaled to the screen while it has a place
 	// the render stage first: it moves the group as a whole, the windows inside keep their places in it
-	MWsWindowTreeObserver* const observer = aGroup.Screen() ? aGroup.Screen()->WindowTreeObserver() : NULL;
+	if (zoom && observer)
+		PhSendZoom(aGroup, place.iZoom, *observer);
+	if (zoom && surfaces)
+		surfaces->GroupZoom(aGroup.Identifier(), place.iZoom);
 	if (observer)
-		observer->NodeExtentChanged(aGroup, aRect);
+		observer->NodeExtentChanged(aGroup, place.iRect);
 	PhMoveGroupWindows(aGroup);
 	return KErrNone;
 	}
@@ -279,6 +325,15 @@ CWsWindowGroup::~CWsWindowGroup()
 				{
 				//This node is part of chain, send notification unless this is the last node in the chain
 				windowTreeObserver->WindowGroupChainBrokenAfter(*this);
+				}
+			if (PhGroupZoom(this))
+				{
+				TPhZoom one;
+				one.iScale = KPhZoomOne;
+				PhSendZoom(*this, one, *windowTreeObserver);
+				MPhGroupZoom* const surfaces = static_cast<MPhGroupZoom*>(windowTreeObserver->ResolveObjectInterface(MPhGroupZoom::ETypeId));
+				if (surfaces)
+					surfaces->GroupZoom(iIdentifier, one);
 				}
 			if (PhFindPlace(this) >= 0)
 				windowTreeObserver->NodeExtentChanged(*this, TRect());		// the render stage forgets the place with the group
@@ -999,6 +1054,9 @@ void CWsWindowGroup::SendState(MWsWindowTreeObserver& aWindowTreeObserver) const
 	{	
 	aWindowTreeObserver.NodeCreated(*this, ParentNode());
 	const TRect* const place = PhGroupPlace(this);
+	const TPhZoom* const zoom = PhGroupZoom(this);
+	if (zoom)
+		PhSendZoom(*this, *zoom, aWindowTreeObserver);
 	if (place)
 		aWindowTreeObserver.NodeExtentChanged(*this, *place);
 	}

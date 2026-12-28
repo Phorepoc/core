@@ -18,7 +18,7 @@ DEFFILE			gen/phgl.def
 
 OS_LAYER_SYSTEMINCLUDE_SYMBIAN
 OS_LAYER_LIBC_SYSTEMINCLUDE
-USERINCLUDE		../symgl
+USERINCLUDE		../symgl ../../inc/phorepoc
 
 SOURCEPATH		../symgl
 // a board with a GPU swaps symgpu_null.cpp for its own channel (its registry's EXTEND table)

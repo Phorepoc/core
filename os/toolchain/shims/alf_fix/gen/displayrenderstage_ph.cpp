@@ -38,6 +38,8 @@
 #include "huiwscanvascommands.h"
 
 #include "alflogger.h"
+#include <phorepoc/phewgzoom.h>      // OURS
+void PhElementZoom(CElementWrapper& aElement, const TPhZoom* aZoom);    // elementwrapper.cpp
 
 CDisplayRenderStage* CDisplayRenderStage::NewL(MWsGraphicDrawerEnvironment* aEnv,MWsScreen* aScreen, TInt aScreenNumber)
     {
@@ -132,10 +134,48 @@ RDebug::Printf("PH: alf: CDisplayRenderStage::ConstructL L108 iDisplayPolicy->Se
 RDebug::Printf("PH: alf: CDisplayRenderStage::ConstructL done");
     }
 
+// OURS: the enlarged window groups (phorepoc/phewgzoom.h). Everything here runs in the window server's thread
+class TPhGroupZooms : public MPhGroupZoom
+    {
+public:
+    struct TEntry { TInt iGroup; TPhZoom iZoom; };
+    void GroupZoom(TInt aGroupId, const TPhZoom& aZoom)
+        {
+        TInt i = iEntries ? iEntries->Count() - 1 : -1;
+        while (i >= 0 && (*iEntries)[i].iGroup != aGroupId)
+            --i;
+        if (aZoom.iScale == KPhZoomOne)
+            {
+            if (i >= 0)
+                iEntries->Remove(i);
+            return;
+            }
+        TEntry e;
+        e.iGroup = aGroupId;
+        e.iZoom = aZoom;
+        if (i >= 0)
+            (*iEntries)[i] = e;
+        else if (iEntries || (iEntries = new RArray<TEntry>(4)) != NULL)
+            iEntries->Append(e);                // (without memory its surfaces stay at their size)
+        }
+    const TPhZoom* Find(TInt aGroupId) const
+        {
+        for (TInt i = iEntries ? iEntries->Count() - 1 : -1; i >= 0; --i)
+            if ((*iEntries)[i].iGroup == aGroupId)
+                return &(*iEntries)[i].iZoom;
+        return NULL;
+        }
+private:
+    RArray<TEntry>* iEntries;
+    };
+static TPhGroupZooms gPhGroupZooms;
+
 TAny* CDisplayRenderStage::ResolveObjectInterface(TUint aTypeId)
     {
     switch(aTypeId)
         {
+    case MPhGroupZoom::ETypeId:
+        return static_cast<MPhGroupZoom*>(&gPhGroupZooms);
     case MWsScreenDevice::EWsObjectInterfaceId:
         return static_cast<MWsScreenDevice*>(this);
     case MWsScene::EWsObjectInterfaceId:
@@ -1213,6 +1253,8 @@ RDebug::Printf("PH: alf: CDisplayRenderStage::ElementAdded L1108 while (parentWi
         parentWindowGroup = parentWindowGroup->ParentNode();
         }                        
     
+    PhElementZoom(*(CElementWrapper*)&aElement, gPhGroupZooms.Find(windowGroupId));      // OURS
+
     // Store window handle and surface Id in an array
 RDebug::Printf("PH: alf: CDisplayRenderStage::ElementAdded L1146 TInt index = KErrNotFound;");
     TInt index = KErrNotFound;

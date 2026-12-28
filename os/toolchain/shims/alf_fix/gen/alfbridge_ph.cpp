@@ -1,5 +1,7 @@
 // Corrected copy of ServerCore/Src/alfbridge.cpp. This file is the source: changes are made here. "PH: alf:" lines trace CAlfBridge::ConstructL, CAlfBridge::AddNewScreenFromWindowL, CAlfBridge::NewL, CAlfBridge::HandleNewWindowL, CAlfBridge::HandleSetWindowActiveL, CAlfBridge::HandlePostCanvasBufferL.
 #include "../ph_groupview.h"
+#include <phorepoc/phewgzoom.h>
+#include <uiacceltk/HuiTransformation.h>
 #include "../ph_place.h"
 #include "../ph_throttle.h"
 #include "../ph_frame.h"
@@ -1535,16 +1537,97 @@ struct TPhGroupArea
     };
 static RArray<TPhGroupArea>* gPhGroupAreas = NULL;
 
+// the enlarged ones among them (phorepoc/phewgzoom.h). Their visual keeps the program's size and gets the scale as its transformation; everything under
+// it is drawn, cut and scanned for changes with that
+struct TPhGroupZoom
+    {
+    TInt iNode;
+    TPhZoom iZoom;
+    CHuiVisual* iVisual;    // it has this scale (only compared: the visual may be gone)
+    TSize iSize;            // ... for this size
+    };
+static RArray<TPhGroupZoom>* gPhGroupZooms = NULL;
+
+static TPhGroupZoom* PhGroupZoom(TInt aNode)
+    {
+    for (TInt i = gPhGroupZooms ? gPhGroupZooms->Count() - 1 : -1; i >= 0; --i)
+        if ((*gPhGroupZooms)[i].iNode == aNode)
+            return &(*gPhGroupZooms)[i];
+    return NULL;
+    }
+
+static void PhZoomVisual(CHuiVisual& aLayout, TPhGroupZoom& aZoom)
+    {
+    const TSize size = TRect(aLayout.DisplayRect()).Size();
+    if (aZoom.iVisual == &aLayout && aZoom.iSize == size)
+        return;
+    TRAPD(err, aLayout.EnableTransformationL());
+    if (err)
+        return;             // (it is drawn at its size)
+    // a visual's transformation is around its middle: the first step keeps the upper left corner in its place
+    const TReal32 scale = (TReal32)aZoom.iZoom.iScale / KPhZoomOne;
+    CHuiTransformation& t = aLayout.Transformation();
+    t.LoadIdentity();
+    t.Translate(size.iWidth * (scale - 1) / 2, size.iHeight * (scale - 1) / 2);
+    t.Scale(scale, scale);
+    aLayout.SetFlags(KPhVisualFlagZoom);
+    aZoom.iVisual = &aLayout;
+    aZoom.iSize = size;
+    }
+
+static void PhZoomControlGroup(CHuiControlGroup* aGroup, TInt aNode, TInt aPos, TInt aScale)
+    {
+    TPhGroupZoom* const old = PhGroupZoom(aNode);
+    if (aScale == KPhZoomOne)
+        {
+        if (!old)
+            return;
+        CHuiVisual* const visual = old->iVisual;
+        gPhGroupZooms->Remove(old - &(*gPhGroupZooms)[0]);
+        if (aGroup && &aGroup->Control(0).Visual(0) == visual)
+            {
+            visual->ClearFlags(KPhVisualFlagZoom);
+            TRAP_IGNORE(visual->EnableTransformationL(EFalse));
+            }
+        return;
+        }
+    TPhGroupZoom z;
+    z.iNode = aNode;
+    z.iZoom.iAt = TPoint(aPos >> 16, (TInt16)(aPos & 0xffff));
+    z.iZoom.iScale = aScale;
+    z.iVisual = old && old->iZoom.iScale == aScale ? old->iVisual : NULL;
+    if (old)
+        *old = z;
+    else if (gPhGroupZooms || (gPhGroupZooms = new RArray<TPhGroupZoom>(4)) != NULL)
+        gPhGroupZooms->Append(z);
+    }
+
+// the group that HandleVisualVisibility looks at: where its windows are on the display
+static const TPhZoom* gPhShown = NULL;
+static inline void PhShown(TRect& aRect)
+    {
+    if (gPhShown && !aRect.IsEmpty())
+        {
+        const TPoint at = gPhShown->iAt;
+        aRect.Move(-at);
+        aRect = gPhShown->Out(aRect);
+        }
+    }
+
+// (an enlarged one: its upper left corner on the display, its size in the program)
 static TRect PhGroupArea(TInt aNode, const TRect& aFullscreen)
     {
     if (gPhGroupAreas)
         for (TInt i = gPhGroupAreas->Count() - 1; i >= 0; --i)
             if ((*gPhGroupAreas)[i].iNode == aNode)
-                return (*gPhGroupAreas)[i].iRect;
+                {
+                const TPhGroupZoom* const zoom = PhGroupZoom(aNode);
+                return zoom ? TRect(zoom->iZoom.iAt, (*gPhGroupAreas)[i].iRect.Size()) : (*gPhGroupAreas)[i].iRect;
+                }
     return aFullscreen;
     }
 
-static void PhSetGroupArea(CHuiVisual& aLayout, const TRect& aRect, TBool aPlaced)
+static void PhSetGroupArea(CHuiVisual& aLayout, const TRect& aRect, TBool aPlaced, TPhGroupZoom* aZoom)
     {
     // the roster lays the root of a group out on the whole display each time it shows it in another order, unless its rectangle is a manual one;
     // what a window draws in between would be stored for the wrong position
@@ -1559,6 +1642,8 @@ static void PhSetGroupArea(CHuiVisual& aLayout, const TRect& aRect, TBool aPlace
         }
     if (aLayout.Clipping() != aPlaced)
         aLayout.SetClipping(aPlaced);
+    if (aZoom)
+        PhZoomVisual(aLayout, *aZoom);
     }
 
 static void PhPlaceControlGroup(CHuiControlGroup* aGroup, TInt aNode, TInt aPos, TUint32 aSize)
@@ -1591,7 +1676,7 @@ static void PhPlaceControlGroup(CHuiControlGroup* aGroup, TInt aNode, TInt aPos,
         return;
     CHuiVisual& layout = aGroup->Control(0).Visual(0);
     const TRect rect = PhGroupArea(aNode, CHuiStatic::Env().Display(0).VisibleArea());
-    PhSetGroupArea(layout, rect, size.iWidth != 0 && size.iHeight != 0);
+    PhSetGroupArea(layout, rect, size.iWidth != 0 && size.iHeight != 0, PhGroupZoom(aNode));
     }
 
 void CAlfBridge::ClipVisualRect(TRect& aRect, const TRect& aClippingRect)
@@ -1886,12 +1971,15 @@ void CAlfBridge::HandleVisualVisibility( TInt aScreenNumber )
         const TBool fullscreenCoveredBeforeGroup = fullscreenCovered;
 
         const TRect groupRect = PhGroupArea(controlgroup.ResourceId(), fullscreen);     // OURS: the group's place, usually the whole screen
+        TPhGroupZoom* const groupZoom = PhGroupZoom(controlgroup.ResourceId());         // OURS
+        gPhShown = groupZoom ? &groupZoom->iZoom : NULL;
         TRect groupArea = groupRect;
+        PhShown(groupArea);
         ClipVisualRect(groupArea, fullscreen);
         if (layout->Clipping() || groupRect != fullscreen)
             {
             // (a group whose visual was made after its place was set)
-            PhSetGroupArea(*layout, groupRect, groupRect != fullscreen);
+            PhSetGroupArea(*layout, groupRect, groupRect != fullscreen, groupZoom);
             }
 
         // native alf application assumes that it should cover whole screen with alfcontent
@@ -2228,6 +2316,7 @@ TBool CAlfBridge::HandleLayoutVisualVisibility(
     
             // Make sure we clip visual rect to visible screen area
             ClipVisualRect(visualDisplayRect, aLayout->DisplayRect());
+            PhShown(visualDisplayRect);     // OURS
             ClipVisualRect(visualDisplayRect, aFullscreen);
             
             
@@ -2420,6 +2509,7 @@ TBool CAlfBridge::HandleLayoutVisualVisibility(
                     {
                     TRect displayRect(canvasVisual->DisplayRect());
                     ClipVisualRect(displayRect, aLayout->DisplayRect());
+                    PhShown(displayRect);       // OURS
                     ClipVisualRect(displayRect, aFullscreen);
 
 #ifdef ALF_DEBUG_PRINT_WINDOWGROUP_ORDER
@@ -2440,6 +2530,7 @@ TBool CAlfBridge::HandleLayoutVisualVisibility(
                         {
                         TRect coveredRect(region[i]);
                         coveredRect.Move(delta);
+                        PhShown(coveredRect);       // OURS
                         ClipVisualRect(coveredRect, aFullscreen);
 
 #ifdef ALF_DEBUG_PRINT_WINDOWGROUP_ORDER
@@ -2727,6 +2818,11 @@ void CAlfBridge::DoDispatchL(TInt aStatus)
             	{
                 HandleDestroyWindowL( data );
             	break;
+                }
+            case KPhAlfZoomGroup:
+                {
+                PhZoomControlGroup( FindControlGroup( data.iInt1 ), data.iInt1, data.iInt2, (TInt)(TUintPtr)data.iPtr );
+                break;              // (the group's place follows)
                 }
             case KPhAlfPlaceGroup:
                 {

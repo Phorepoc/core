@@ -113,6 +113,7 @@ static CPhHold* gPhHold = NULL;
 static TBool gPhHoldTried = EFalse;
 
 extern const TRect* PhGroupPlace(const CWsWindowGroup* aGroup);	// GroupWin_nga.cpp
+extern TPoint PhPointInGroup(const CWsWindowGroup* aGroup, const TPoint& aPoint);	// ... too: a position on the display in an enlarged group
 
 // Phorepoc: the pointer filter a render stage may offer (core os/src/phecomp declares the same)
 class MPhePointerFilter
@@ -1454,7 +1455,7 @@ void TWsPointer::RequestRepeatEvent(CWsWindow* aWindow, const TWsWinCmdRequestPo
 	iRepeatRect=aRequest.rect;
 	iRepeatTimer->After(aRequest.time);
 	aWindow->EventQueue()->WalkEventQueue(&PointerRepeatPurgeFunc,reinterpret_cast<TInt*>(iNumber));
-	if (iRepeatWindow && !iRepeatRect.Contains(iPos-iRepeatWindow->Origin()))
+	if (iRepeatWindow && !iRepeatRect.Contains(PhPointInGroup(iRepeatWindow->WinGroup(), iPos)-iRepeatWindow->Origin()))
 		{
 		CancelPointerRepeatEventRequest();
 		}	
@@ -1505,13 +1506,14 @@ void TWsPointer::RepeatTimerCompleted()
 	TWsEvent event;
 	event.SetType(EEventPointer);
 	event.SetTimeNow();
-	TPoint3D point3D(iPos-iRepeatWindow->Origin());
+	const TPoint phPos = PhPointInGroup(iRepeatWindow->WinGroup(), iPos);
+	TPoint3D point3D(phPos-iRepeatWindow->Origin());
 	point3D.iZ=iPressureProximity;
 	TAdvancedPointerEventHelper::InitAdvancedPointerEvent(event,
 														  TPointerEvent::EButtonRepeat,
 														  TWindowServerEvent::GetModifierState(),
 														  point3D,
-														  (iPos-iRepeatWindow->BaseParent()->Origin()),
+														  (phPos-iRepeatWindow->BaseParent()->Origin()),
 														  iNumber);
 	QueuePointerEvent(iRepeatWindow, event);
 	iRepeatWindow=NULL;

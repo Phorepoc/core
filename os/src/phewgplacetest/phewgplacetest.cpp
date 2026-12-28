@@ -42,6 +42,7 @@ private:
 	void PlaceL(TInt aIndex, const TPoint& aPos);
 	void Raise(TInt aIndex);
 	void SizesL();
+	void EnlargeL(TInt aIndex, const TRect& aRect, TInt aScale);
 	void Events(TInt aMilliseconds);
 	void Event(const TWsEvent& aEvent);
 	void Report(const TDesC8& aStep);
@@ -276,6 +277,21 @@ void CDesk::SizesL()
 		}
 	}
 
+// a program larger than it is, for a picture
+void CDesk::EnlargeL(TInt aIndex, const TRect& aRect, TInt aScale)
+	{
+	const TInt err = PheWgPlace::Enlarge(iWs, iPrograms[aIndex].iGroup, aRect, aScale);
+	const TInt err2 = PheWgPlace::Place(iWs, iPrograms[aIndex].iBarGroup->Identifier(), TRect(aRect.iTl - TPoint(0, KBar), TSize(iProgram.iWidth, KBar)));
+	TRect now;
+	const TInt err3 = PheWgPlace::Rect(iWs, iPrograms[aIndex].iGroup, now);
+	Raise(aIndex);
+	TBuf8<96> step;
+	step.Format(_L8("enlarge %d: %d/65536 at %d,%d %dx%d (%d %d %d %d)"), aIndex, aScale, aRect.iTl.iX, aRect.iTl.iY, aRect.Width(), aRect.Height(), err, err2, err3,
+		now == aRect);
+	Report(step);
+	Events(7000);
+	}
+
 void CDesk::RunL()
 	{
 	User::LeaveIfError(iWs.Connect());
@@ -349,6 +365,13 @@ void CDesk::RunL()
 	PlaceL(1, left + TPoint(iProgram.iWidth / 3, iProgram.iHeight / 4));
 	Raise(1);
 	SizesL();
+	EnlargeL(0, TRect(TPoint(40, 40), TSize(800, 450)), 5 * KPheWgPlaceOne / 4);
+	EnlargeL(1, TRect(TPoint(0, 0), iSize), 2 * KPheWgPlaceOne);
+	EnlargeL(1, TRect(TPoint(200, 120), TSize(960, 540)), 3 * KPheWgPlaceOne / 2);
+	PlaceL(1, TPoint(300, 200));
+	Report(_L8("its own size again"));
+	Events(4000);
+	EnlargeL(1, TRect(TPoint(200, 120), TSize(960, 540)), 3 * KPheWgPlaceOne / 2);
 	Report(_L8("over each other, for the mouse"));
 	Events(-1);
 	}

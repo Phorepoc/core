@@ -26,6 +26,7 @@
 #include <graphics/surfaceupdateclient.h>
 #include <graphics/surfaceconfiguration.h>
 #include <pixelformats.h>
+#include "phewgplace.h"
 
 #include "symgl_native.h"
 
@@ -409,6 +410,14 @@ extern "C" int symgl_window_fullscreen(void* aNative, unsigned aW, unsigned aH)
 			SayFullscreen(1, size, pos, aW, aH);
 			return 0;
 			}
+		}
+	// a window manager has a place for the window group: an enlarged one is at 0,0 for its own program, wherever it is on the display
+	TRect place;
+	if (PheWgPlace::Rect(*win->Session(), win->WindowGroupId(), place) == KErrNone
+		&& (place.iTl != TPoint(0, 0) || (place.Size() != size && place.Size() != TSize(aW, aH))))
+		{
+		SayFullscreen(1, place.Size(), place.iTl, aW, aH);
+		return 0;
 		}
 	// the window group that has the keys belongs to this process (a note or another application on top takes the focus)
 	TThreadId owner;

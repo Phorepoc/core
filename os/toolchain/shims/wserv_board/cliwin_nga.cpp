@@ -38,6 +38,8 @@
 
 #include "windowelementset.h"
 
+static TBool PhGroupMoving = EFalse;	// SetExtentL is called because the group's place changed, not the window's place in the group
+
 // OURS (2026-10-31): RWindowBase::FixNativeOrientation, as Symbian^3 devices implement it (the 2010 client returned
 // KErrNotSupported and the server had no opcode; client side: ws32_board/rwindow_nga.cpp). The device's server, for
 // window opcode 0x99: panics the client if the window is already fixed or active, sets a native-orientation bit in the
@@ -567,8 +569,6 @@ void CWsClientWindow::SetAbsFromRel()
 	iAbs.Move(iParent->Origin());
 	iAbs.Intersection(iParent->AbsRect());
 	}
-
-static TBool PhGroupMoving = EFalse;	// SetExtentL is called because the group's place changed, not the window's place in the group
 
 void CWsClientWindow::SetExtentL(const TPoint *aPos,const TSize *aSize)
 	{
@@ -1608,7 +1608,7 @@ void CWsClientWindow::UpdateElementExtent(const TPoint* aOffset)
 			{
 			TRect phNow;
 			phElement->GetDestinationRectangle(phNow);
-			if (phNow != phBefore)
+			if (phNow != phBefore || PhGroupMoving)		// (an enlarged group's windows stay where they are, only the group's place is another one)
 				phObserver->ElementAdded(*this, *phElement);
 			}
 		}

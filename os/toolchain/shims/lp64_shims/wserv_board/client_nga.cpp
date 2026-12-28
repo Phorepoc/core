@@ -1980,13 +1980,15 @@ static void PhFinishClientGone(const CWsClient* aClient)
 	}
 
 extern const TRect* PhGroupPlace(const CWsWindowGroup* aGroup);	// GroupWin_nga.cpp
-extern TInt PhPlaceGroup(CWsWindowGroup& aGroup, const TRect& aRect);
+extern const TRect* PhGroupShown(const CWsWindowGroup* aGroup);
+extern TInt PhPlaceGroup(CWsWindowGroup& aGroup, const TRect& aRect, TInt aScale);
 
 // OURS: the messages of phorepoc/phewgplace.h
 static TInt PhPlaceMessage(const RMessage2& aMessage)
 	{
 	const TBool screen = aMessage.Function() == EPheWgPlaceScreen;
-	const TBool set = screen || aMessage.Function() == EPheWgPlaceSet;
+	const TBool enlarge = aMessage.Function() == EPheWgPlaceEnlarge;
+	const TBool set = screen || enlarge || aMessage.Function() == EPheWgPlaceSet;
 	if (set && !KSecurityPolicy_SwEvent().CheckPolicy(aMessage,__PLATSEC_DIAGNOSTIC_STRING("Capability check failed for PheWgPlace::Place")))
 		return KErrPermissionDenied;
 	CWsWindowGroup* const group = CWsWindowGroup::WindowGroupFromIdentifier(aMessage.Int0());
@@ -2018,9 +2020,12 @@ static TInt PhPlaceMessage(const RMessage2& aMessage)
 			return err;
 		if (rect.Length() != sizeof(TRect) || rect().iBr.iX < rect().iTl.iX || rect().iBr.iY < rect().iTl.iY)
 			return KErrArgument;
-		return PhPlaceGroup(*group, rect());
+		const TInt scale = enlarge ? aMessage.Int2() : KPheWgPlaceOne;
+		if (scale < KPheWgPlaceOne || scale > 8 * KPheWgPlaceOne)
+			return KErrArgument;
+		return PhPlaceGroup(*group, rect(), scale);
 		}
-	const TRect* const place = PhGroupPlace(group);
+	const TRect* const place = PhGroupShown(group);
 	const TPckgC<TRect> rect(place ? *place : group->AbsRect());
 	return aMessage.Write(1, rect);
 	}
@@ -2091,6 +2096,7 @@ void CWsClient::DoServiceL(const RMessage2& aMessage, TBool& aCompleteRequest)	/
 		SetReply(PhSetClientAnySize(this));
 		break;
 	case EPheWgPlaceSet:
+	case EPheWgPlaceEnlarge:
 	case EPheWgPlaceScreen:
 	case EPheWgPlaceGet:
 	case EPheWgPlaceInfo:

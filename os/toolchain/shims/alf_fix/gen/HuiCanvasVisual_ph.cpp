@@ -1,4 +1,5 @@
 // Corrected copy of coretoolkit/src/HuiCanvasVisual.cpp. This file is the source: changes are made here.
+#include "../ph_place.h"
 #include "../ph_frame.h"
 #include <e32debug.h>
 /*
@@ -283,6 +284,16 @@ void CHuiCanvasVisual::ExpandRectWithContent(TRect& aRect) const
         }
 
     CHuiLayout::ExpandRectWithContent(aRect);
+
+    // OURS: a window of an enlarged group (phorepoc/phewgzoom.h, alfbridge_ph.cpp PhZoomVisual)
+    CHuiVisual* const root = PhZoomRoot<CHuiVisual>(this);
+    if (root && !aRect.IsEmpty())
+        {
+        const TReal32 scale = root->Transformation().Step(1).iParams[EHuiTransformParamScaleX].Now();
+        const THuiRealPoint at = root->DisplayRect().iTl;
+        aRect = TRect((TInt)(at.iX + (aRect.iTl.iX - at.iX) * scale) - 1, (TInt)(at.iY + (aRect.iTl.iY - at.iY) * scale) - 1,
+                      (TInt)(at.iX + (aRect.iBr.iX - at.iX) * scale) + 2, (TInt)(at.iY + (aRect.iBr.iY - at.iY) * scale) + 2);
+        }
     }
 
 void CHuiCanvasVisual::HandleBuffer(TRect& aDisplayRect, TInt aAction, CHuiGc* aGc) const

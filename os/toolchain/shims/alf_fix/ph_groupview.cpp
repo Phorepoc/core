@@ -26,6 +26,7 @@
 #include <uiacceltk/HuiVisual.h>
 #include <uiacceltk/HuiCanvasVisual.h>
 #include <uiacceltk/HuiGc.h>
+#include <uiacceltk/HuiTransformation.h>
 #include "HuiFxEngine.h"
 #include "HuiFxEffect.h"
 #include "HuiFxRenderbuffer.h"
@@ -34,6 +35,7 @@
 #include "../../../src/phegroupview/phegroupviewsrv.h"
 #include "ph_groupview.h"
 #include "ph_frame.h"
+#include "ph_place.h"
 
 namespace
 {
@@ -609,6 +611,18 @@ TRect Difference(const CFbsBitmap& aOld, const CFbsBitmap& aNew)
 	return top < bottom ? TRect(left, top, right, bottom) : TRect();
 	}
 
+// an enlarged group (alfbridge_ph.cpp PhZoomVisual) gets another scale; the answer is the one it had
+TReal32 SetScale(CHuiVisual& aRoot, const TSize& aSize, TReal32 aScale)
+	{
+	CHuiTransformation& t = aRoot.Transformation();
+	const TReal32 old = t.Step(1).iParams[EHuiTransformParamScaleX].Now();
+	t.Step(0).iParams[EHuiTransformParamTranslateX].Set(aSize.iWidth * (aScale - 1) / 2);
+	t.Step(0).iParams[EHuiTransformParamTranslateY].Set(aSize.iHeight * (aScale - 1) / 2);
+	t.Step(1).iParams[EHuiTransformParamScaleX].Set(aScale);
+	t.Step(1).iParams[EHuiTransformParamScaleY].Set(aScale);
+	return old;
+	}
+
 // draws the group's windows into the bitmap the client does not know
 void CPhGroupServer::DrawL(CPhGroup& aGroup, CHuiVisual& aRoot, const TSize& aSize)
 	{
@@ -637,6 +651,8 @@ void CPhGroupServer::DrawL(CPhGroup& aGroup, CHuiVisual& aRoot, const TSize& aSi
 	const TBool changed = aRoot.Changed();
 	if (at != TPoint())
 		aRoot.SetPos(TPoint());		// the picture starts at the group's corner
+	const TBool zoom = (aRoot.Flags() & KPhVisualFlagZoom) != 0;		// (the picture has the program's own size)
+	const TReal32 scale = zoom ? SetScale(aRoot, aSize, 1.f) : 1.f;
 	iFlags.Reset();
 	TRAPD(err, UncoverL(aRoot, iFlags));
 	if (err == KErrNone)
@@ -667,12 +683,12 @@ void CPhGroupServer::DrawL(CPhGroup& aGroup, CHuiVisual& aRoot, const TSize& aSi
 		}
 	TInt next = 0;
 	Cover(aRoot, iFlags, next);
+	if (zoom)
+		SetScale(aRoot, aSize, scale);
 	if (at != TPoint())
-		{
 		aRoot.SetPos(at);
-		if (!changed)
-			aRoot.ClearChanged();
-		}
+	if ((zoom || at != TPoint()) && !changed)
+		aRoot.ClearChanged();
 	engine->ReleaseRenderbuffer(buffer);
 	User::LeaveIfError(err);
 	aGroup.iSurface = SurfacesUnder(aRoot, *bmp, at);

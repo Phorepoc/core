@@ -1,6 +1,7 @@
 // Corrected copy of coretoolkit/src/huicanvaswspainter.cpp. This file is the source: changes are made here.
 #include <hal.h>
 #include "../ph_frame.h"
+#include "../ph_place.h"
 #include <e32debug.h>
 /*
 * Copyright (c) 2007-2008 Nokia Corporation and/or its subsidiary(-ies). 
@@ -103,6 +104,19 @@ CHuiCanvasWsPainter* CHuiCanvasWsPainter::NewL()
 
 CHuiCanvasWsPainter::CHuiCanvasWsPainter()
     {
+    }
+
+// OURS: the visual's rectangle in the coordinates of the window server's commands. Those of an enlarged group begin at the group's upper left corner
+// (phorepoc/phewgzoom.h), all others at the display's
+static TRect PhServerRect(const CHuiCanvasVisual& aVisual)
+    {
+    TRect rect = aVisual.DisplayRect().Round();
+    const CHuiVisual* const root = PhZoomRoot<CHuiVisual>(&aVisual);
+    if (root)
+        {
+        rect.Move(-root->DisplayRect().iTl.Round());
+        }
+    return rect;
     }
 
 void CHuiCanvasWsPainter::ConstructL()
@@ -394,6 +408,27 @@ void CHuiCanvasWsPainter::HandleBufferL(TRect& aDisplayRect, TInt aAction, const
                 && (!(aUser.Flags() & EHuiVisualFlagOpaqueHint) || aUser.IsBackgroundDrawingEnabled());
 
                         
+            // OURS: a rectangle that ends inside a pixel covers it in part only; in an enlarged group what is behind the program would show at the
+            // edges of its windows
+            if (aGc && !iCanvasWsGc->IsRenderBufferEnabled() && (aUser.Flags() & EHuiVisualFlagOpaqueHint)
+                    && iCanvasVisual->LayerExtent().IsEmpty() && PhZoomRoot<CHuiVisual>(&aUser))
+                {
+                const TInt alpha = aGc->PenAlpha();
+                const TRgb colour = aGc->PenColor();
+                aGc->SetPenAlpha(255);
+                aGc->SetPenColor(KRgbBlack);
+                for (TInt cb = 0; cb < bufferCount; cb++)
+                    {
+                    const TRegion& drawn = iCommandBuffers[cb]->iUpdateRegion;
+                    for (TInt r = (iCommandBuffers[cb]->iStatusFlags & EHuiCanvasBufferContainsDrawing) ? drawn.Count() - 1 : -1; r >= 0; r--)
+                        {
+                        aGc->Clear(drawn[r]);
+                        }
+                    }
+                aGc->SetPenAlpha(alpha);
+                aGc->SetPenColor(colour);
+                }
+
             // TODO: Should avoid trap, but EndActionL must always be called
             TRAPD(err, DoHandleAllBuffersL( aDisplayRect, aAction, aUser, aGc, aPos, 
                     ignoreUnChangedBuffers, 
@@ -715,7 +750,7 @@ void CHuiCanvasWsPainter::DoPeekBufferL(TInt aIndex)
             case EAlfSetUpdateRegion: 
                 {
                 WsSetUpdateRegionL(aIndex);
-				commandBuffer.iPositionForUpdateRegion = Visual()->DisplayRect().iTl.Round();
+				commandBuffer.iPositionForUpdateRegion = PhServerRect(*Visual()).iTl;
                 break;
                 }
             case EAlfCommandIndexArrayHeader:
@@ -747,7 +782,7 @@ void CHuiCanvasWsPainter::DoPeekBufferL(TInt aIndex)
        	
         } while( offset < bufLength && !donePeeking);
     
-    iCommandBuffers[aIndex]->iOriginalDisplayRect = iCanvasVisual->DisplayRect();
+    iCommandBuffers[aIndex]->iOriginalDisplayRect = PhServerRect(*iCanvasVisual);
     }
 
 
@@ -2166,7 +2201,7 @@ void CHuiCanvasWsPainter::WsSetUpdateRegionL(TInt aIndex)
         {
         // Check first that the coordiates are not insane (sometimes thay are)
         TInt count = iTempRegion.Count();                    
-        TRect displayRect = iCanvasVisual->DisplayRect();
+        TRect displayRect = PhServerRect(*iCanvasVisual);
         for (TInt i=count-1; i>=0; i--)
             {
             TRect rect = iTempRegion[i];
@@ -2231,7 +2266,7 @@ void CHuiCanvasWsPainter::WsSetShapeRegionL( TInt aIndex )
 
         // note: iUpdateRegion will be updated later, set flags to indicate pending
         iShapeRegionAvailable = ETrue;
-        iShapeRegionOrigin = iCanvasVisual->DisplayRect().Round().iTl;
+        iShapeRegionOrigin = PhServerRect(*iCanvasVisual).iTl;
         
         iShapeRegionClearingPending = ETrue;
         iShapeRegionClippingPending = ETrue;
