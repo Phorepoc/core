@@ -16,7 +16,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/ipc.h>
+#include <sys/msg.h>
 #include <sys/select.h>
+#include <sys/sem.h>
+#include <sys/shm.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/time.h>
@@ -370,6 +374,101 @@ static void LocalFlags()
 	unlink(at.sun_path);
 	}
 
+// message queues, semaphores and shared memory (libcipcserver)
+static int gSem;
+
+static TInt GiveLater(TAny*)
+	{
+	User::After(300000);
+	struct sembuf up = { 1, 1, 0 };
+	return semop(gSem, &up, 1);
+	}
+
+static void SystemV()
+	{
+	struct { long type; char text[600]; } out, in;
+	errno = 0;
+	const int q = msgget(IPC_PRIVATE, IPC_CREAT | 0600);
+	SAY(q >= 0, "msgget: %d errno %d", q, q < 0 ? errno : 0);
+	if (q >= 0)
+		{
+		for (TUint i = 0; i < sizeof out.text; ++i)
+			out.text[i] = char(i * 7);
+		out.type = 5;
+		const int s1 = msgsnd(q, &out, sizeof out.text, 0);
+		out.type = 9;
+		const int s2 = msgsnd(q, &out, 3, 0);
+		struct msqid_ds state;
+		memset(&state, 0, sizeof state);
+		const int st = msgctl(q, IPC_STAT, &state);
+		SAY(s1 == 0 && s2 == 0 && st == 0 && state.msg_qnum == 2, "msgsnd: %d %d, msgctl %d: %d messages", s1, s2, st, (int)state.msg_qnum);
+		memset(&in, 0, sizeof in);
+		const int r1 = msgrcv(q, &in, sizeof in.text, 9, IPC_NOWAIT);
+		const long t1 = in.type;
+		const int r2 = msgrcv(q, &in, sizeof in.text, 0, IPC_NOWAIT);
+		SAY(r1 == 3 && t1 == 9 && r2 == (int)sizeof in.text && in.type == 5 && !memcmp(in.text, out.text, sizeof in.text), "msgrcv: %d of type %d, %d of type %d", r1, (int)t1, r2, (int)in.type);
+		errno = 0;
+		const int r3 = msgrcv(q, &in, sizeof in.text, 0, IPC_NOWAIT);
+		const int e = errno;
+		SAY(r3 == -1 && e == ENOMSG && msgctl(q, IPC_RMID, NULL) == 0, "msgrcv, nothing there: %d errno %d", r3, e);
+		}
+
+	errno = 0;
+	gSem = semget(IPC_PRIVATE, 2, IPC_CREAT | 0600);
+	SAY(gSem >= 0, "semget: %d errno %d", gSem, gSem < 0 ? errno : 0);
+	if (gSem >= 0)
+		{
+		union semun arg;
+		arg.val = 1;
+		const int a = semctl(gSem, 0, SETVAL, arg);
+		arg.val = 0;
+		const int b = semctl(gSem, 1, SETVAL, arg);
+		struct sembuf down = { 0, -1, IPC_NOWAIT };
+		const int o1 = semop(gSem, &down, 1);
+		errno = 0;
+		const int o2 = semop(gSem, &down, 1);
+		SAY(a == 0 && b == 0 && o1 == 0 && o2 == -1 && errno == EAGAIN, "semop: %d, then %d errno %d", o1, o2, errno);
+		RThread t;
+		if (t.Create(_L("give"), GiveLater, 0x8000, NULL, NULL) == KErrNone)
+			{
+			TRequestStatus s;
+			t.Logon(s);
+			t.Resume();
+			timespec t0, t1;
+			clock_gettime(CLOCK_MONOTONIC, &t0);
+			struct sembuf wait = { 1, -1, 0 };
+			const int w = semop(gSem, &wait, 1);
+			clock_gettime(CLOCK_MONOTONIC, &t1);
+			const int ms = (int)((Ns(t1) - Ns(t0)) / 1000000);
+			SAY(w == 0 && ms >= 250 && ms < 1500, "semop that waits for another thread: %d after %d ms", w, ms);
+			User::WaitForRequest(s);
+			t.Close();
+			}
+		semctl(gSem, 0, IPC_RMID, arg);
+		}
+
+	errno = 0;
+	const int m = shmget(IPC_PRIVATE, 100000, IPC_CREAT | 0600);
+	SAY(m >= 0, "shmget: %d errno %d", m, m < 0 ? errno : 0);
+	if (m >= 0)
+		{
+		char* a = (char*)shmat(m, NULL, 0);
+		const bool ok = a != (char*)-1 && a != NULL;
+		bool same = ok;
+		if (ok)
+			{
+			memset(a, 0x5a, 100000);
+			char* b = (char*)shmat(m, NULL, 0);
+			same = b != (char*)-1 && b != NULL && b[0] == 0x5a && b[99999] == 0x5a;
+			if (same && b != a)
+				shmdt(b);
+			}
+		SAY(same, "shmat: %d errno %d", ok, errno);
+		const int d = ok ? shmdt(a) : -1;
+		SAY(shmctl(m, IPC_RMID, NULL) == 0, "shmdt: %d", d);
+		}
+	}
+
 int main()
 	{
 	Clocks();
@@ -378,6 +477,7 @@ int main()
 	LongPaths();
 	Flags();
 	LocalFlags();
+	SystemV();
 	Names("::1", AF_INET6, "::1");
 	Names("localhost", AF_INET6, "::1");
 	Names("localhost", AF_UNSPEC, "::1");
