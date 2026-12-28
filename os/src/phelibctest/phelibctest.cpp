@@ -6,6 +6,7 @@
 #include <e32std.h>
 #include <e32debug.h>
 #include <sys/types.h>
+#include <arpa/inet.h>
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -15,6 +16,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/select.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/time.h>
@@ -249,12 +251,133 @@ static void LongPaths()
 		}
 	}
 
+// the flags of send() and recv(), between two sockets of the device itself
+static int gStream;
+
+static TInt SendSlowly(TAny*)
+	{
+	User::After(200000);
+	send(gStream, "abc", 3, MSG_NOSIGNAL);
+	User::After(300000);
+	send(gStream, "defgh", 5, MSG_NOSIGNAL);
+	return 0;
+	}
+
+static void Flags()
+	{
+	sockaddr_in at;
+	memset(&at, 0, sizeof at);
+	at.sin_family = AF_INET;
+	at.sin_port = htons(18011);
+	at.sin_addr.s_addr = htonl(0x7f000001);
+	char text[32];
+
+	const int in = socket(AF_INET, SOCK_DGRAM, 0), out = socket(AF_INET, SOCK_DGRAM, 0);
+	const int b = bind(in, (const sockaddr*)&at, sizeof at);
+	timespec t0, t1;
+	clock_gettime(CLOCK_MONOTONIC, &t0);
+	errno = 0;
+	int n = recv(in, text, sizeof text, MSG_DONTWAIT);
+	int e = errno;
+	clock_gettime(CLOCK_MONOTONIC, &t1);
+	SAY(b == 0 && n == -1 && e == EAGAIN && Ns(t1) - Ns(t0) < 100000000, "recv(MSG_DONTWAIT), nothing there: %d errno %d, %d ms", n, e, (int)((Ns(t1) - Ns(t0)) / 1000000));
+	errno = 0;
+	const int s1 = sendto(out, "datagram", 8, MSG_NOSIGNAL, (const sockaddr*)&at, sizeof at);
+	e = errno;
+	fd_set set;
+	FD_ZERO(&set);
+	FD_SET(in, &set);
+	timeval wait = { 3, 0 };
+	const int ready = select(in + 1, &set, NULL, NULL, &wait);
+	memset(text, 0, sizeof text);
+	const int p = ready == 1 ? recv(in, text, sizeof text, MSG_PEEK) : -1;
+	n = ready == 1 ? recv(in, text, sizeof text, MSG_DONTWAIT) : -1;
+	SAY(s1 == 8 && p == 8 && n == 8 && !memcmp(text, "datagram", 8), "sendto(MSG_NOSIGNAL): %d errno %d, arrived: peek %d, recv %d", s1, e, p, n);
+	const int s2 = sendto(out, "two", 3, MSG_DONTWAIT | MSG_NOSIGNAL, (const sockaddr*)&at, sizeof at);
+	n = s2 == 3 ? recv(in, text, sizeof text, 0) : -1;
+	SAY(s2 == 3 && n == 3 && !memcmp(text, "two", 3), "sendto(MSG_DONTWAIT): %d, arrived %d", s2, n);
+	close(in);
+	close(out);
+
+	const int door = socket(AF_INET, SOCK_STREAM, 0);
+	gStream = socket(AF_INET, SOCK_STREAM, 0);
+	const int l = bind(door, (const sockaddr*)&at, sizeof at) || listen(door, 1) || connect(gStream, (const sockaddr*)&at, sizeof at);
+	const int one = l == 0 ? accept(door, NULL, NULL) : -1;
+	SAY(one >= 0, "a stream to ourselves: %d errno %d", one, one < 0 ? errno : 0);
+	if (one >= 0)
+		{
+		RThread t;
+		if (t.Create(_L("slow"), SendSlowly, 0x8000, NULL, NULL) == KErrNone)
+			{
+			TRequestStatus s;
+			t.Logon(s);
+			t.Resume();
+			memset(text, 0, sizeof text);
+			n = recv(one, text, 8, MSG_WAITALL);
+			SAY(n == 8 && !memcmp(text, "abcdefgh", 8), "recv(MSG_WAITALL): %d bytes '%s'", n, text);
+			User::WaitForRequest(s);
+			t.Close();
+			}
+		// nobody reads: the calls take what there is room for and never wait
+		static char block[20000];
+		int all = 0, calls = 0, longest = 0;
+		for (e = 0; e == 0 && calls < 2000; ++calls)
+			{
+			clock_gettime(CLOCK_MONOTONIC, &t0);
+			errno = 0;
+			n = send(gStream, block, sizeof block, MSG_DONTWAIT | MSG_NOSIGNAL);
+			e = n < 0 ? errno : 0;
+			clock_gettime(CLOCK_MONOTONIC, &t1);
+			longest = Max(longest, (int)((Ns(t1) - Ns(t0)) / 1000000));
+			all += n > 0 ? n : 0;
+			}
+		SAY(e == EAGAIN && all > 0 && longest < 400, "send(MSG_DONTWAIT) until it is full: %d bytes in %d calls, errno %d, longest %d ms", all, calls, e, longest);
+		close(one);
+		}
+	close(gStream);
+	close(door);
+	}
+
+static void LocalFlags()
+	{
+	sockaddr_un at;
+	memset(&at, 0, sizeof at);
+	at.sun_family = AF_UNIX;
+	strcpy(at.sun_path, "c:/data/libctest.sock");
+	mkdir("c:/data", 0700);
+	unlink(at.sun_path);
+	char text[32] = "";
+	const int in = socket(AF_UNIX, SOCK_DGRAM, 0), out = socket(AF_UNIX, SOCK_DGRAM, 0);
+	errno = 0;
+	const int b = bind(in, (const sockaddr*)&at, sizeof at);
+	int e = errno;
+	SAY(in >= 0 && out >= 0 && b == 0, "local sockets %d %d, bind: %d errno %d", in, out, b, e);
+	errno = 0;
+	int n = recv(in, text, sizeof text, MSG_DONTWAIT);
+	e = errno;
+	SAY(n == -1 && e == EAGAIN, "local socket: recv(MSG_DONTWAIT), nothing there: %d errno %d", n, e);
+	errno = 0;
+	const int s = sendto(out, "local", 5, MSG_NOSIGNAL, (const sockaddr*)&at, sizeof at);
+	e = errno;
+	fd_set set;
+	FD_ZERO(&set);
+	FD_SET(in, &set);
+	timeval wait = { 3, 0 };
+	n = select(in + 1, &set, NULL, NULL, &wait) == 1 ? recv(in, text, sizeof text, 0) : -1;
+	SAY(s == 5 && n == 5 && !memcmp(text, "local", 5), "local socket: sendto(MSG_NOSIGNAL): %d errno %d, arrived %d", s, e, n);
+	close(in);
+	close(out);
+	unlink(at.sun_path);
+	}
+
 int main()
 	{
 	Clocks();
 	Once();
 	Stack();
 	LongPaths();
+	Flags();
+	LocalFlags();
 	Names("::1", AF_INET6, "::1");
 	Names("localhost", AF_INET6, "::1");
 	Names("localhost", AF_UNSPEC, "::1");

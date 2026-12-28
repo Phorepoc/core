@@ -830,7 +830,7 @@ void CSocketDesc::SendTo(TDes8& aDesc, const struct sockaddr* anAddr, unsigned l
         return;
 	    }
 	
-	// OURS (Phorepoc): a non-blocking socket that takes nothing answers with length 0: that is "would block", not success. A datagram socket
+	// OURS (Phorepoc): a non-blocking socket that takes nothing "would block" (usocketbase.cpp). A datagram socket
 	// does so while its first datagram waits for the route; no caller expects that of a datagram, so it is tried again for a short time.
 	const TInt KTries = 100, KBetween = 5000;
 	iWriteLock.Wait();
@@ -840,12 +840,7 @@ void CSocketDesc::SendTo(TDes8& aDesc, const struct sockaddr* anAddr, unsigned l
 		CSockDescBase::SendTo(aDesc, toAddr, flags, status);
 		User::WaitForRequest(status);
 		err = status.Int();
-		if (err != 0 || aDesc.Length() == 0)
-			{
-			break;
-			}
-		err = KErrWouldBlock;
-		if (iStyle != SOCK_DGRAM || i == KTries)
+		if (err != KErrWouldBlock || iStyle != SOCK_DGRAM || i == KTries)
 			{
 			break;
 			}

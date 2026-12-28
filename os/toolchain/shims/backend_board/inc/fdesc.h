@@ -548,6 +548,10 @@ public:
 	 void RecvFrom(TDes8& aDesc, TSockAddr& from, int flags, TRequestStatus& aStatus);
 	 void SendTo(TDes8& aDesc, TSockAddr& to, int flags, TRequestStatus& aStatus);
 	 TInt Poll(TUint aEvents);
+	 // OURS (Phorepoc): usocketbase.cpp
+	 TBool IsNonBlocking();
+	 void RecvOnce(TDes8& aDesc, TSockAddr& from, int flags, TRequestStatus& aStatus);
+	 void SendOnce(TDes8& aDesc, TSockAddr& to, int flags, TRequestStatus& aStatus);
 	 TInt NotifyActivity(TUint aEvents, TRequestStatus& aRequest, TTimeIntervalMicroSeconds32 aTimeout);
 	 void TweakWatchedEvents(TUint& events);
 	 TInt TweakReadyEvents(TInt errval);
