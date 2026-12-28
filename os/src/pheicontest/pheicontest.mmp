@@ -1,0 +1,14 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
+
+// pheicontest.mmp -- OURS: pictures of a MIF file at given sizes (see pheicontest.cpp)
+TARGET			pheicontest.exe
+TARGETTYPE		exe
+UID				0x1000007a 0xE70157A8
+VENDORID		0
+CAPABILITY		WriteDeviceData
+
+MW_LAYER_SYSTEMINCLUDE
+SOURCEPATH		.
+SOURCE			pheicontest.cpp
+LIBRARY			euser.lib bafl.lib fbscli.lib cone.lib eikcore.lib aknicon.lib

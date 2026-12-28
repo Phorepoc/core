@@ -171,7 +171,21 @@ TAknContentDimensions AknIconSrvUtils::RenderPreparedIconL(
     // Phorepoc: an icon whose data cannot be rendered (e.g. an SVG element the engine does not support) must not reach the
     // client as a bitmap without content -- the home screen was panicked by WSERV (panic 7) over one. On any error but
     // KErrNoMemory the icon becomes a valid, fully transparent bitmap + mask of the requested size, and the error is logged.
-    TRAPD( renderErr, aHandler.RenderPreparedIconL(renderBitmap, aMask ,resultSize, aBitmapDepth, EGray256,aColor, isAppIcon) );
+    // The same for a picture asked for before its control has a size: a vector picture has no bitmap of 0x0 (the shift key of the
+    // on-screen keyboard got one without a handle, and the keyboard's server stopped). It is an empty bitmap until the size is set.
+    TInt renderErr = KErrNone;
+    if ( resultSize.iWidth <= 0 || resultSize.iHeight <= 0 )
+        {
+        User::LeaveIfError( renderBitmap->Create( TSize( 0, 0 ), aBitmapDepth ) );
+        if ( aMask )
+            {
+            User::LeaveIfError( aMask->Create( TSize( 0, 0 ), EGray256 ) );
+            }
+        }
+    else
+        {
+        TRAP( renderErr, aHandler.RenderPreparedIconL(renderBitmap, aMask ,resultSize, aBitmapDepth, EGray256,aColor, isAppIcon) );
+        }
     if ( renderErr != KErrNone )
         {
         if ( renderErr == KErrNoMemory )
