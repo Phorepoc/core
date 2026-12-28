@@ -1122,6 +1122,8 @@ LOCAL_D void GetPointerEvent(TPointerEvent::TType& aType, const TRawEvent &aRawE
 		}
 	}
 
+extern TInt PhWheelModifier();	// ph_wheel.cpp
+
 TBool TWindowServerEvent::MousePress(const TRawEvent &aRawEvent, const CWsWindowGroup *aGroupWin)
 	//
 	//Return EFalse if known not to be a Mouse Event
@@ -1138,7 +1140,7 @@ TBool TWindowServerEvent::MousePress(const TRawEvent &aRawEvent, const CWsWindow
 			point3D = aRawEvent.Pos3D();
 			}
 		TWsEvent event;
-		TAdvancedPointerEventHelper::InitAdvancedPointerEvent(event, type,iKeyTranslator->GetModifierState(),point3D,aRawEvent.PointerNumber());
+		TAdvancedPointerEventHelper::InitAdvancedPointerEvent(event, type,iKeyTranslator->GetModifierState() | PhWheelModifier(),point3D,aRawEvent.PointerNumber());
 		TWsPointer::ProcessWsEvent(event, aGroupWin, ETrue);
 		}
 	return handled;
@@ -1706,13 +1708,15 @@ void CRawEventReceiver::DoCancel()
 	UserSvr::RequestEventCancel();
 	}
 
+extern TBool PhWheelFilter(const TRawEvent& aEvent);	// ph_wheel.cpp
+
 void CRawEventReceiver::RunL()
 	{
 #ifdef LOG_WSERV_EVENTS
     RDebug::Printf("_WSEVENT_KEY: CRawEventReceiver::RunL Entry point for event receiver");
 #endif
 //__PROFILE_START(11);
-	if (TWsPointer::PreProcessDriverEvent(iEventBuf.Event()
+	if (!PhWheelFilter(iEventBuf.Event()) && TWsPointer::PreProcessDriverEvent(iEventBuf.Event()
 #if defined(__WINS__)
 													,ETrue
 #endif

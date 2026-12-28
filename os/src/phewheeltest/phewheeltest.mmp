@@ -1,0 +1,16 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
+
+// phewheeltest.mmp -- see phewheeltest.cpp
+TARGET			phewheeltest.exe
+TARGETTYPE		exe
+UID				0x1000007a 0xE70157AC
+CAPABILITY		None
+VENDORID		0
+EPOCSTACKSIZE	0x8000
+OS_LAYER_SYSTEMINCLUDE_SYMBIAN
+SYSTEMINCLUDE	../../inc
+SOURCEPATH		.
+SOURCE			phewheeltest.cpp
+LIBRARY			euser.lib ws32.lib gdi.lib
+SMPSAFE

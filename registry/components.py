@@ -360,9 +360,9 @@ COMPONENTS = {
                       rom="wserv_nga.exe", rom_as="wserv.exe", heap_max=0x1000000,
                       arm_heap_max=0x1000000,
                       **({"drop": ["WSTOP.CPP", "INIFILE.CPP", "CLIENT.CPP", "WINBASE.CPP", "POINTER.CPP", "EVENT.CPP", "SCREEN.CPP"], "extra": [".wsdbg-build/WSTOP.CPP", "toolchain/shims/wserv_board/screen_nga.cpp", "toolchain/shims/wserv_board/inifile_board.cpp",
-                                                                          "toolchain/shims/wserv_board/client_nga.cpp", "toolchain/shims/wserv_board/winbase_nga.cpp", "toolchain/shims/wserv_board/pointer_nga.cpp", "toolchain/shims/wserv_board/event_nga.cpp"]}
+                                                                          "toolchain/shims/wserv_board/client_nga.cpp", "toolchain/shims/wserv_board/winbase_nga.cpp", "toolchain/shims/wserv_board/pointer_nga.cpp", "toolchain/shims/wserv_board/event_nga.cpp", "toolchain/shims/wserv_board/ph_wheel.cpp"]}
                          if os.environ.get("WSERV_DBG") == "1" else
-                         {"drop": ["INIFILE.CPP", "CLIENT.CPP", "WINBASE.CPP", "POINTER.CPP", "EVENT.CPP", "DIRECT.CPP", "SCREEN.CPP", "GROUPWIN.CPP", "wnredraw.cpp", "redrawmsgwindow.cpp", "cliwin.cpp", "SCRDEV.CPP", "walkwindowtree.cpp"], "extra": ["toolchain/shims/wserv_board/GroupWin_nga.cpp", "toolchain/shims/wserv_board/Direct_nga.cpp", "toolchain/shims/wserv_board/screen_nga.cpp", "toolchain/shims/wserv_board/inifile_board.cpp", "toolchain/shims/wserv_board/client_nga.cpp", "toolchain/shims/wserv_board/winbase_nga.cpp", "toolchain/shims/wserv_board/pointer_nga.cpp", "toolchain/shims/wserv_board/event_nga.cpp", "toolchain/shims/wserv_board/wnredraw_nga.cpp", "toolchain/shims/wserv_board/redrawmsgwindow_nga.cpp", "toolchain/shims/wserv_board/cliwin_nga.cpp", "toolchain/shims/wserv_board/scrdev_nga.cpp", "toolchain/shims/wserv_board/walkwindowtree_nga.cpp"]}),
+                         {"drop": ["INIFILE.CPP", "CLIENT.CPP", "WINBASE.CPP", "POINTER.CPP", "EVENT.CPP", "DIRECT.CPP", "SCREEN.CPP", "GROUPWIN.CPP", "wnredraw.cpp", "redrawmsgwindow.cpp", "cliwin.cpp", "SCRDEV.CPP", "walkwindowtree.cpp"], "extra": ["toolchain/shims/wserv_board/GroupWin_nga.cpp", "toolchain/shims/wserv_board/Direct_nga.cpp", "toolchain/shims/wserv_board/screen_nga.cpp", "toolchain/shims/wserv_board/inifile_board.cpp", "toolchain/shims/wserv_board/client_nga.cpp", "toolchain/shims/wserv_board/winbase_nga.cpp", "toolchain/shims/wserv_board/pointer_nga.cpp", "toolchain/shims/wserv_board/event_nga.cpp", "toolchain/shims/wserv_board/ph_wheel.cpp", "toolchain/shims/wserv_board/wnredraw_nga.cpp", "toolchain/shims/wserv_board/redrawmsgwindow_nga.cpp", "toolchain/shims/wserv_board/cliwin_nga.cpp", "toolchain/shims/wserv_board/scrdev_nga.cpp", "toolchain/shims/wserv_board/walkwindowtree_nga.cpp"]}),
                       defs=["PH_WS_NGA"] + (["LOG_WSERV_EVENTS"] if os.environ.get("WSERV_EVLOG") == "1" else []), libs=["centralrepository.lib"],
                       flags=["-I", os.path.join(OS_ROOT, "inc")] + (["-finput-charset=ISO-8859-1"] if os.environ.get("WSERV_EVLOG") == "1" else [])),   # (EVQUEUE.CPP's trace texts are Latin-1)
     # the NGA standard render stage: displayrenderstage -> libWFC (+ the fb/debugbar stages); replaces 2001b70b
@@ -607,10 +607,10 @@ COMPONENTS = {
     # transparent window background it was created with -- the opaque toolbar colour showed white around its frames;
     # and the home screen's semi-transparent soft keys are one band across the bar (DrawSemiTransparency), not three boxes
     "eikcoctl": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.classicui/uifw/EikStd/coctlsrc/EIKCOCTL.MMP",
-                     drop=["eikcba.cpp"], extra=["toolchain/shims/eikcba_fix/eikcba.cpp"],
+                     drop=["eikcba.cpp", "EIKEDWIN.CPP"], extra=["toolchain/shims/eikcba_fix/eikcba.cpp", "toolchain/shims/eikedwin_fix/eikedwin.cpp"],
                      # (-fkeep-inline-functions: CTextListItemDrawer::Font is `EXPORT_C inline` -- RVCT emitted the out-of-line body the
                      # .def exports, GCC only where something calls it, so ordinal 486 was the unimplemented-export stub)
-                     flags=["-fkeep-inline-functions"],
+                     flags=["-fkeep-inline-functions", "-I", os.path.join(OS_ROOT, "inc")],
                      x32_flags=["-Dabs(x)=__builtin_abs(x)"]),
     "eikctl": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.classicui/uifw/eikctl/group/eikctl.mmp"),
     "eikdlg": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.classicui/uifw/EikStd/dlgsrc/EIKDLG.MMP"),
@@ -1302,6 +1302,7 @@ COMPONENTS = {
     "phealloctest": dict(mmp=os.path.join(OS_ROOT, "src/phealloctest/phealloctest.mmp")),   # allocator / fast-exec cost (perf 2026-10-26)
     "phedirtest": dict(mmp=os.path.join(OS_ROOT, "src/phedirtest/phedirtest.mmp"), test=True),   # the time to find a name in a folder of many files
     "phesocktest": dict(mmp=os.path.join(OS_ROOT, "src/phesocktest/phesocktest.mmp"), cdriver=True, test=True),   # non-blocking sockets of the C library to another device
+    "phewheeltest": dict(mmp=os.path.join(OS_ROOT, "src/phewheeltest/phewheeltest.mmp"), test=True, sis=True),   # the mouse wheel: steps as events, and as a drag
     "phelibctest": dict(mmp=os.path.join(OS_ROOT, "src/phelibctest/phelibctest.mmp"), cdriver=True, test=True, sis=True),   # clocks, pthread_once, thread stacks, IPv6 names of the C library
     "pheicontest": dict(mmp=os.path.join(OS_ROOT, "src/pheicontest/pheicontest.mmp"), test=True),   # pictures of a MIF file at given sizes; switches the "device has keys" property
     "sistestdll": dict(mmp=os.path.join(OS_ROOT, "src/sistest/sistestdll.mmp"), sis=True, allow_wsd=True),

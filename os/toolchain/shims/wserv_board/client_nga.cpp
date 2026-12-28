@@ -45,6 +45,7 @@
 #include "windowelementset.h"
 #include "drawresource.h"
 #include <phorepoc/phewgplace.h>
+#include <phorepoc/phewheel.h>
 
 extern CDebugLogBase* wsDebugLog;
 _LIT(KWSERVSessionPanicCategory,"WSERV");
@@ -96,8 +97,12 @@ CWsClient::CWsClient(RThread aClient) : iClient(aClient), iGraphicMessageQueue(t
 	iScreen = CWsTop::Screen();
 	}
 
+extern TInt PhWheelTake(CWsClient* aClient, TBool aSteps);	// ph_wheel.cpp
+extern void PhWheelGone(CWsClient* aClient);
+
 CWsClient::~CWsClient()
 	{
+	PhWheelGone(this);
 	CWsTop::WindowServer()->RemoveAllGraphicDrawers(*this); // deindexes all graphic drawers owned by this client
 
 	delete iTempCustomTextCursor.iCursor;
@@ -2016,6 +2021,9 @@ void CWsClient::DoServiceL(const RMessage2& aMessage, TBool& aCompleteRequest)	/
 	case EPheWgPlaceSet:
 	case EPheWgPlaceGet:
 		SetReply(PhPlaceMessage(aMessage));
+		break;
+	case EPheWheelTake:
+		SetReply(PhWheelTake(this, aMessage.Int0()));
 		break;
 	default:
 		if (function&EWservMessAsynchronousService)
