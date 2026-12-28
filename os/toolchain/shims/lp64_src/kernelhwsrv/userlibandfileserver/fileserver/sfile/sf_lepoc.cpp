@@ -2768,11 +2768,13 @@ TInt CheckRomExports(const TRomImageHeader* aR, const E32Image* aI)
 	__IF_DEBUG(Printf("CheckRomExports"));
 	if (aR->iExportDirCount == 0)
 		return aI->iCurrentImportCount ? KErrNotSupported : KErrNone;
-	const TUint32* xd = (const TUint32*)aR->iExportDir;
+	// PHOREPOC: ordinals count from 1 (the 2010 xd[*p] tested the export after the wanted one, and read past the end for
+	// the last one); LP64: the entries are 8 bytes
+	const TLinAddr* xd = (const TLinAddr*)aR->iExportDir;
 	const TUint32* p = aI->iCurrentImportList;
 	const TUint32* pE = p + aI->iCurrentImportCount;
 	for (; p<pE; ++p)
-		if (xd[*p] == 0)
+		if (*p != 0 && xd[*p - 1] == 0)
 			return KErrNotSupported;
 	return KErrNone;
 	}
@@ -2857,12 +2859,14 @@ TInt CheckRequiredImports(E32Image* aImporter, E32Image* aExporter, TInt aAction
 	TBool hasNmdExp = (aExporter->iAttr & ECodeSegAttNmdExpData);
 	const TUint32* p = aImporter->iCurrentImportList;
 	const TUint32* pE = p + aImporter->iCurrentImportCount;
-	const TUint32* pX = (const TUint32*)aExporter->iExportDirLoad - 1;
-	TUint32 xep = aExporter->iFileEntryPoint;
+	const TBool wide = !(aExporter->iAttr & KSop64CodeSegAttr);	// LP64: 8-byte entries, but for a 32-bit code segment
+	const TLinAddr* pX = (const TLinAddr*)aExporter->iExportDirLoad - 1;
+	const TUint32* pX32 = (const TUint32*)aExporter->iExportDirLoad - 1;
+	TLinAddr xep = aExporter->iFileEntryPoint;
 	for (; p<pE; ++p)
 		{
 		TUint32 x = *p;
-		TUint32 xx = pX[x];
+		TLinAddr xx = wide ? pX[x] : pX32[x];
 		if ((xx==0 && (x!=0 || (x==0&&hasNmdExp))) || xx==xep)
 			return KErrNotSupported;
 		}

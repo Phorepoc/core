@@ -2935,11 +2935,13 @@ TInt CheckRomExports(const TRomImageHeader* aR, const E32Image* aI)
 	__IF_DEBUG(Printf("CheckRomExports"));
 	if (aR->iExportDirCount == 0)
 		return aI->iCurrentImportCount ? KErrNotSupported : KErrNone;
+	// PHOREPOC: ordinals count from 1 (the 2010 xd[*p] tested the export after the wanted one, and read past the end for
+	// the last one)
 	const TUint32* xd = (const TUint32*)aR->iExportDir;
 	const TUint32* p = aI->iCurrentImportList;
 	const TUint32* pE = p + aI->iCurrentImportCount;
 	for (; p<pE; ++p)
-		if (xd[*p] == 0)
+		if (*p != 0 && xd[*p - 1] == 0)
 			return KErrNotSupported;
 	return KErrNone;
 	}
