@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: EPL-2.0
 
 // phebootanim.cpp -- OURS: the start-up animation (Etesian's, see NOTICE), in place of the release's SplashScreen.
-// The loop runs while the system starts. When Startup says that the start-up picture is to go (KPSSplashShutdown), the end is played once,
-// over whatever comes up below it; a tap ends it at once. A question for a PIN takes the picture away too: then the window
-// goes, and the end is played when the question has been answered.
-// Settings, central repository 0xE7015840: 1 = animation (0: only the word, standing, and no end), 2 = the word (empty: the one in the data),
+// The loop runs while the system starts. The end is played once, as soon as the home screen is up (KPSIdlePhase1Ok). Startup says a little later
+// that the start-up picture is to go (KPSSplashShutdown): only then the last picture fades, and from then on a tap ends it at once. A question for
+// a PIN takes the picture away too: then the window goes, and the end is played when the question has been answered.
+// Settings, central repository 0xE7015840: 1 = animation (0: only the word, standing, and no end), 2 = the word (empty: the one in the data).
 // A UI shell from a package may bring its own animation, and a program that goes with the end of it (phedevmenu/pheshells.h: bootanim, bootend).
 #include "bootanim_app.h"
 #include "../phedevmenu/pheshells.h"
@@ -13,7 +13,9 @@
 _LIT(KFolder, "z:\\resource\\phebootanim\\");
 _LIT(KData, "bootanim.dat");
 _LIT(KGroupName, "S60SplashScreenGroup");
+_LIT(KWsIni, "z:\\system\\data\\wsini.ini");
 const TUid KSettings = { TInt(0xE7015840) };
+const TUint32 KOrientation = 13;									// pheorient.h, KPheDevKeyOrientation
 const TInt KLongest = 120;											// seconds: the picture never stays longer (as in the release)
 const TInt KEndWait = 700000, KStandingFrame = 30, KFadeFrames = 8;
 
@@ -66,7 +68,7 @@ private:
 class CPheBootAnim : public CTimer
 	{
 public:
-	CPheBootAnim() : CTimer(EPriorityStandard), iSplash(*this, KPSSplashShutdown), iPhase(*this, KPSStartupUiPhase), iAnimated(1) { CActiveScheduler::Add(this); }
+	CPheBootAnim() : CTimer(EPriorityStandard), iSplash(*this, KPSSplashShutdown), iPhase(*this, KPSStartupUiPhase), iIdle(*this, KPSIdlePhase1Ok), iAnimated(1) { CActiveScheduler::Add(this); }
 	~CPheBootAnim();
 	void ConstructL();
 	void Changed(TUint aKey);
@@ -77,16 +79,19 @@ private:
 	void RunL();
 	void SizeL();
 	void LoadL();
+	void TurnL();
 	void ShellL(RFs& aFs, TFileName& aFolder);
 	void UserWordL(const TDesC& aWord);
 	void Paint();
 	void Finale();
+	void Play();
+	TBool Special() const;
 	TInt Ticks() const { return TInt(TInt64(User::NTickCount() - iStart) * iTick * iAnim->Fps() / 1000000); }	// frames since iStart
 
 	RWsSession iWs; CWsScreenDevice* iScreen; CWindowGc* iGc; RWindowGroup iGroup; RWindow iWindow; CPheEvents* iEvents;
-	CPheWatch iSplash, iPhase;
-	TPheBootFrame* iAnim; HBufC8* iData; CFbsBitmap* iBitmap; HBufC* iWord; HBufC* iEndProgram; CPheEnd* iEnd;
-	TState iState; TUint32 iStart; TInt iTick, iAnimated, iFrames, iMode; TUint32 iBegun, iAsked;
+	CPheWatch iSplash, iPhase, iIdle;
+	TPheBootFrame* iAnim; HBufC8* iData; CFbsBitmap* iBitmap; CFbsBitmap* iShown; HBufC* iWord; HBufC* iEndProgram; CPheEnd* iEnd;
+	TState iState; TUint32 iStart; TInt iTick, iAnimated, iFrames, iMode; TBool iGone, iHeld; TUint32 iBegun, iAsked;
 	};
 
 void CPheWatch::RunL()
@@ -113,7 +118,7 @@ CPheBootAnim::~CPheBootAnim()
 	Cancel();
 	delete iEnd; delete iEndProgram; delete iEvents;
 	iWindow.Close(); iGroup.Close();
-	delete iBitmap; delete iGc; delete iScreen; delete iAnim; delete iData; delete iWord;
+	delete iBitmap; delete iShown; delete iGc; delete iScreen; delete iAnim; delete iData; delete iWord;
 	iWs.Close();
 	}
 
@@ -124,12 +129,13 @@ void CPheBootAnim::ConstructL()
 	iBegun = User::NTickCount();
 	RProperty::Define(KPSUidStartup, KPSSplashShutdown, RProperty::EInt, TSecurityPolicy(ECapabilityReadDeviceData), TSecurityPolicy(ECapabilityWriteDeviceData));
 	RProperty::Set(KPSUidStartup, KPSSplashShutdown, ESplashRunning);
-	iSplash.Start();
+	iSplash.Start(); iIdle.Start();
 
 	User::LeaveIfError(iWs.Connect());
 	iScreen = new (ELeave) CWsScreenDevice(iWs);
 	User::LeaveIfError(iScreen->Construct(0));
 	User::LeaveIfError(iScreen->CreateContext(iGc));
+	TRAP_IGNORE(TurnL());
 	iMode = iScreen->CurrentScreenMode();
 	iGroup = RWindowGroup(iWs);
 	User::LeaveIfError(iGroup.Construct((TUint32)(TAny*)this, ETrue));
@@ -151,6 +157,52 @@ void CPheBootAnim::ConstructL()
 		RDebug::Printf("PH: [bootanim] no animation: %d", e);						// a black screen until the system is up
 	iStart = User::NTickCount();
 	After(1000);
+	}
+
+// The window server starts in its first screen mode, which is portrait; the status pane server turns the screen some seconds later when the device's
+// normal state (Avkon's hardware state 0 in wsini.ini) or the user's choice is landscape. The animation begins the way the screen ends up.
+void CPheBootAnim::TurnL()
+	{
+	RFs fs;
+	User::LeaveIfError(fs.Connect());
+	CleanupClosePushL(fs);
+	RFile file;
+	User::LeaveIfError(file.Open(fs, KWsIni, EFileRead | EFileShareReadersOnly));
+	CleanupClosePushL(file);
+	TInt size = 0;
+	User::LeaveIfError(file.Size(size));
+	HBufC8* text = HBufC8::NewLC(size);
+	TPtr8 raw(text->Des());
+	User::LeaveIfError(file.Read(raw));
+	const TPtrC16 ini((const TUint16*)raw.Ptr(), raw.Length() / 2);						// UTF-16
+	TInt modes[2] = { 0, 0 };															// 1 .. n: of state 0, and its alternate
+	for (TInt i = 0; i < 2; i++)
+		{
+		TPtrC16 name(i ? _S16("S60_HWSTATE_ALT_SCREENMODE0 ") : _S16("S60_HWSTATE_SCREENMODE0 "));
+		const TInt at = ini.Find(name);
+		if (at >= 0)
+			TLex16(ini.Mid(at + name.Length())).Val(modes[i]);
+		}
+	CleanupStack::PopAndDestroy(3);
+	TInt choice = 0;																	// pheorient.h: 0 automatic, 1 portrait, 2 landscape
+	CRepository* repo = NULL;
+	TRAPD(e, repo = CRepository::NewL(KPheDevMenuRepoUid));
+	if (!e)
+		repo->Get(KOrientation, choice);
+	delete repo;
+	for (TInt i = 0; i < 2; i++)
+		{
+		if (modes[i] < 1 || modes[i] > iScreen->NumScreenModes())
+			continue;
+		TPixelsTwipsAndRotation m;
+		iScreen->GetScreenModeSizeAndRotation(modes[i] - 1, m);
+		if (choice && (m.iPixelSize.iWidth > m.iPixelSize.iHeight) != (choice == 2))
+			continue;
+		if (modes[i] - 1 != iScreen->CurrentScreenMode())
+			iScreen->SetScreenMode(modes[i] - 1);
+		iScreen->SetAppScreenMode(modes[i] - 1);										// what SizeInPixels() follows
+		return;
+		}
 	}
 
 void CPheBootAnim::LoadL()
@@ -216,6 +268,9 @@ void CPheBootAnim::SizeL()
 	iWindow.SetExtent(TPoint(0, 0), size);
 	delete iAnim; iAnim = NULL;
 	delete iBitmap; iBitmap = NULL;
+	delete iShown; iShown = NULL;
+	iShown = new (ELeave) CFbsBitmap;
+	User::LeaveIfError(iShown->Create(size, EColor16MU));
 	CFbsBitmap* bitmap = new (ELeave) CFbsBitmap;
 	CleanupStack::PushL(bitmap);
 	User::LeaveIfError(bitmap->Create(size, EColor16MU));
@@ -280,12 +335,15 @@ void CPheBootAnim::Paint()
 	iGc->BitBlt(TPoint(0, 0), iBitmap);
 	iGc->Deactivate();
 	iWindow.EndRedraw();
-	iWs.Finish();																	// the bitmap is free again
+	iWs.Flush();
+	// The next picture goes into the other bitmap: this one may still be read. (Not RWsSession::Finish(): the window server then waits for the
+	// compositor, and the system's start stands still when that one waits for the window server, as it does with its first picture.)
+	CFbsBitmap* shown = iBitmap; iBitmap = iShown; iShown = shown;
 	}
 
 void CPheBootAnim::Event(const TWsEvent& aEvent)
 	{
-	if (aEvent.Type() == EEventPointer && iState == EEnd && aEvent.Pointer()->iType == TPointerEvent::EButton1Down)
+	if (aEvent.Type() == EEventPointer && iState == EEnd && iGone && aEvent.Pointer()->iType == TPointerEvent::EButton1Down)
 		{
 		RDebug::Printf("PH: [bootanim] ended by a tap");
 		Cancel(); CActiveScheduler::Stop();
@@ -321,6 +379,15 @@ void CPheBootAnim::RunL()
 			RDebug::Printf("PH: [bootanim] %d of %d frames", iFrames, last);
 			CActiveScheduler::Stop(); return;
 			}
+		const TInt hold = last - KFadeFrames;
+		if (n > hold && !iGone)															// Startup is not ready: the last picture stays
+			{
+			n = hold;
+			iStart = User::NTickCount() - TUint32(TInt64(hold) * 1000000 / iAnim->Fps() / iTick);
+			if (iHeld)
+				{ After(50000); return; }
+			iHeld = ETrue;
+			}
 		frame = loop + n;
 		if (n > last - KFadeFrames)
 			fade = (last - 1 - n) * 256 / KFadeFrames;							// the last one is black
@@ -337,24 +404,42 @@ void CPheBootAnim::RunL()
 	After(TInt(Max(next - now, TInt64(1000))));
 	}
 
-void CPheBootAnim::Finale()
+TBool CPheBootAnim::Special() const									// a start that does not lead to the home screen
 	{
 	TInt state = 0;
 	RProperty::Get(KPSUidStartup, KPSGlobalSystemState, state);
-	if (!iAnimated || !iAnim || state == ESwStateCharging || state == ESwStateAlarm || state == ESwStateFatalStartupError || state == ESwStateShuttingDown)
+	return state == ESwStateCharging || state == ESwStateAlarm || state == ESwStateFatalStartupError || state == ESwStateShuttingDown;
+	}
+
+// Startup wants the picture to go
+void CPheBootAnim::Finale()
+	{
+	if (!iAnimated || !iAnim || Special())
 		{ CActiveScheduler::Stop(); return; }
-	if (state == ESwStateSecurityCheck && iState == ELoop)							// a PIN is asked for
+	TInt state = 0;
+	RProperty::Get(KPSUidStartup, KPSGlobalSystemState, state);
+	if (state == ESwStateSecurityCheck && iState != EHidden)						// a PIN is asked for
 		{
-		iState = EHidden;
+		iState = EHidden; iHeld = EFalse;
+		delete iEnd; iEnd = NULL;
 		iWindow.SetVisible(EFalse); iGroup.SetOrdinalPosition(-1, ECoeWinPriorityNormal); iWs.Flush();
 		iPhase.Start();
 		return;
 		}
 	if (iState == EHidden)
 		{ iWindow.SetVisible(ETrue); iGroup.SetOrdinalPosition(0, ECoeWinPriorityAlwaysAtFront + 1); }
+	iGone = ETrue;
 	iGroup.EnableReceiptOfFocus(EFalse);											// what comes up below gets the keys
+	if (iState == ELoop || iState == EHidden)
+		Play();
+	}
+
+// The end, with the program that goes with it
+void CPheBootAnim::Play()
+	{
 	if (iEndProgram)
 		{
+		delete iEnd;
 		iEnd = new CPheEnd(*this);
 		if (iEnd && iEnd->Start(*iEndProgram) == KErrNone)
 			{ iState = EWaitEnd; iAsked = User::NTickCount(); Cancel(); After(1000); return; }
@@ -373,8 +458,10 @@ void CPheBootAnim::Begin()
 
 void CPheBootAnim::Changed(TUint aKey)
 	{
-	if (aKey == KPSSplashShutdown ? iState == ELoop && iSplash.Value() == ESplashShutdown : iState == EHidden && iPhase.Value() >= EStartupUiPhaseSystemWelcomeDone)
+	if (aKey == KPSSplashShutdown ? iState != EHidden && !iGone && iSplash.Value() == ESplashShutdown : aKey == KPSStartupUiPhase && iState == EHidden && iPhase.Value() >= EStartupUiPhaseSystemWelcomeDone)
 		Finale();
+	else if (aKey == KPSIdlePhase1Ok && iState == ELoop && iIdle.Value() == EIdlePhase1Ok && iAnimated && iAnim && !Special())
+		Play();
 	}
 
 static void MainL()
