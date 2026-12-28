@@ -1,0 +1,13 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
+
+// phetimertest.mmp -- OURS: timers cancelled in the moment they expire (see phetimertest.cpp)
+TARGET			phetimertest.exe
+TARGETTYPE		exe
+UID				0x1000007a 0xE70157AE
+VENDORID		0
+
+OS_LAYER_SYSTEMINCLUDE
+SOURCEPATH		.
+SOURCE			phetimertest.cpp
+LIBRARY			euser.lib hal.lib
