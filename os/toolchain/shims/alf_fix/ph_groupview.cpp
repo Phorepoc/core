@@ -459,12 +459,12 @@ void UnderRow(TUint32* aPicture, const TUint32* aSurface, TInt aPixels, TInt aFr
 		}
 	}
 
-// aRect: the window in the picture. ETrue: the surface is there (its format may still be one this file cannot read)
-TBool Under(CFbsBitmap& aPicture, const TRect& aRect, const TSurfaceId& aId)
+// aRect: the window in the picture
+void Under(CFbsBitmap& aPicture, const TRect& aRect, const TSurfaceId& aId)
 	{
 	SymbianStreamType stream = NULL;
 	if (SymbianStreamAcquire(&aId, &stream) != KErrNone || !stream)
-		return EFalse;
+		return;
 	khronos_int32_t w = 0, h = 0, stride = 0, pixel = 0;
 	SymOwfPixelFormat format = 0;
 	SymbianStreamGetHeader(stream, &w, &h, &stride, &format, &pixel);
@@ -493,10 +493,9 @@ TBool Under(CFbsBitmap& aPicture, const TRect& aRect, const TSurfaceId& aId)
 		SymbianStreamReleaseReadBuffer(stream, buffer);
 		}
 	SymbianStreamRemoveReference(stream);
-	return ETrue;
 	}
 
-// the surfaces of a tree of windows, the topmost first: each fills only what is still open
+// the surfaces of a tree of windows, the topmost first: each fills only what is still open. ETrue: there is one, even if it has no frame yet
 TBool SurfacesUnder(CHuiVisual& aVisual, CFbsBitmap& aPicture, const TPoint& aOrigin)
 	{
 	if (aVisual.iOpacity.Now() <= 0.0f)
@@ -510,8 +509,11 @@ TBool SurfacesUnder(CHuiVisual& aVisual, CFbsBitmap& aPicture, const TPoint& aOr
 		{
 		TRect r(aVisual.DisplayRect());
 		r.Move(-aOrigin);
-		if (!r.IsEmpty() && Under(aPicture, r, id))
+		if (!r.IsEmpty())
+			{
+			Under(aPicture, r, id);
 			any = ETrue;
+			}
 		}
 	return any;
 	}
@@ -525,7 +527,9 @@ TUint Mix(TUint aSum, TUint aValue)
 
 // the places and states of a tree of windows as one number
 // (positions inside the group: moving the whole group changes nothing in its picture)
-TUint Layout(const CHuiVisual& aVisual, TUint aSum, const TPoint& aOrigin)
+// A window's surface belongs to it: it can come long after the window was drawn and without a command (a program on the whole display draws past the
+// window server, and gets its surface with the first frame that something covers)
+TUint Layout(CHuiVisual& aVisual, TUint aSum, const TPoint& aOrigin)
 	{
 	TRect r(aVisual.DisplayRect());
 	r.Move(-aOrigin);
@@ -536,6 +540,10 @@ TUint Layout(const CHuiVisual& aVisual, TUint aSum, const TPoint& aOrigin)
 	aSum = Mix(aSum, (TUint)r.iTl.iY);
 	aSum = Mix(aSum, (TUint)r.iBr.iX);
 	aSum = Mix(aSum, (TUint)r.iBr.iY);
+	TSurfaceId id;
+	if (!static_cast<CHuiCanvasVisual&>(aVisual).LayerExtent().IsEmpty() && SurfaceOf(aVisual, id))
+		for (TInt i = 0; i < 4; ++i)
+			aSum = Mix(aSum, id.iInternal[i]);
 	for (TInt i = aVisual.Count() - 1; i >= 0; --i)
 		aSum = Layout(aVisual.Visual(i), aSum, aOrigin);
 	return aSum;
