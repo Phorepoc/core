@@ -1,0 +1,23 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0
+
+// phebootanim.mmp -- OURS: the start-up animation, in place of the release's SplashScreen (same program name and UID: the start-up list,
+// Startup and the security notes know it by them). phebootanim.cpp
+#include <platform_paths.hrh>
+#include <data_caging_paths.hrh>
+
+TARGET			splashscreen.exe
+TARGETTYPE		exe
+UID				0x100039CE 0x100059DE
+VENDORID		0
+CAPABILITY		CAP_SERVER
+
+SOURCEPATH		.
+SOURCE			phebootanim.cpp
+USERINCLUDE		.
+MW_LAYER_SYSTEMINCLUDE
+
+LIBRARY			euser.lib ws32.lib gdi.lib fbscli.lib bitgdi.lib efsrv.lib hal.lib centralrepository.lib
+
+EPOCSTACKSIZE	0x4000
+EPOCHEAPSIZE	0x10000 0x800000

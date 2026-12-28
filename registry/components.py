@@ -1064,9 +1064,7 @@ COMPONENTS = {
     "unitconverterrfsplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.appsupport/coreapplicationuis/rfsplugins/UnitconverterRFSPlugin/group/UnitconverterRFSPlugin.mmp"),
     "msgcentrerfsplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.appsupport/coreapplicationuis/rfsplugins/msgcentrerfsplugin/group/msgcentrerfsplugin.mmp"),
     "mmkeybearer": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.appsupport/mediakeys/MMKeyBearer/group/MMKeyBearer.mmp"),
-    # splashscreen_ph: the window around the picture is cleared in the picture's background colour, not white
-    "splashscreen": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.appsupport/startupservices/SplashScreen/group/splashscreen.mmp",
-                         drop=["splashscreen.cpp"], extra=["toolchain/shims/splashscreen/splashscreen_ph.cpp"]),
+    "splashscreen": dict(mmp=os.path.join(OS_ROOT, "src/phebootanim/phebootanim.mmp")),   # the start-up animation, in place of the release's still picture
     "sanimsvgplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.appsupport/startupservices/startupanimation/sanimsvgplugin/group/sanimsvgplugin.mmp"),
     "oodmonitor": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.appsupport/sysresmonitoring/oodmonitor/group/OODMonitor.mmp"),
     "gsaccessoryplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.appsupport/systemsettings/GSAccessoryPlugin/group/GSAccessoryPlugin.mmp"),

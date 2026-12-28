@@ -1338,7 +1338,7 @@ void CWsRedrawMsgWindow::DrawWindow()
 		if (count > 0 && clears == count)
 			iBackColor = TRgb(0, 0, 0, 0);
 		else if (back == KRgbWhite && !HasElement() && (count == 0 || (count == 1 && iRedrawSegments[0]->iRedrawSegmentType == ESegmentTypePendingRedraw)))
-			iBackColor = TRgb(0x0b, 0x0d, 0x10);
+			iBackColor = KRgbBlack;
 		DrawBackgroundColor(*iRedrawRegion,(iFlags&EBackgroundClear)!=0);
 		iBackColor = back;
 		}

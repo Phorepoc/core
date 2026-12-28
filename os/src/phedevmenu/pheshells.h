@@ -14,6 +14,9 @@
 //   launcher=!:\sys\bin\hsapplicationlauncher.exe the shell's launcher: started last; it rendezvouses when the shell is up,
 //                                                 and the shell lives as long as it does
 //   icon=!:\resource\phe\shells\orbit.mif         optional
+//   bootanim=!:\resource\orbit\bootanim\         the folder of the shell's own start-up animation (bootanim.dat, os/src/phebootanim); optional
+//   bootend=!:\sys\bin\orbitend.exe              a program that goes with the end of the start-up animation; optional: it is started when the
+//                                                 system is up, and the end begins when it rendezvouses
 // No field has a length limit of ours: a shell is a heap object with a heap buffer per field.
 // The selection is CenRep key 10 of the developer-menu repository (the id; CenRep's own text limit is 1024 characters); key 1
 // (0 = S^3, 1 = S^4) is kept in step for the readers that only know the two built-in shells.
@@ -49,7 +52,7 @@ _LIT(KPheShellsDir, "\\resource\\phe\\shells\\");
 class CPheShell : public CBase
 	{
 public:
-	~CPheShell() { delete iId; delete iName; delete iStart; delete iLauncher; delete iIcon; }
+	~CPheShell() { delete iId; delete iName; delete iStart; delete iLauncher; delete iIcon; delete iBootAnim; delete iBootEnd; }
 	TPtrC Id() const { return iId ? TPtrC(*iId) : TPtrC(); }
 	TPtrC Name() const { return iName ? TPtrC(*iName) : TPtrC(); }
 	TPtrC Start() const { return iStart ? TPtrC(*iStart) : TPtrC(); }
@@ -79,6 +82,8 @@ public:
 	HBufC* iStart;		// start list (NULL = none)
 	HBufC* iLauncher;
 	HBufC* iIcon;
+	HBufC* iBootAnim;	// the folder of its start-up animation (NULL = the system's)
+	HBufC* iBootEnd;	// the program that goes with the end of that
 	TBool iBuiltin;
 	TUint32 iIdleUid;		// the UID of the shell's idle application (0 = none): published as the active idle UID once the launcher is up
 	};
@@ -123,6 +128,8 @@ inline CPheShell* PheShellParseLC(const TDesC8& aText, TChar aDrive)
 			else if (k->CompareF(_L("start")) == 0) CPheShell::SetL(s->iStart, *v);
 			else if (k->CompareF(_L("launcher")) == 0) CPheShell::SetL(s->iLauncher, *v);
 			else if (k->CompareF(_L("icon")) == 0) CPheShell::SetL(s->iIcon, *v);
+			else if (k->CompareF(_L("bootanim")) == 0) CPheShell::SetL(s->iBootAnim, *v);
+			else if (k->CompareF(_L("bootend")) == 0) CPheShell::SetL(s->iBootEnd, *v);
 			else if (k->CompareF(_L("idleuid")) == 0) { TLex lx(*v); TUint32 u = 0; if (lx.Val(u, EHex) == KErrNone) s->iIdleUid = u; }
 			CleanupStack::PopAndDestroy(2, k);		// v, k
 			}
