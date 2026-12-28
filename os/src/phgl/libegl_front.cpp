@@ -720,7 +720,7 @@ namespace
 		return *a == *b;
 		}
 
-	// ---- OpenVG (milestone O1, openvg-plan.md): eglBindAPI(EGL_OPENVG_API) routes this THREAD's config/surface/context
+	// ---- OpenVG (milestone O1): eglBindAPI(EGL_OPENVG_API) routes this THREAD's config/surface/context
 	// calls to the VG-only EGL (libEGL_sw.dll = riMiniEGL over the Khronos reference implementation, sflibopenvgrefimpl),
 	// so a client linking libEGL + libOpenVG (HWVG, rendervg10, nvgdecoder) works unchanged. Its handles never reach
 	// Mesa: configs / surfaces / contexts the VG EGL returned are remembered (gVgSet) and any call on one goes back to it.

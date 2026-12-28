@@ -17,7 +17,7 @@ S = 64
 def uid_checksum(u1, u2, u3):
     # the checksum comes from the repository's emitter (e32image.py), as it did for the earlier icons
     root = os.path.abspath(os.path.join(HERE, "..", "..", "..", ".."))
-    for base in (os.path.join(root, "..", "Symbian-ReverseEngineered", "emitter"), os.path.join(root, "tools", "emitter")):
+    for base in (os.path.join(os.environ.get("PHOREPOC_PDK", os.path.join(root, "..", "pdk")), "tools", "emitter"), os.path.join(root, "tools", "emitter")):
         if os.path.isfile(os.path.join(base, "e32image.py")):
             sys.path.insert(0, base)
             import e32image

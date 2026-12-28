@@ -91,7 +91,7 @@ RESOURCE SSM_COMMAND_LIST r_cmds
 	,r_cmd_ssmtest
 	// prio 0x7E01 -- PHOREPOC debug link: the file-service helper behind the PhoneLab Project panel
 	,r_cmd_phfs
-	// prio 0x7E02 -- PHOREPOC volume keys (audio-mixing-plan.md V0): media keys -> the mixer's master volume
+	// prio 0x7E02 -- PHOREPOC volume keys: media keys -> the mixer's master volume
 	,r_cmd_phvolume
 	// prio 0x7E03 -- PHOREPOC Applications-grid pre-warm (src/phemenuwarm): draws the launcher once so its icons are rasterised before the first Menu press
 	,r_cmd_phemenuwarm
@@ -197,7 +197,7 @@ RESOURCE SSM_START_PROCESS_INFO r_cmd_phfs
     }
 
 // ---------------------------------------------------------------------------
-// r_cmd_phvolume -- PHOREPOC (2026-10-15): src/phvolume, the volume keys (V0, audio-mixing-plan.md 3.3): steps the
+// r_cmd_phvolume -- PHOREPOC (2026-10-15): src/phvolume, the volume keys (V0): steps the
 // master level (P&S KPhAudioMasterVolume) the mixer applies. Non-critical: a ROM without phvolume.exe skips it.
 // ---------------------------------------------------------------------------
 //

@@ -19,7 +19,7 @@
  * by hand, because the EKA2L1 v10 executive uses different svc numbers than the
  * device dispatch table. For a euser that runs on OUR kernel the device numbers
  * (exec_user.h) are exactly right, so the device euser uses THIS TU in place of
- * those HLE seams. See docs/track-b/efile-link.md ("device vs bench euser").
+ * those HLE seams.
  *
  * Build (proven 2026-09-18, arm-none-eabi-g++ 14.2 via symcc, ARM):
  *   SYMCC_ARM=1 bash toolchain/symcc toolchain/euser_dll/dev_user_execs.cpp -O2 \

@@ -4,7 +4,7 @@
 """mkswi.py -- regenerate OUR install server sources from the RCL_3 baseline (src/phorepoc/swi): installserver.mmp (pointing at the
 baseline for every file but installmachine.cpp) and installmachine.cpp with the Phorepoc DEVELOPER MODE.
 
-Developer mode (user decision 2026-10-12: a dev device, signing handling undecided -> verification OFF by default, like
+Developer mode (a dev device, signing handling undecided -> verification OFF by default, like
 RomPatcher's install-server patch): `PhorepocDevMode = true` in Z:\\system\\data\\swipolicy.ini (config/swi/)
 makes the install server treat every package as validated to a trust anchor (protected UIDs/SIDs/VIDs, protected dirs and
 eclipsing all follow the trust status) and grant every capability the package's binaries request. `false` = stock Symbian

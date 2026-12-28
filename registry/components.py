@@ -1364,12 +1364,12 @@ COMPONENTS = {
                                                          "-I" + os.path.join(EPOC32_ROOT, "include/libc")],
                                defs=["try=if(1)", "catch(x)=else if(0)", "throw=for(User::Leave(-4);;)",
                                      "__declspec(x)="]),
-    # O1 (openvg-plan.md): the real Symbian^3 names, still software (the same facades over sflibopenvgrefimpl)
+    # O1: the real Symbian^3 names, still software (the same facades over sflibopenvgrefimpl)
     "libopenvg": dict(mmp=os.path.join(OS_ROOT, "src/openvg/libopenvg.mmp"), rom="libOpenVG.dll", defs=["__declspec(x)="],
                       **{"def": "oss.FCL.sf.os.graphics/openvg/openvginterface/eabi/libopenvg11u.def"}),
     "libopenvgu": dict(mmp=os.path.join(OS_ROOT, "src/openvg/libopenvgu.mmp"), rom="libOpenVGU.dll", defs=["__declspec(x)="],
                        **{"def": "oss.FCL.sf.os.graphics/openvg/openvginterface/eabi/libopenvgu11u.def"}),
-    # O2 (openvg-plan.md): the GPU engine (OpenVG on GLES2). Loaded with RLibrary by the RI (riPhvg.cpp) only when the
+    # O2: the GPU engine (OpenVG on GLES2). Loaded with RLibrary by the RI (riPhvg.cpp) only when the
     # mode property is 1; the board deltas riRasterizer/riImage/riPixelPipe/riPhvg of sflibopenvgrefimpl are its hooks.
     # nga=True: it runs on GLES2 through libEGL, which only an NGA ROM carries
     "phvg": dict(mmp=os.path.join(OS_ROOT, "src/phvg/phvg.mmp"), nga=True, vfp=True, allow_wsd=True, rom="phvg.dll",
@@ -3072,7 +3072,7 @@ COMPONENTS = {
     "biodb": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.messagingmw/messagingfw/biomsgfw/BDB/group/BIODB.MMP"),   # <- smcm; ALSO: oss.FCL.sf.mw.messagingmw/messagingfw/biomsgfw/BDB/group/BIODB.MMP
     "bifu": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.messagingmw/messagingfw/biomsgfw/BIFU/group/BIFU.MMP"),   # <- biodb; ALSO: oss.FCL.sf.mw.messagingmw/messagingfw/biomsgfw/BIFU/group/BIFU.MMP
     # watcher / SMS MTM look up (TSmsUtilities::ServiceIdL). NOT enough yet for the Inbox: BioWatchers/{BioWatcher,NbsWatcher}.mmp (the SMS
-    # receive watcher plug-ins) build but are not registered -- see telephony-plan.md, T1 results ("Messaging")
+    # receive watcher plug-ins) build but are not registered
     "mailinit": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/messagingappbase/msgavkon/Initialise/group/mailinit.mmp"),
     # its base. smsgetdetdescdefault = the ECom plug-in the watcher asks for a message's details / description text.
     "biowatcher": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.messagingmw/messagingfw/biomsgfw/BioWatchers/BioWatcher.mmp"),

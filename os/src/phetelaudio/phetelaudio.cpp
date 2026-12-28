@@ -9,7 +9,7 @@
 // the DSP route). This exe is the smallest policy there can be: it starts the server (CTelephonyAudioRoutingManager::NewL
 // does) and says "ok, route changed" to every request. Without a server the Phone engine's construction fails
 // (EPEMessagePEConstructionFailed: CTelephonyAudioRoutingProxy::ConstructL KErrNotFound) and no call ever shows.
-// Stage T7 replaces the policy body with the real codec route (AIF2 / the 'MODM' path, telephony-plan.md section 6).
+// Stage T7 replaces the policy body with the real codec route (AIF2 / the 'MODM' path).
 #include <e32base.h>
 #include <e32debug.h>
 #include <TelephonyAudioRouting.h>
