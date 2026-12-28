@@ -7013,7 +7013,11 @@ void CIp6Interface::Timeout(const TTime &aStamp)
 #endif
             // Some timers and values are different for IPv4 link local
             const TInt is_ip4_local = id->iId.IsV4Mapped() && id->iId.Scope() == KIp6AddrScopeLinkLocal;
-            const TUint retrans_timer = is_ip4_local ? CIp6Manager::TimerUnits(iND.iIPv4RetransTimer) : iRetransTimer;
+            // Phorepoc: an IPv4 address of a DHCP server or of the settings waits 200 ms for somebody who has it already, not the second meant for
+            // IPv6 (RetransTimer): the whole first connection after a start waited for it. An answer that comes later, within DupAddrDefendTime, still takes the address away.
+            const TUint ip4_wait = CIp6Manager::TimerUnits(200, 1000) + 1;      // (+ 1: never zero)
+            const TUint retrans_timer = is_ip4_local ? CIp6Manager::TimerUnits(iND.iIPv4RetransTimer)
+                : id->iId.IsV4Mapped() && iRetransTimer > ip4_wait ? ip4_wait : iRetransTimer;
             const TUint dup_transmits = is_ip4_local ? iND.iIPv4DupAddrDetectTransmits : iND.iDupAddrDetectTransmits;
             have_address = 1; // ..although, it may be tentative!
             if (aStamp < id->iCreated)
