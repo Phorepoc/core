@@ -36,8 +36,8 @@
 #define NTREEBINS         (32U)
 
 #ifndef MALLOC_ALIGNMENT
-#if defined(__x86_64__) && !defined(__KERNEL_MODE__)
-	#define MALLOC_ALIGNMENT ((TUint)16U)	// the x86-64 ABIs promise 16, and compilers use it (movaps): SLAB_CONFIG in heap_hybrid.cpp
+#if (defined(__x86_64__) || defined(__aarch64__)) && !defined(__KERNEL_MODE__)
+	#define MALLOC_ALIGNMENT ((TUint)16U)	// the x86-64 and AArch64 ABIs promise 16, and compilers use it (movaps): SLAB_CONFIG in heap_hybrid.cpp
 #else
 	#define MALLOC_ALIGNMENT ((TUint)8U)
 #endif

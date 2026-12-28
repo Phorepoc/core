@@ -19,7 +19,7 @@ static void Report(const char* aCase, TUint32 aTicks, TInt aOps)
 	}
 
 // Random blocks (three of four up to 64 bytes, as programs ask for; the others up to 4 KB) are allocated, resized and freed:
-// each must start where the ABI promises and keep its contents. On x86-64 a block of 16 bytes or more starts on a 16-byte
+// each must start where the ABI promises and keep its contents. On x86-64 and AArch64 a block of 16 bytes or more starts on a 16-byte
 // boundary (the compiler clears and copies such blocks with movaps); elsewhere a size that is a multiple of 8 gives 8.
 static const TInt KBlocks = 4000;
 static const TInt KSteps = 300000;
@@ -30,7 +30,7 @@ static TInt gDamaged;
 
 static void CheckAlign(const TBlock& aB)
 	{
-#ifdef __x86_64__
+#if defined(__x86_64__) || defined(__aarch64__)
 	const TUint mask = aB.iSize >= 16 ? 15 : 0;
 #else
 	const TUint mask = (aB.iSize & 7) ? 0 : 7;
