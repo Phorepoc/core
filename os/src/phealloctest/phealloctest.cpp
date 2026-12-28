@@ -111,11 +111,90 @@ static void RandomBlocks()
 	Report("random block step", ticks, KSteps);
 	}
 
+// ---- TRAP: every level of a nest gets its own result, the cleanup stack is unwound exactly to the trap, and threads do not see
+// each other's frames
+static void CountDown(TAny* aCount)
+	{
+	--*(TInt*)aCount;
+	}
+
+static void NestL(TInt aDepth, TInt aLeaveAt, TInt& aPushed, TInt& aWrong)
+	{
+	++aPushed;
+	CleanupStack::PushL(TCleanupItem(CountDown, &aPushed));
+	if (aDepth == aLeaveAt)
+		User::Leave(-1000 - aDepth);
+	if (aDepth < 6)
+		{
+		const TInt before = aPushed;
+		TRAPD(r, NestL(aDepth + 1, aLeaveAt, aPushed, aWrong));
+		// the level that leaves is caught by the one above it; every other level returns
+		if (r != (aDepth + 1 == aLeaveAt ? -1001 - aDepth : KErrNone) || aPushed != before)
+			++aWrong;
+		}
+	CleanupStack::PopAndDestroy();
+	}
+
+static TInt TrapThread(TAny* aWrong)
+	{
+	CTrapCleanup* const cleanup = CTrapCleanup::New();
+	if (!cleanup)
+		return KErrNoMemory;
+	TInt wrong = 0;
+	const RThread self;
+	const TThreadId id = self.Id();
+	for (TInt i = 0; i < 20000; ++i)
+		{
+		TInt pushed = 0;
+		TRAPD(r, NestL(0, i % 9, pushed, wrong));		// 7 and 8: no leave at all
+		if (r != (i % 9 == 0 ? -1000 : KErrNone) || pushed != 0 || self.Id() != id || User::TrapHandler() == NULL)
+			++wrong;
+		}
+	delete cleanup;
+	*(TInt*)aWrong = wrong;
+	return KErrNone;
+	}
+
+static void Traps()
+	{
+	const TInt KThreads = 6;
+	RThread t[KThreads];
+	TRequestStatus s[KThreads];
+	TInt wrong[KThreads];
+	TInt bad = 0;
+	for (TInt i = 0; i < KThreads; ++i)
+		{
+		wrong[i] = -1;
+		TInt r = t[i].Create(KNullDesC, TrapThread, 0x4000, NULL, &wrong[i]);
+		if (r != KErrNone)
+			{
+			RDebug::Printf("PH: alloctest trap: no thread %d", r);
+			return;
+			}
+		t[i].Logon(s[i]);
+		t[i].Resume();
+		}
+	for (TInt i = 0; i < KThreads; ++i)
+		{
+		User::WaitForRequest(s[i]);
+		if (s[i] != KErrNone || t[i].ExitType() != EExitKill || wrong[i] != 0)
+			++bad;
+		t[i].Close();
+		}
+	RDebug::Printf("PH: alloctest traps %s: %d of %d threads wrong", bad ? "FAILED" : "passed", bad, KThreads);
+	}
+
+static void NothingL(volatile TInt& aSink)
+	{
+	++aSink;
+	}
+
 GLDEF_C TInt E32Main()
 	{
 	if (HAL::Get(HAL::EFastCounterFrequency, gTicksPerSecond) != KErrNone || gTicksPerSecond <= 0)
 		return KErrNotSupported;
 	RandomBlocks();
+	Traps();
 	volatile TInt sink = 0;
 	TUint32 t0 = User::FastCounter();
 	for (TInt i = 0; i < KN; i++) sink += i;
@@ -132,6 +211,14 @@ GLDEF_C TInt E32Main()
 	t0 = User::FastCounter();
 	for (TInt i = 0; i < KN; i++) sink += (TInt)User::NTickCount();
 	Report("fast exec NTickCount", User::FastCounter() - t0, KN);
+
+	t0 = User::FastCounter();
+	for (TInt i = 0; i < KN; i++) { TRAP_IGNORE(NothingL(sink)); }
+	Report("TRAP without a leave", User::FastCounter() - t0, KN);
+
+	t0 = User::FastCounter();
+	for (TInt i = 0; i < KN; i++) { TRAP_IGNORE(User::Leave(KErrGeneral)); }
+	Report("TRAP with a leave", User::FastCounter() - t0, KN);
 
 	t0 = User::FastCounter();
 	for (TInt i = 0; i < KN; i++) { TAny* p = User::Alloc(64); User::Free(p); }
