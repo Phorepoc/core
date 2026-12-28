@@ -795,7 +795,17 @@ void DWsScreenDevice::ConstructL()
 	NewObjL();
 	TInt modeNumber = iScreen->ScreenSizeMode();
 	const TInt legacy = PhLegacyAppMode();
-	if (legacy >= 0 && iScreen->IsValidScreenSizeMode(legacy))
+	if (legacy >= 0 && iWsOwner->ClientMessage().SecureId() == RProcess().SecureId())
+		{
+		// ALFRED, a thread of this process: it draws the display, so its screen is the mode that is as large as the display
+		for (TInt i = 0; i < iScreen->NumScreenSizeModes(); ++i)
+			if (iScreen->IsValidScreenSizeMode(i) && iScreen->ScreenSizeModeData(i).iScreenSize == iScreen->SizeInPixels())
+				{
+				modeNumber = i;
+				break;
+				}
+		}
+	else if (legacy >= 0 && iScreen->IsValidScreenSizeMode(legacy))
 		modeNumber = legacy;						// a new client starts in the legacy mode, not in whatever mode the server is in now
 	const TSizeMode& mode=iScreen->ScreenSizeModeData(modeNumber);
 	TInt flags = iScreen->ModeFlagsL(modeNumber);

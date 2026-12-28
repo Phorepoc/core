@@ -34,6 +34,7 @@ private:
 		RWindow* iBar;
 		TBuf<32> iName;
 		};
+	TSize WholeScreenL();
 	void StartL(TInt aIndex);
 	TInt Find(TInt aIndex);
 	void BarL(TInt aIndex);
@@ -64,6 +65,30 @@ void CDesk::Report(const TDesC8& aStep)
 	TInt ram = 0;
 	HAL::Get(HAL::EMemoryRAMFree, ram);
 	RDebug::Printf("[place] +%u ms: %S; free RAM %d kB", User::NTickCount(), &aStep, ram / 1024);
+	}
+
+// With wsini LEGACY_APPMODE every program starts in the phone's screen mode, also on a larger screen. The desktop takes the mode that is as large as the
+// display, for the whole system and for itself; the programs keep theirs.
+TSize CDesk::WholeScreenL()
+	{
+	TSize display;
+	User::LeaveIfError(HAL::Get(HAL::EDisplayXPixels, display.iWidth));
+	User::LeaveIfError(HAL::Get(HAL::EDisplayYPixels, display.iHeight));
+	const TSize size = iScreen->SizeInPixels();
+	const TInt modes = iScreen->NumScreenModes();
+	for (TInt i = 0; i < modes; ++i)
+		{
+		TPixelsTwipsAndRotation mode;
+		iScreen->GetScreenModeSizeAndRotation(i, mode);
+		if (mode.iPixelSize == display && display.iWidth * display.iHeight > size.iWidth * size.iHeight)
+			{
+			RDebug::Printf("[place] screen mode %d in place of %d", i, iScreen->CurrentScreenMode());
+			iScreen->SetScreenMode(i);
+			iScreen->SetAppScreenMode(i);
+			return display;
+			}
+		}
+	return size;
 	}
 
 void CDesk::StartL(TInt aIndex)
@@ -229,7 +254,8 @@ void CDesk::RunL()
 	iScreen = new (ELeave) CWsScreenDevice(iWs);
 	User::LeaveIfError(iScreen->Construct());
 	User::LeaveIfError(iScreen->CreateContext(iGc));
-	iSize = iScreen->SizeInPixels();
+	const TSize program = iScreen->SizeInPixels();
+	iSize = WholeScreenL();
 	TFontSpec spec(KFont, 200);
 	iScreen->GetNearestFontToDesignHeightInPixels(iFont, TFontSpec(KFont, 16));
 	iDragged = -1;
@@ -253,7 +279,8 @@ void CDesk::RunL()
 	RProcess::Rendezvous(KErrNone);
 
 	// a program is as large as the phone's screen; on a screen of that size itself it is cut
-	iProgram = iSize.iWidth >= 1000 ? TSize(640, 360) : TSize(iSize.iWidth / 2 - 8, iSize.iHeight - 2 * KBar);
+	iProgram = program != iSize ? program : TSize(iSize.iWidth / 2 - 8, iSize.iHeight - 2 * KBar);
+	RDebug::Printf("[place] screen %dx%d, a program's screen %dx%d", iSize.iWidth, iSize.iHeight, program.iWidth, program.iHeight);
 	for (TInt i = 0; i < KPrograms; ++i)
 		{
 		StartL(i);
