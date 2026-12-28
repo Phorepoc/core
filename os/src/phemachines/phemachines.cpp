@@ -474,14 +474,14 @@ private:
 	void FromImageL(const TDesC& aPath, const TDesC& aFile)
 		{
 		const TPtrC kind(aFile.Mid(aFile.LocateReverse('.')));
-		const TBool installer = kind.CompareF(_L(".iso")) == 0;
+		const TBool installer = kind.CompareF(_L(".iso")) == 0, sized = installer || kind.CompareF(_L(".qcow2")) == 0;
 		TBuf<KPheVmNameMax> title(aFile.Left(Min(aFile.Length() - kind.Length(), KPheVmNameMax)));
 		CAknTextQueryDialog* q = CAknTextQueryDialog::NewL(title);
 		if (!q->ExecuteLD(R_PHEMACHINES_NAME)) return;
 		title.Trim();
 		if (!title.Length()) return;
 		TInt size = 8;
-		if (installer)
+		if (sized)
 			{
 			CAknNumberQueryDialog* n = CAknNumberQueryDialog::NewL(size);
 			if (!n->ExecuteLD(R_PHEMACHINES_SIZE)) return;
@@ -532,6 +532,7 @@ private:
 			disk.LowerCase();
 			CnvUtfConverter::ConvertFromUnicodeToUtf8(utf, disk.Mid(folder.Length()));
 			p.AppendFormat(_L8("disk=%S\n"), &utf);
+			if (sized) p.AppendFormat(_L8("grow=%d\n"), size);
 			if (user.Length()) p.Append(_L8("# the first user, read at the first start: this line can go afterwards\ndisk=user.img\n"));
 			}
 		TInt r = fs.MkDirAll(folder);

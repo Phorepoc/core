@@ -20,6 +20,7 @@
 //   console=window|tty|serial|debug   a terminal tab of its own, the terminal phevmm was started from, the first serial port (both: Ctrl-A x ends the machine), or the
 //                           kernel's debug port (output only). Default: the terminal when there is one, else the debug port
 //   newdisk=<GB>            a disk=<...>.qcow2 that does not exist is made, of this size
+//   grow=<GB>               the first disk, a qcow2 file, is made larger when it is smaller than this
 //   screen=<w>x<h>|yes      a screen of that size (yes: 640x480), a keyboard and a pointer, in a window of its own (os/src/phevmview)
 //   stats=<seconds>         print what the virtual processors did, that often
 //   selftest=1              the self test first, then the guest (n > 1: only the self test, n - 1 times, the
@@ -74,7 +75,7 @@ struct TVmConfig
 	TVmForward iForward[KMaxForwards];
 	TBuf<KPheVmNameMax> iName;					// what the system knows the machine by: its folder
 	TBuf<KPheVmNameMax> iTitle;					// what people read
-	TInt iNewDisk;								// GB
+	TInt iNewDisk, iGrow;						// GB
 	TInt iScreenW, iScreenH;					// 0: no screen
 	};
 
@@ -904,6 +905,7 @@ static TInt CreateDevices()
 					: state == TQcow2::ENoMemory ? &_L8("too little memory") : &_L8("the qcow2 file is damaged"));
 				return state == TQcow2::ENoMemory ? KErrNoMemory : state == TQcow2::EBroken ? KErrCorrupt : KErrNotSupported;
 				}
+			if (i == 0 && Cfg.iGrow && !q.Grow((TVm64)Cfg.iGrow << 30)) Print(_L8("disk 0 cannot be made larger"));
 			disk = &q; size = q.Size(); ro = q.ReadOnly();
 			}
 		Print(_L8("disk %d: %d MB%S%S"), i, (TInt)(size >> 20), disk == &M->iFiles[i] ? &KNullDesC8() : &_L8(", qcow2"), ro ? &_L8(", read only") : &KNullDesC8());
@@ -1122,6 +1124,7 @@ static TInt Setting(const TDesC8& aText)
 	if (!number) return KErrArgument;
 	if (Is(key, _L8("mem"))) { if (n < 16 || n > 2047) return KErrArgument; Cfg.iMem = n; return KErrNone; }
 	if (Is(key, _L8("newdisk"))) { if (n < 1 || n > 1000) return KErrArgument; Cfg.iNewDisk = n; return KErrNone; }
+	if (Is(key, _L8("grow"))) { if (n < 1 || n > 1000) return KErrArgument; Cfg.iGrow = n; return KErrNone; }
 	if (Is(key, _L8("cpus"))) { if (n < 1 || n > KHvMaxVcpus) return KErrArgument; Cfg.iCpus = n; return KErrNone; }
 	if (Is(key, _L8("stats"))) { if (n < 0 || n > 1000) return KErrArgument; Cfg.iStats = n; return KErrNone; }
 	if (Is(key, _L8("selftest"))) { Cfg.iSelfTest = n; return KErrNone; }

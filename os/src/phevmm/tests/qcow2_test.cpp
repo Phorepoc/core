@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: EPL-2.0
 // qcow2_test.cpp -- host test of ../qcow2.h, together with run.sh and qemu-img:
 //   qcow2_test create FILE BYTES          a new empty disk
+//   qcow2_test grow FILE BYTES            a larger disk
 //   qcow2_test check FILE RAW             the disk reads as the raw file does
 //   qcow2_test write FILE RAW SEED COUNT  COUNT random writes to both, reads between them, sometimes a flush and a new start
 //   qcow2_test cut FILE RAW SEED          writes, flush (the raw file is brought to this state), more writes without one: the disk as it is then
@@ -104,6 +105,14 @@ int main(int argc, char** argv)
 			}
 		printf("qcow2: %s damaged files, %d opened\n", argv[4], opened);
 		return 0;
+		}
+	if (what == "grow")
+		{
+		TQcow2 q;
+		if (int r = q.Open(f, f.d.size(), false, Inflate)) return Fail("open", r);
+		const TVm64 had = q.Size(), size = strtoull(argv[3], 0, 0);
+		if (!q.Grow(size)) return Fail("grow", size);
+		return q.Size() == (size > had ? size : had) && q.Flush() && f.Save(argv[2]) ? 0 : Fail("size", q.Size());
 		}
 	if (!raw.Load(argv[3])) return Fail("raw");
 	TQcow2* q = new TQcow2;

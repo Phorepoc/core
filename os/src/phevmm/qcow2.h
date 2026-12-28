@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: EPL-2.0
 // qcow2.h -- a disk in the qcow2 format: the file holds only what was written, and most ready-made system images come in it. Free of
 // operating system calls (the host test compiles this file and compares with qemu-img).
-// Can: versions 2 and 3, clusters of 512 bytes to 2 MB, compressed clusters (deflate), zero clusters, making a new empty disk.
+// Can: versions 2 and 3, clusters of 512 bytes to 2 MB, compressed clusters (deflate), zero clusters, making a new empty disk,
+// making a disk larger.
 // Only read: disks with tiny clusters (below 4 KB) that may outgrow their table of counts, disks marked as damaged.
 // Cannot, and says so: a backing file, encryption, snapshots, external data, extended tables, compression with zstd.
 // The file is untrusted: every offset in it is checked. New data goes to the end of the file; the space of a compressed cluster that was
@@ -21,7 +22,7 @@ public:
 	enum TState { EOk, ENotQcow2, EUnsupported, EBroken, ENoMemory };
 	typedef bool (*TInflate)(const TVm8* aIn, int aInLen, TVm8* aOut, int aOutLen);		// a raw deflate stream; all of aOut or false
 
-	TQcow2() : iFile(0), iInflate(0), iL1(0), iRefTable(0), iBuf(0), iPacked(0), iPlain(0), iPlainOf(0), iTick(0), iL1Dirty(false), iRefTableDirty(false), iOk(false)
+	TQcow2() : iFile(0), iInflate(0), iL1(0), iRefTable(0), iBuf(0), iPacked(0), iPlain(0), iPlainOf(0), iTick(0), iL1Dirty(false), iRefTableDirty(false), iMarks(false), iOk(false)
 		{ for (int i = 0; i < KSlots; ++i) { iL2[i].iData = 0; iRef[i].iData = 0; } }
 	~TQcow2() { Close(); }
 	static bool Is(const TVm8* aHead) { return Get32(aHead) == 0x514649FB; }
@@ -40,6 +41,7 @@ public:
 			{
 			if (Get64(h + 72) & ~3ull) return EUnsupported;		// (0: closed without its counts, 1: marked as damaged)
 			if (Get64(h + 72) || Get32(h + 96) != 4) iReadOnly = true;
+			iMarks = Get64(h + 88) != 0;
 			}
 		if (bits < 9 || bits > 21) return EUnsupported;
 		iBits = bits; iCluster = 1u << bits; iPerTable = iCluster / 8;
@@ -69,6 +71,33 @@ public:
 		return EOk;
 		}
 	bool ReadOnly() const { return iReadOnly; }
+
+	// makes the disk larger (never smaller), right after Open(): the first table gets more entries, in the clusters it has. With the usual
+	// clusters of 64 KB they have room for 4 TB
+	bool Grow(TVm64 aSize)
+		{
+		if (aSize <= iSize) return true;
+		if (!iOk || iReadOnly || aSize > 1ull << 50 || (aSize & 511)) return false;
+		const TVm64 covers = (TVm64)iCluster * iPerTable, need = aSize / covers + (aSize % covers != 0);
+		const TVm64 room = (((TVm64)iL1Count * 8 + iCluster - 1) & ~(TVm64)(iCluster - 1)) / 8;
+		if (need > room || ((TVm64)iRefCount * (iCluster / 2)) << iBits < iEnd + aSize + (aSize >> 4) || !Unmark()) return false;
+		if (need > iL1Count)
+			{
+			const TVm32 had = iL1Count * 8, more = (TVm32)need * 8 - had;
+			TVm8* l1 = new TVm8[had + more];
+			if (!l1) return false;
+			Copy(l1, iL1, had);
+			Zero(l1 + had, more);
+			if (!FileWrite(iL1At + had, l1 + had, more)) { delete[] l1; return false; }
+			delete[] iL1;
+			iL1 = l1; iL1Count = (TVm32)need;
+			}
+		TVm8 h[16];
+		Put64(h, aSize); Put32(h + 8, 0); Put32(h + 12, iL1Count);		// size, no encryption, entries: one write within one sector
+		if (!iFile->Flush() || !FileWrite(24, h, 16) || !iFile->Flush()) return false;
+		iSize = aSize;
+		return true;
+		}
 
 	void Close()			// (Flush() first)
 		{
@@ -105,7 +134,7 @@ public:
 
 	bool Write(TVm64 aPos, const TVm8* aFrom, TVm32 aLen)
 		{
-		if (iReadOnly || aPos > iSize || aLen > iSize - aPos) return false;
+		if (iReadOnly || aPos > iSize || aLen > iSize - aPos || !Unmark()) return false;
 		while (aLen)
 			{
 			const TVm32 in = (TVm32)aPos & (iCluster - 1), n = Min(aLen, iCluster - in);
@@ -251,6 +280,15 @@ private:
 		return true;
 		}
 
+	// marks of additions that are only right as long as nobody else writes (bitmaps of changes): the format asks to clear them
+	bool Unmark()
+		{
+		static const TVm8 KNone[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+		if (iMarks && !FileWrite(88, KNone, 8)) return false;
+		iMarks = false;
+		return true;
+		}
+
 	TVm64 New()							// a cluster at the end of the file, counted; 0: none
 		{
 		for (;;)
@@ -307,6 +345,6 @@ private:
 	TVm64 iPlainOf;
 	TVm32 iTick;
 	TTable iL2[KSlots], iRef[KSlots];
-	bool iL1Dirty, iRefTableDirty, iOk;
+	bool iL1Dirty, iRefTableDirty, iMarks, iOk;
 	};
 #endif

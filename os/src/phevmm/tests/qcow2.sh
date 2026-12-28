@@ -28,6 +28,17 @@ rm -f e; ./t create e 3000000512; qemu-img check -q e; [ "$(qemu-img info e | se
 rm -f e; ./t create e 41943040; truncate -s 0 re; truncate -s 41943040 re; ok e re; ./t write e re 77 2500; ok e re
 qemu-io -f qcow2 -c 'write -P 5 1M 3M' -c flush e >/dev/null 2>&1 && ./t check e re >/dev/null 2>&1 && { echo "qcow2: a change by qemu was not seen"; exit 1; }
 echo "qcow2: new disks good for qemu-img"
+# larger: a small disk, one from qemu-img with compressed clusters, one with small clusters whose first table is one cluster (4 KB: up to 1 GB)
+for o in "" "-c" "-o cluster_size=4096" "-o compat=0.10"; do
+	cp raw rg
+	# shellcheck disable=SC2086
+	qemu-img convert -f raw -O qcow2 $o raw g; ./t grow g 1000000512; truncate -s 1000000512 rg
+	ok g rg; ./t grow g 1000; ok g rg; ./t write g rg 9 1500
+	case $o in -c) qemu-img check -q g || [ $? = 3 ]; qemu-img compare -q -f qcow2 -F raw g rg ;; *) ok g rg ;; esac
+done
+qemu-img convert -f raw -O qcow2 -o cluster_size=4096 raw g; ./t grow g 9000000000 >/dev/null && { echo "qcow2: a table without room was enlarged"; exit 1; }; ok g raw
+qemu-img create -q -f qcow2 g 40M; qemu-img bitmap --add g b; ./t grow g 90000384; qemu-img check -q g 2>/dev/null || [ $? = 3 ]; [ "$(qemu-img info g | sed -n 's/^virtual size.*(\([0-9]*\) bytes)/\1/p')" = 90000384 ] || { echo "qcow2: size of a disk with a bitmap"; exit 1; }
+echo "qcow2: larger disks good for qemu-img"
 rm -f c; ./t create c 1073741824; truncate -s 0 rc; truncate -s 1073741824 rc; ./t cut c rc 5
 qemu-img check -q c || [ $? = 3 ] || { echo "qcow2: faults after a cut without a flush"; qemu-img check c | tail -4; exit 1; }
 echo "qcow2: sound after a cut without a flush"
