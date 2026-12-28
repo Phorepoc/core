@@ -5431,7 +5431,10 @@ TBool CAlfBridge::HandleGfxEventL(CFullScreenEffectState& aEvent, CHuiLayout* aT
                             }
 							
                         __ALFFXLOGSTRING2("CAlfBridge::HandleGfxEventL - Layout 0x%x is active:  %d", aToLayout, !TBool(aToLayout->Flags() & EHuiVisualFlagInactive) );
-                        if (!(aToLayout->Flags() & EHuiVisualFlagInactive)) 
+                        // OURS: a group with a place (its rectangle is a manual one, PhSetGroupArea) leaves at once. The effect is for the whole
+                        // screen and waits for the group below to cover it. Below such a group is another one with a place, so the
+                        // closed application stayed until the time limit of 5 s, and in the corner as soon as its place was gone.
+                        if (!(aToLayout->Flags() & (EHuiVisualFlagInactive | EHuiVisualFlagManualSize)))
                             {
                             TInt index;
                             if (aToLayout->StoredRenderBuffer() 
