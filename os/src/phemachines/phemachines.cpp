@@ -5,6 +5,7 @@
 // processors, delete. A machine is a folder \Machines\<name> on E: or C: with a machine.cfg (os/src/phevmm, the monitor program that
 // runs it; phevmstate.h). Its console is a tab of the Terminal. A machine goes on when this program is closed.
 #include <e32debug.h>
+#include <e32math.h>
 #include <eikstart.h>
 #include <aknapp.h>
 #include <akndoc.h>
@@ -30,9 +31,11 @@
 #include <phemachines.rsg>
 #include "phemachines.hrh"
 #include "../phevmm/phevmstate.h"
+#include "seed.h"
 
 const TUid KUidPheMachines = { 0xE7017210 };
 const TUid KUidPheTerm = { 0xE7015900 };			// the Terminal; "tty<n>" as its document or as a message shows that tab
+_LIT(KUserDisk, "user.img");					// the first user of a ready cloud image (seed.h)
 const TInt KTick = 1000000, KQuickTick = 250000;	// while the list is in view; while a machine starts
 
 struct TMachine
@@ -483,10 +486,14 @@ private:
 			CAknNumberQueryDialog* n = CAknNumberQueryDialog::NewL(size);
 			if (!n->ExecuteLD(R_PHEMACHINES_SIZE)) return;
 			}
-		// the folder: a plain form of the name that no machine has yet, on the drive the image is on
-		RFs& fs = iCoeEnv->FsSession();
 		TMachine m;
 		m.iDrive = aPath[0];
+		m.iTitle = title;
+		TBuf8<KSeedHash + 1> hash;						// of the password of the first user, if there is to be one
+		TBuf8<33> user;
+		if (!installer && AskL(R_PHEMACHINES_ASKUSER, m) && !UserL(user, hash)) return;
+		// the folder: a plain form of the name that no machine has yet, on the drive the image is on
+		RFs& fs = iCoeEnv->FsSession();
 		TBuf<KPheVmNameMax> plain(title.Left(KPheVmNameMax - 3));
 		PheVmPlainName(plain);
 		TFileName folder;
@@ -525,8 +532,10 @@ private:
 			disk.LowerCase();
 			CnvUtfConverter::ConvertFromUnicodeToUtf8(utf, disk.Mid(folder.Length()));
 			p.AppendFormat(_L8("disk=%S\n"), &utf);
+			if (user.Length()) p.Append(_L8("# the first user, read at the first start: this line can go afterwards\ndisk=user.img\n"));
 			}
 		TInt r = fs.MkDirAll(folder);
+		if (r == KErrNone && user.Length()) r = WriteUser(folder, m.iName, user, hash);
 		if (r == KErrNone && !installer) r = fs.Rename(aPath, disk);
 		if (r == KErrNone)
 			{
@@ -539,11 +548,66 @@ private:
 			f.Close();
 			if (r != KErrNone && !installer) fs.Rename(disk, aPath);
 			}
-		if (r != KErrNone) { fs.Delete(folder); fs.RmDir(folder); }
+		if (r != KErrNone) { folder.Append(KUserDisk); fs.Delete(folder); folder.SetLength(folder.Length() - KUserDisk().Length()); fs.RmDir(folder); }
 		CleanupStack::PopAndDestroy(b);
 		if (r != KErrNone) NoteL(R_PHEMACHINES_ERROR, r);
 		ScanL();
 		for (TInt i = 0; i < iAll.Count(); ++i) if (r == KErrNone && iAll[i].iName == m.iName) iView->Select(i);
+		}
+	// asks for a name and a password; both end with a zero for seed.h
+	TBool UserL(TDes8& aUser, TDes8& aHash)
+		{
+		TBuf<32> name(_L("user"));
+		for (;;)
+			{
+			CAknTextQueryDialog* q = CAknTextQueryDialog::NewL(name);
+			if (!q->ExecuteLD(R_PHEMACHINES_USER)) return EFalse;
+			name.LowerCase();
+			for (TInt i = 0; i < name.Length(); ++i) if (name[i] > 0x7E) name[i] = '?';
+			aUser.Copy(name);
+			if (SeedUserValid((const char*)aUser.PtrZ())) break;
+			HBufC* t = iEikonEnv->AllocReadResourceLC(R_PHEMACHINES_BADUSER);
+			CAknInformationNote* note = new (ELeave) CAknInformationNote(ETrue);
+			note->ExecuteLD(*t);
+			CleanupStack::PopAndDestroy(t);
+			}
+		TBuf<32> password;
+		CAknTextQueryDialog* q = CAknTextQueryDialog::NewL(password);
+		if (!q->ExecuteLD(R_PHEMACHINES_PASSWORD) || !password.Length()) return EFalse;
+		TBuf8<3 * 32> utf;
+		CnvUtfConverter::ConvertFromUnicodeToUtf8(utf, password);
+		password.FillZ(password.MaxLength());
+		if (utf.Length() > KSeedPassword) User::Leave(KErrOverflow);
+		SeedHash(utf.Ptr(), utf.Length(), (const char*)Random16().PtrZ(), (char*)aHash.Ptr());
+		aHash.SetLength(KSeedHash);
+		utf.FillZ(utf.MaxLength());
+		return ETrue;
+		}
+	static TBuf8<17> Random16()
+		{
+		TBuf8<17> b;
+		while (b.Length() < 16) b.Append("0123456789abcdefghijklmnopqrstuv"[Math::Random() & 31]);
+		return b;
+		}
+	TInt WriteUser(const TDesC& aFolder, const TDesC& aName, TDes8& aUser, TDes8& aHash)
+		{
+		HBufC8* b = HBufC8::New(KSeedSize);
+		if (!b) return KErrNoMemory;
+		TPtr8 p(b->Des());
+		TBuf8<KPheVmNameMax + 1> host;
+		host.Copy(aName);
+		for (TInt i = 0; i < host.Length(); ++i) if (host[i] == '_') host[i] = '-';		// (no letter of a host name)
+		MakeSeed((TUint8*)p.Ptr(), (const char*)aUser.PtrZ(), (const char*)aHash.PtrZ(), (const char*)Random16().PtrZ(), (const char*)host.PtrZ());
+		p.SetLength(KSeedSize);
+		TFileName n(aFolder);
+		n.Append(KUserDisk);
+		RFile f;
+		TInt r = f.Replace(iCoeEnv->FsSession(), n, EFileWrite);
+		if (r == KErrNone) r = f.Write(p);
+		if (r == KErrNone) r = f.Flush();
+		f.Close();
+		delete b;
+		return r;
 		}
 	void DeleteL(const TMachine& aM)
 		{

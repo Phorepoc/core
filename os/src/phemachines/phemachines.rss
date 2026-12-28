@@ -51,6 +51,8 @@ RESOURCE TBUF r_phemachines_stopping { buf = "Switching off"; }
 RESOURCE TBUF r_phemachines_ask_end { buf = "End %S at once? What it has not saved is lost."; }
 RESOURCE TBUF r_phemachines_ask_delete { buf = "Delete %S and its disks?"; }
 RESOURCE TBUF r_phemachines_noimages { buf = "Copy a disk image (.qcow2, .img, .raw) or an installer (.iso) for 64-bit ARM to the folder \\Machines on the memory card or on C: first."; }
+RESOURCE TBUF r_phemachines_askuser { buf = "Make a user with a password in %S? Ready-made cloud images need one, other disks have their own."; }
+RESOURCE TBUF r_phemachines_baduser { buf = "A user name begins with a letter. Letters a to z, digits, - and _ only."; }
 RESOURCE TBUF r_phemachines_failed { buf = "The machine did not start (%d)"; }
 RESOURCE TBUF r_phemachines_nomemory { buf = "Not enough memory. Switch another machine off, or give this one less."; }
 RESOURCE TBUF r_phemachines_error { buf = "That did not work (%d)"; }
@@ -125,6 +127,46 @@ RESOURCE DIALOG r_phemachines_name
 				layout = EDataLayout;
 				label = "Name:";
 				control = EDWIN { maxlength = 32; width = 32; };
+				};
+			}
+		};
+	}
+
+RESOURCE DIALOG r_phemachines_user
+	{
+	flags = EGeneralQueryFlags;
+	buttons = R_AVKON_SOFTKEYS_OK_CANCEL;
+	items =
+		{
+		DLG_LINE
+			{
+			type = EAknCtQuery;
+			id = EGeneralQuery;
+			control = AVKON_DATA_QUERY
+				{
+				layout = EDataLayout;
+				label = "User name:";
+				control = EDWIN { maxlength = 32; width = 32; default_case = EAknEditorLowerCase; allowed_case_modes = EAknEditorLowerCase; };
+				};
+			}
+		};
+	}
+
+RESOURCE DIALOG r_phemachines_password
+	{
+	flags = EGeneralQueryFlags;
+	buttons = R_AVKON_SOFTKEYS_OK_CANCEL;
+	items =
+		{
+		DLG_LINE
+			{
+			type = EAknCtQuery;
+			id = EGeneralQuery;
+			control = AVKON_DATA_QUERY
+				{
+				layout = ECodeLayout;
+				label = "Password:";
+				control = SECRETED { num_letters = 32; };
 				};
 			}
 		};
