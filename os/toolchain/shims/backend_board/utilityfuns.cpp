@@ -18,6 +18,7 @@
 
 #include <errno.h>
 #include <utf.h>
+#include <in_sock.h>
 #include "sysif.h"
 #include "lposix.h"
 
@@ -485,6 +486,19 @@ EXPORT_C int MapError(TInt err, int& anErrno)
 		//The named file is a directory, and the arguments specify it is 
 		//to be opened for writing.
         ret = EISDIR;
+		}
+	// OURS (Phorepoc): the errors of the network protocols (in_sock.h); a program got 314 for "network unreachable"
+	else if (err == KErrNetUnreach)
+		{
+		ret = ENETUNREACH;
+		}
+	else if (err == KErrHostUnreach)
+		{
+		ret = EHOSTUNREACH;
+		}
+	else if (err == KErrNoProtocolOpt)
+		{
+		ret = ENOPROTOOPT;
 		}
 
     if (ret < 0)

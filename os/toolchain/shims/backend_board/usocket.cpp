@@ -754,9 +754,8 @@ TInt CSocketDesc::SetSockOpt(TInt anOptionName, TInt anOptionLevel, TDesC8& anOp
 			return ret;
 			
 		case SO_BROADCAST: 
-			//check if user is trying to disable broadcast
-			Option = (TInt*)anOption.Ptr();
-			return (*Option == 0 ? KErrNotSupported : KErrNone);
+			// OURS (Phorepoc): broadcasts are always allowed here; a program that switches off what it will not use is no error
+			return KErrNone;
 
 		case IP_MULTICAST_IF:
 			{
