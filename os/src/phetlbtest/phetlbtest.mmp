@@ -1,0 +1,13 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
+
+// phetlbtest.mmp -- OURS: every processor forgets a page that was taken out of a process (see phetlbtest.cpp)
+TARGET			phetlbtest.exe
+TARGETTYPE		exe
+UID				0x1000007a 0xE70157AD
+VENDORID		0
+
+OS_LAYER_SYSTEMINCLUDE
+SOURCEPATH		.
+SOURCE			phetlbtest.cpp
+LIBRARY			euser.lib hal.lib

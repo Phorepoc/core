@@ -1308,6 +1308,7 @@ COMPONENTS = {
     "commsdatcreator": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.ipconnmgmt/dbcreator/commsdatcreator/group/cdccommsdatcreator.mmp", flags=["-finput-charset=ISO-8859-1"]),   # Latin-1 _LIT16 literals (cdcreaderxml.cpp)   # dbcreator: CreateTablesL = every S60 CommsDat table (cmsetup)
     "sigtest": dict(mmp=os.path.join(OS_ROOT, "src/sigtest/sigtest.mmp")),
     "phealloctest": dict(mmp=os.path.join(OS_ROOT, "src/phealloctest/phealloctest.mmp"), test=True, sis=True),   # allocator / fast-exec cost (perf 2026-10-26)
+    "phetlbtest": dict(mmp=os.path.join(OS_ROOT, "src/phetlbtest/phetlbtest.mmp"), test=True, sis=True),   # every processor forgets a page that was taken out of a process
     "phedirtest": dict(mmp=os.path.join(OS_ROOT, "src/phedirtest/phedirtest.mmp"), test=True),   # the time to find a name in a folder of many files
     "phesocktest": dict(mmp=os.path.join(OS_ROOT, "src/phesocktest/phesocktest.mmp"), cdriver=True, test=True),   # non-blocking sockets of the C library to another device
     "phewheeltest": dict(mmp=os.path.join(OS_ROOT, "src/phewheeltest/phewheeltest.mmp"), test=True, sis=True),   # the mouse wheel: steps as events, and as a drag
