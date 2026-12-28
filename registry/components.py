@@ -1305,7 +1305,7 @@ COMPONENTS = {
     "phewheeltest": dict(mmp=os.path.join(OS_ROOT, "src/phewheeltest/phewheeltest.mmp"), test=True, sis=True),   # the mouse wheel: steps as events, and as a drag
     "phelibctest": dict(mmp=os.path.join(OS_ROOT, "src/phelibctest/phelibctest.mmp"), cdriver=True, test=True, sis=True),   # clocks, pthread_once, thread stacks, IPv6 names of the C library
     "pheicontest": dict(mmp=os.path.join(OS_ROOT, "src/pheicontest/pheicontest.mmp"), test=True),   # pictures of a MIF file at given sizes; switches the "device has keys" property
-    "sistestdll": dict(mmp=os.path.join(OS_ROOT, "src/sistest/sistestdll.mmp"), sis=True, allow_wsd=True),
+    "sistestdll": dict(mmp=os.path.join(OS_ROOT, "src/sistest/sistestdll.mmp"), sis=True, allow_wsd=True, own_entry=True, static_ctors=True),
     "sistest": dict(mmp=os.path.join(OS_ROOT, "src/sistest/sistest.mmp"), sis=True),
     "rscdump": dict(mmp=os.path.join(OS_ROOT, "src/rscdump/rscdump.mmp")),
     "dscadd": dict(mmp=os.path.join(OS_ROOT, "src/dscadd/dscadd.mmp"),
