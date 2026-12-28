@@ -5,16 +5,17 @@
 // fast execs on this kernel (perf, 2026-10-26).
 // The compositor's profile showed Exec::Heap() (the fast exec behind User::Alloc / User::Free) as its hottest
 // address: this says whether one call is cheap (a few hundred ns: then the caller count is the problem) or not
-// (then the fast-exec path is). Prints "PH: alloctest <case> <ns per op>"; User::FastCounter runs at 24 MHz.
+// (then the fast-exec path is). Prints "PH: alloctest <case> <ns per op>".
 #include <e32base.h>
 #include <e32debug.h>
+#include <hal.h>
 
 static const TInt KN = 100000;
-static const TInt KTicksPerUs = 24;
+static TInt gTicksPerSecond;		// of User::FastCounter: 24 MHz on some machines, the processor's clock on others
 
 static void Report(const char* aCase, TUint32 aTicks, TInt aOps)
 	{
-	const TUint ns = (TUint)((TUint64)aTicks * 1000 / KTicksPerUs / aOps);
+	const TUint ns = (TUint)((TUint64)aTicks * 1000000000 / (TUint)gTicksPerSecond / aOps);
 	RDebug::Printf("PH: alloctest %s %u ns per op (%d ops)", aCase, ns, aOps);
 	}
 
@@ -112,6 +113,8 @@ static void RandomBlocks()
 
 GLDEF_C TInt E32Main()
 	{
+	if (HAL::Get(HAL::EFastCounterFrequency, gTicksPerSecond) != KErrNone || gTicksPerSecond <= 0)
+		return KErrNotSupported;
 	RandomBlocks();
 	volatile TInt sink = 0;
 	TUint32 t0 = User::FastCounter();
