@@ -339,13 +339,16 @@ static void PhImageToRgba(Image* img, TUint8* out)
 		}
 	}
 
-// (2026-10-28) an axis-aligned scale of a 32-bit 8:8:8(:8) image, bilinear: transition effects scale whole layers every
-// frame, which the reference pixel pipe drew at ~700 ms a frame
+// An axis-aligned scale of a 32-bit 8:8:8(:8) image, bilinear, mirrored or not: transition effects scale whole layers every frame, and the windows of an
+// enlarged group are drawn at the group's scale. OpenVG's images start at the bottom, so a window's image comes with a negative vertical scale. An image
+// takes the pixels whose centres are inside it: pieces that share an edge meet without a gap. The reference pixel pipe is far slower and smooths the
+// edges, so what is behind two pieces would show through where they meet. For the same reason a border between opaque and fully transparent pixels
+// inside an image stays sharp: beside a window's part of an image nothing is drawn, and a mixture with that would be half transparent.
 static TUint gScaledTaken;
 static bool PhRiScaledDraw(VGContext* c, Surface* s, Image* img, RIfloat a, RIfloat dd, RIfloat tx, RIfloat ty, bool multiply, Paint* paint)
 	{
 	Image* dst = s->m_image;
-	if (!dst || !dst->m_data || !img->m_data || a < 1e-3f || dd < 1e-3f)
+	if (!dst || !dst->m_data || !img->m_data || PhAbs(a) < 1e-3f || PhAbs(dd) < 1e-3f)
 		return false;
 	const Color::Descriptor& sd = img->m_desc;
 	const Color::Descriptor& dsd = dst->m_desc;
@@ -374,8 +377,10 @@ static bool PhRiScaledDraw(VGContext* c, Surface* s, Image* img, RIfloat a, RIfl
 	if (w <= 0 || h <= 0)
 		return true;
 	// the pixels whose centres fall inside the transformed image
-	const TInt xa0 = PhCeil(tx - 0.5f), xb0 = PhCeil(tx + w * a - 0.5f);
-	const TInt ya0 = PhCeil(ty - 0.5f), yb0 = PhCeil(ty + h * dd - 0.5f);
+	const TInt xe0 = PhCeil(tx - 0.5f), xe1 = PhCeil(tx + w * a - 0.5f);
+	const TInt ye0 = PhCeil(ty - 0.5f), ye1 = PhCeil(ty + h * dd - 0.5f);
+	const TInt xa0 = a > 0 ? xe0 : xe1, xb0 = a > 0 ? xe1 : xe0;
+	const TInt ya0 = dd > 0 ? ye0 : ye1, yb0 = dd > 0 ? ye1 : ye0;
 	Rectangle bnd; bnd.x = 0; bnd.y = 0; bnd.width = sw; bnd.height = sh;
 	Rectangle dr; dr.x = xa0; dr.y = ya0; dr.width = xb0 - xa0; dr.height = yb0 - ya0;
 	bnd.intersect(dr);
@@ -476,7 +481,13 @@ static bool PhRiScaledDraw(VGContext* c, Surface* s, Image* img, RIfloat a, RIfl
 				const RIuint32 lo = (t0 * (256 - wy) + t1 * wy) >> 8 & 0x00ff00ffu;
 				t0 = (((p00 >> 8) & 0x00ff00ffu) * (256 - wx) + ((p01 >> 8) & 0x00ff00ffu) * wx) >> 8 & 0x00ff00ffu;
 				t1 = (((p10 >> 8) & 0x00ff00ffu) * (256 - wx) + ((p11 >> 8) & 0x00ff00ffu) * wx) >> 8 & 0x00ff00ffu;
-				const RIuint32 v = lo | ((t0 * (256 - wy) + t1 * wy) >> 8 & 0x00ff00ffu) << 8;
+				RIuint32 v = lo | ((t0 * (256 - wy) + t1 * wy) >> 8 & 0x00ff00ffu) << 8;
+				if (srcAlpha && ((p00 & p01 & p10 & p11) >> as & 255) != 255)
+					{
+					const TUint a00 = (p00 >> as) & 255, a01 = (p01 >> as) & 255, a10 = (p10 >> as) & 255, a11 = (p11 >> as) & 255;
+					if ((!a00 || !a01 || !a10 || !a11) && (a00 == 255 || a01 == 255 || a10 == 255 || a11 == 255))
+						v = wy < 128 ? (wx < 128 ? p00 : p01) : (wx < 128 ? p10 : p11);
+					}
 				TUint sr = (v >> rs) & 255, sg = (v >> gs) & 255, sb = (v >> bs) & 255, sa = srcAlpha ? (v >> as) & 255 : 255;
 				if (multiply)
 					{
@@ -692,7 +703,7 @@ static bool PhRiFastDrawImageImpl(VGContext* c, Image* img, const Matrix3x3& m)
 	if (PhAbs(tx - (RIfloat)itx) > 1e-3f || PhAbs(ty - (RIfloat)ity) > 1e-3f)
 		{
 		// a fractional position (an effect's last frames): the bilinear path samples it like the reference pipe
-		if (a > 0 && dd > 0 && PhRiScaledDraw(c, s, img, a, dd, tx, ty, multiply, paint))
+		if (PhRiScaledDraw(c, s, img, a, dd, tx, ty, multiply, paint))
 			{
 			++taken;
 			return true;
