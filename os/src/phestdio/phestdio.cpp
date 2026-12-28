@@ -146,6 +146,7 @@ private:
 		if (!iResolved || iTtyId < 0)
 			{
 			TInt was = iResolved ? iTtyId : -100;
+			iPid = CStdioServer::PidOf(aMsg);
 			iTtyId = Srv().TtyOf(aMsg, iResolved);
 			iResolved = ETrue;
 			if (iTtyId != was)   // (zsh spawn diagnosis: which session writes where)
@@ -167,6 +168,7 @@ private:
 
 	TBool iResolved;
 	TInt iTtyId;
+	TUint iPid;
 	TInt iWrites;
 	TBuf8<200> iLog;            // the current output line of a client without a tty
 	RMessage2 iRead;            // the pending stdin read
@@ -317,6 +319,16 @@ void CStdioSession::KeyL(TInt aStatus, const TPheKey& aKey)
 				Echo(_L8("\b \b"));
 			}
 		}
+	else if (c == 3)                         // Ctrl-C: the end of the program; a shell gets an empty line, which gives a new prompt
+		{
+		iLine.Zero();
+		if (Srv().Tty().Interrupt(iPid) != KErrNone)
+			{
+			Echo(_L8("^C\r\n"));
+			iReady.Append(_L8("\n"));
+			DeliverRead();
+			}
+		}
 	else if (c == 4)                         // Ctrl-D: end of file (after the current line, if any)
 		{
 		if (iLine.Length())
@@ -417,6 +429,8 @@ void CStdioSession::ServiceL(const RMessage2& aMessage)
 	case EEcho:                              // libc setecho(fd, v): 1 = edited line + echo (default), 0 = no echo, 2 = raw
 		iNoEcho = (aMessage.Int0() & 0xF) == 0;
 		iRaw = (aMessage.Int0() & 0xF) == 2;
+		if (iTtyId > 0)
+			Srv().Tty().Keep(CStdioServer::PidOf(aMessage), iRaw);	// Ctrl-C is a key for it
 		Srv().SetRawOutput(CStdioServer::PidOf(aMessage), (aMessage.Int0() & 0x10) != 0);	// + 0x10 = OPOST off
 		aMessage.Complete(KErrNone);
 		break;

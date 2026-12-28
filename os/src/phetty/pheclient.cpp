@@ -102,3 +102,9 @@ TInt RPheTty::Adopt(TInt aId, TUint aPid)
 
 TInt RPheTty::TtyOf(TUint aPid)
 	{ return SendReceive(EPtTtyOf, TIpcArgs((TInt)aPid)); }
+
+TInt RPheTty::Keep(TUint aPid, TBool aKeep)
+	{ return SendReceive(EPtKeep, TIpcArgs((TInt)aPid, aKeep ? 1 : 0)); }
+
+TInt RPheTty::Interrupt(TUint aPid)
+	{ return SendReceive(EPtInterrupt, TIpcArgs((TInt)aPid)); }

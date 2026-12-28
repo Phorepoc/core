@@ -45,7 +45,9 @@ enum TPheTtyOp
 	EPtShellState,   // a0 id -> 0 = dead, 1 = running, 2 = running and restarted at least once, 3 = no shell (EPheShellNone)
 	EPtAdopt,        // a0 id, a1 process id: a program that tty's shell started (its stdio goes to the tty)
 	EPtTtyOf,        // a0 process id -> the tty that adopted it, or KErrNotFound (the stdio server asks)
-	EPtShells        // -> bit (1 << TPheShellKind) set for each shell the image (or C:) has
+	EPtShells,       // -> bit (1 << TPheShellKind) set for each shell the image (or C:) has
+	EPtKeep,         // a0 process id, a1 1 = this program reads its keys raw: Ctrl-C is a key for it, 0 = Ctrl-C ends it (a shell is never ended)
+	EPtInterrupt     // a0 process id: Ctrl-C came while it waited for a line -> KErrNone (ended) or KErrAccessDenied (a shell)
 	};
 
 struct TPheTtyInfo
@@ -92,6 +94,8 @@ public:
 	TInt ShellState(TInt aId);
 	TInt Adopt(TInt aId, TUint aPid);
 	TInt TtyOf(TUint aPid);
+	TInt Keep(TUint aPid, TBool aKeep);
+	TInt Interrupt(TUint aPid);
 	static TInt StartServer();
 	};
 

@@ -103,10 +103,23 @@ private:
 	CPheServer() : CServer2(EPriorityStandard) {}
 	CTty* iTty[KPheTtyMax];
 	TUint8 iTmp[4096 + 16];
-	struct TAdopted { TUint iPid; TInt iTty; };
+	struct TAdopted { TUint iPid; TInt iTty; TUint iSeq; TBool iShell; TBool iKeep; };
+	TAdopted* Find(TUint aPid);
+	TBool End(TAdopted& aProgram);
+public:
+	// Ctrl-C. A program that reads its keys raw gets it as a key, a shell is never ended.
+	void Keep(TUint aPid, TBool aKeep) { if (TAdopted* const a = Find(aPid)) a->iKeep = aKeep; }
+	void Shell(TUint aPid) { if (TAdopted* const a = Find(aPid)) a->iShell = ETrue; }
+	TInt Interrupt(TUint aPid);
+	TBool InterruptLast(TInt aTty);
+private:
+	TUint iSeq = 0;
 	TInt iShells = -1;                   // Shells(), once known
 	TAdopted iAdopted[32];               // a slot is free when its process is gone (checked on reuse)
 	};
+
+const TUint KCtrlC = 3;
+const TInt KEndedByCtrlC = 130;          // what a Unix shell reports: 128 + SIGINT
 
 static TBool ProcessAlive(TUint aPid)
 	{
@@ -128,6 +141,58 @@ void CPheServer::Adopt(TInt aTty, TUint aPid)
 		slot = 0;                        // 32 live programs at once: the oldest entry goes
 	iAdopted[slot].iPid = aPid;
 	iAdopted[slot].iTty = aTty;
+	iAdopted[slot].iSeq = ++iSeq;
+	iAdopted[slot].iKeep = EFalse;
+	iAdopted[slot].iShell = EFalse;
+	RProcess p;
+	if (p.Open(TProcessId(aPid)) == KErrNone)
+		{
+		const TFileName name(p.FileName());
+		const TPtrC file(name.Mid(name.LocateReverse('\\') + 1));
+		iAdopted[slot].iShell = file.CompareF(KPheZshExe) == 0 || file.CompareF(KPheShellExe) == 0;
+		p.Close();
+		}
+	}
+
+CPheServer::TAdopted* CPheServer::Find(TUint aPid)
+	{
+	for (TInt i = 0; i < 32; ++i)
+		if (iAdopted[i].iPid == aPid && aPid)
+			return &iAdopted[i];
+	return NULL;
+	}
+
+TBool CPheServer::End(TAdopted& aProgram)
+	{
+	RProcess p;
+	if (p.Open(TProcessId(aProgram.iPid)) != KErrNone)
+		return EFalse;
+	const TBool runs = p.ExitType() == EExitPending;
+	if (runs)
+		{
+		if (CTty* const t = Tty(aProgram.iTty))
+			t->Append((const TUint8*)"^C\r\n", 4);
+		p.Kill(KEndedByCtrlC);
+		}
+	p.Close();
+	return runs;
+	}
+
+// The program that waits for a line of input when Ctrl-C comes
+TInt CPheServer::Interrupt(TUint aPid)
+	{
+	TAdopted* const a = Find(aPid);
+	return !a || a->iShell || a->iKeep ? KErrAccessDenied : End(*a) ? KErrNone : KErrNotFound;
+	}
+
+// Nobody waits for a key: the newest running program of this tty, unless Ctrl-C is a key for it (it reads it later) or it is a shell
+TBool CPheServer::InterruptLast(TInt aTty)
+	{
+	TAdopted* last = NULL;
+	for (TInt i = 0; i < 32; ++i)
+		if (iAdopted[i].iPid && iAdopted[i].iTty == aTty && (!last || iAdopted[i].iSeq > last->iSeq) && ProcessAlive(iAdopted[i].iPid))
+			last = &iAdopted[i];
+	return last && !last->iShell && !last->iKeep && End(*last);
 	}
 
 static TBool HasExe(const TDesC& aExe)
@@ -354,6 +419,11 @@ TInt CTty::Read(const RMessage2& aMsg, const CPheSession* aOwner)
 
 void CTty::QueueKey(TUint aCode, TUint aMods)
 	{
+	if (aCode == KCtrlC && !iConPending && iServer.InterruptLast(iId))
+		{
+		iKCount = 0;                     // what was typed ahead was meant for that program
+		return;
+		}
 	if (iConPending)
 		{
 		TPheKeyBuf kb;
@@ -564,12 +634,29 @@ void CPheSession::ServiceError(const RMessage2& aMessage, TInt aError)
 		aMessage.Complete(aError);
 	}
 
+static TUint ClientPid(const RMessage2& aMsg)
+	{
+	RThread t;
+	RProcess p;
+	TUint pid = 0;
+	if (aMsg.Client(t) == KErrNone)
+		{
+		if (t.Process(p) == KErrNone)
+			{
+			pid = (TUint)p.Id();
+			p.Close();
+			}
+		t.Close();
+		}
+	return pid;
+	}
+
 void CPheSession::ServiceL(const RMessage2& m)
 	{
 	CPheServer& srv = Srv();
 	TInt op = m.Function();
 	CTty* t = NULL;
-	if (op != EPtNew && op != EPtList && op != EPtReadCancel && op != EPtConReadCancel && op != EPtTtyOf && op != EPtShells)
+	if (op != EPtNew && op != EPtList && op != EPtReadCancel && op != EPtConReadCancel && op != EPtTtyOf && op != EPtShells && op != EPtKeep && op != EPtInterrupt)
 		{
 		t = srv.Tty(m.Int0());
 		if (!t)
@@ -672,6 +759,7 @@ void CPheSession::ServiceL(const RMessage2& m)
 		break;
 		}
 	case EPtConRead:
+		srv.Keep(ClientPid(m), ETrue);   // a program that takes its keys from here itself
 		t->ConRead(m, this);
 		break;
 	case EPtConReadCancel:
@@ -703,10 +791,18 @@ void CPheSession::ServiceL(const RMessage2& m)
 		break;
 	case EPtAdopt:
 		srv.Adopt(t->iId, (TUint)m.Int1());
+		srv.Shell(ClientPid(m));         // who starts programs for a tty is a shell
 		m.Complete(KErrNone);
 		break;
 	case EPtShells:
 		m.Complete(srv.Shells());
+		break;
+	case EPtKeep:
+		srv.Keep((TUint)m.Int0(), m.Int1() != 0);
+		m.Complete(KErrNone);
+		break;
+	case EPtInterrupt:
+		m.Complete(srv.Interrupt((TUint)m.Int0()));
 		break;
 	case EPtTtyOf:
 		m.Complete(srv.TtyOf((TUint)m.Int0()));
