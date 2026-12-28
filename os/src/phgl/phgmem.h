@@ -46,24 +46,37 @@ namespace PhGMem
 		return alive;
 		}
 
-	// the table, mapped into this process (NULL if the chunk cannot be had)
+	// the table, mapped into this process (NULL if the chunk cannot be had). Several threads can come here at once: each
+	// opens the chunk with a handle of its own, the first one's stays
 	inline TTable* Table()
 		{
-		static TTable* table;
-		static RChunk chunk;
+		static volatile TUint32 table;		// the address (user addresses fit in 32 bits)
 		if (table)
-			return table;
+			return (TTable*)table;
 		_LIT(KName, "PhGfxMem");
+		RChunk chunk;
 		TInt r = chunk.CreateGlobal(KName, sizeof(TTable), sizeof(TTable));
 		if (r == KErrAlreadyExists)
+			{
 			r = chunk.OpenGlobal(KName, EFalse);
+			// The kernel lets a chunk be found by its name before it has given it memory: a write in that moment ends the
+			// thread. Asking for the size here gives it the memory; nothing happens if it has it already.
+			if (r == KErrNone)
+				{
+				r = chunk.Adjust(sizeof(TTable));
+				if (r != KErrNone)
+					chunk.Close();
+				}
+			}
 		if (r != KErrNone)
 			return NULL;
-		TTable* t = (TTable*)chunk.Base();
+		TTable* const t = (TTable*)chunk.Base();
 		TUint32 zero = 0;
 		__e32_atomic_cas_ord32(&t->iMagic, &zero, KMagic);	// a new chunk is zero-filled
-		table = t;
-		return table;
+		TUint32 none = 0;
+		if (!__e32_atomic_cas_ord32(&table, &none, (TUint32)t))
+			chunk.Close();					// another thread was first (the same mapping, counted once per handle)
+		return (TTable*)table;
 		}
 
 	// this process's slot
