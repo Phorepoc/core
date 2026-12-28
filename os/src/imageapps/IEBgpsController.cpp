@@ -94,7 +94,13 @@ void CIEBgpsController::CreateImageProcessing()
     DP0_IMAGIC(_L("CIEBgpsController::CreateImageProcessing"));
     
     iIEBgpsClient = CIEImageProcessing::NewL(*this);
-    
+
+    // PHOREPOC PATCH: the files were all found before the view was there (see StartTNCreatorL)
+    if (iStopTN)
+        {
+        iStopTN = 0;
+        TRAP_IGNORE(StartTNCreatorL());
+        }
     }
 
 
@@ -678,7 +684,17 @@ void CIEBgpsController::Generate512x512Thumbnails(TInt aIndex)
 void CIEBgpsController::StartTNCreatorL()
     {
     DP0_IMAGIC(_L("CIEBgpsController::StartTNCreator++"));
-    
+
+    // PHOREPOC PATCH: iIEBgpsClient is made when the view is activated, and the view server activates it only once the application is in
+    // front. The engine looks for files from the start, in a thread of its own: when the application is behind something else while it
+    // starts, the last file can be found first, and the thumbnails were asked of a client that did not exist (KERN-EXEC 3). They
+    // begin with the client then (CreateImageProcessing)
+    if (!iIEBgpsClient)
+        {
+        iStopTN = 1;
+        return;
+        }
+
     TThumbSize res;
     if((iTnCreationIndex = FindMissingTN(res)) < 0) {
         iIEBgpsControllerObserver.TNGenerationComplete(ENotDefined);
@@ -787,7 +803,9 @@ void CIEBgpsController::CancelTNGeneration()
     {
     DP0_IMAGIC(_L("CIEBgpsController::CancelTNGeneration"));
     
-    iIEBgpsClient->CancelTNGeneration();    
+    if (iIEBgpsClient)    // PHOREPOC PATCH: none before the view (see StartTNCreatorL)
+        iIEBgpsClient->CancelTNGeneration();
+    iStopTN = 0;
     }
 
 

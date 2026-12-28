@@ -193,6 +193,7 @@ CArrayFix<TCoeHelpContext>* CImagicAppUi::HelpContextL() const
 
 void CImagicAppUi::CImagicAppUiReady()
     {
+    BrowserContainerInitialized();   // PHOREPOC PATCH: the engine can report at once from AppUIReady, and that needs the container
     iIEngine->AppUIReady();
     }
 
@@ -261,6 +262,11 @@ void CImagicAppUi::BrowserContainerInitialized()
         {
         iBrowserContainer = ((CImagicViewBrowser*) View(iViewIdBrowser))->GetContainer();
         iBrowserContainer->ImageListChanged(0, EFalse); // TODO: cheap trick to update coords
+        if (iScannedBeforeView)   // PHOREPOC PATCH: see AllFilesScanned
+            {
+            iScannedBeforeView = EFalse;
+            AllFilesScanned();
+            }
         }
     }
 
@@ -759,7 +765,14 @@ TInt CImagicAppUi::DeleteImage(TInt aIndex)
 void CImagicAppUi::AllFilesScanned()
     {
     DP0_IMAGIC(_L("CImagicAppUi::AllFilesScanned++"));
-    
+
+    // PHOREPOC PATCH: an application that is behind something else while it starts has no view yet; this is done when it comes
+    if (!iBrowserContainer)
+        {
+        iScannedBeforeView = ETrue;
+        return;
+        }
+
     if(iIEngine->GetTotalNumOfImages() <= 0)
         GetImagicUtils()->ExecuteQueryDialog(0/*GetErrorCode()*/, R_NO_IMAGES_DIALOG);
     

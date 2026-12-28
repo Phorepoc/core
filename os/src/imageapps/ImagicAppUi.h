@@ -130,6 +130,7 @@ class CImagicAppUi : public CAknViewAppUi, public MIEEngineObserver
         void ShowCurrentOneByOne();
         TFileName iOpenFileName;
         TFileName iReapplyName;
+        TBool iScannedBeforeView;   // PHOREPOC PATCH: all files were found before there was a view
         
     private:
         // From MEikMenuObserver
