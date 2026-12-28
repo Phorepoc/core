@@ -35,6 +35,7 @@
 #include <uiacceltk/HuiUtil.h>
 
 #include "alfhierarchymodel.h"
+#include "../ph_groupview.h"
 #include "alfstreamerconsts.h"
 #include "alfstreamerserver.h"
 #include "alfwindowmanager.h"
@@ -1064,6 +1065,15 @@ void CAlfHierarchyModel::DoNodeTransparentRegionChangedL()
 //
 void CAlfHierarchyModel::DoNodeLayerAddedL()
     {
+    //OURS (2026-12-28): the node's surface, for the live pictures of window groups. It is noted before the extent goes to
+    //the bridge, which looks it up
+    const TUint32 nodeId = (TUint32)iStream->ReadUint32L();
+    TSurfaceId surface;
+    for (TInt i = 0; i < 4; ++i)
+        {
+        surface.iInternal[i] = iStream->ReadUint32L();
+        }
+    PhGroupViewSurface(nodeId, surface);
     DoNodeLayerExtentChangedL();
     }
 
@@ -1274,6 +1284,7 @@ TInt CAlfHierarchyModel::InsertNode( TUint32 aWindowId, CAlfNode* aNode  )
 TBool CAlfHierarchyModel::RemoveNode( TUint32 aWindowId )
 	{
 	iPreviouslySearchedNode = NULL;
+	PhGroupViewSurface(aWindowId, TSurfaceId::CreateNullId());	//OURS
 	return iNodeHashArray.Remove( aWindowId );
 	}
 

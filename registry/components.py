@@ -1483,7 +1483,7 @@ COMPONENTS = {
                              drop=["alfstreamerserver.cpp", "alfstreamerbridge.cpp", "alfhierarchymodel.cpp"] + (["alfappui.cpp", "alfbridge.cpp", "alfscreen.cpp"] if _ALFTRACE else []),
                              extra=["toolchain/shims/alf_fix/gen/alfstreamerserver_ph.cpp", "toolchain/shims/alf_fix/gen/alfstreamerbridge_ph.cpp", "toolchain/shims/alf_fix/gen/alfhierarchymodel_ph.cpp"] + ([_AG + "alfappui_ph.cpp", _AG + "alfbridge_ph.cpp", _AG + "alfscreen_ph.cpp"] if _ALFTRACE else []) + [
                                                     "toolchain/shims/alf_fix/huitexturehandle_local.cpp"] + (["toolchain/shims/alf_fix/ph_groupview.cpp"] if _ALFTRACE else []),
-                             libs=["libopenvg.lib"]),   # ph_groupview.cpp
+                             libs=["libopenvg.lib", "wfcinterop.lib"]),   # ph_groupview.cpp
     # OURS: live pictures of window groups (phorepoc/phegroupview.h): the client library of ph_groupview.cpp, and its test
     "phegroupview": dict(mmp=os.path.join(OS_ROOT, "src/phegroupview/phegroupview.mmp")),   # (in every image: the task switcher links it)
     "phegvtest": dict(mmp=os.path.join(OS_ROOT, "src/phegroupview/test/phegvtest.mmp"), test=True),

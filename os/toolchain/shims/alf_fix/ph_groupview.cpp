@@ -12,8 +12,11 @@
 
 #include <e32base.h>
 #include <e32debug.h>
+#include <e32atomics.h>
 #include <fbs.h>
 #include <VG/openvg.h>
+#include <graphics/symbianstream.h>
+#include <pixelformats.h>
 #include <uiacceltk/HuiEnv.h>
 #include <uiacceltk/HuiStatic.h>
 #include <uiacceltk/HuiDisplay.h>
@@ -55,6 +58,7 @@ public:
 	TBool iDirty;			// commands arrived since the last picture
 	TInt iSeen;				// 0: the group has not been there yet, 1: it has, 3: it has and windows moved since
 	TUint iLayout;			// signature of the windows' places and states in the last picture
+	TBool iSurface;			// a surface was in the last picture: its new frames send no commands, so the clock looks
 	};
 
 class CPhGroupSession : public CSession2
@@ -91,18 +95,31 @@ private:
 	CPhGroupServer& iServer;
 	};
 
+/// While a request waits and a group with a surface is subscribed: ten looks a second
+class CPhGroupClock : public CTimer
+	{
+public:
+	CPhGroupClock(CPhGroupServer& aServer) : CTimer(CActive::EPriorityStandard - 1), iServer(aServer) { CActiveScheduler::Add(this); }
+	void ConstructL() { CTimer::ConstructL(); }
+private:
+	void RunL();
+	CPhGroupServer& iServer;
+	};
+
 class CPhGroupServer : public CPolicyServer
 	{
 public:
 	static CPhGroupServer* NewL(CAlfBridge& aBridge);
 	~CPhGroupServer();
 	void Work();
+	void Tick();
 	void Posted(CHuiVisual& aWindow);
 	void Dispatched(TBool aDrawing);
 	void Refresh();
 	CSession2* NewSessionL(const TVersion& aVersion, const RMessage2& aMessage) const;
 
 	CPhGroupDrawer* iDrawer;
+	CPhGroupClock* iClock;
 	RPointerArray<CPhGroupSession> iSessions;
 	TInt iWaiting;			// waiting NextPicture requests
 	TInt iScreenWaiting;	// waiting NotifyOnScreen requests
@@ -116,6 +133,7 @@ private:
 	CAlfBridge& iBridge;
 	RArray<TInt> iFlags;	// the covered flags of the windows while they are drawn
 	TBool iMoved;			// a window's place or state may have changed
+	TInt iDrawError;
 	TUint iPictures, iSame, iMs;
 	};
 
@@ -241,6 +259,8 @@ CPhGroupServer* CPhGroupServer::NewL(CAlfBridge& aBridge)
 	CPhGroupServer* s = new (ELeave) CPhGroupServer(aBridge);
 	CleanupStack::PushL(s);
 	s->iDrawer = new (ELeave) CPhGroupDrawer(*s);
+	s->iClock = new (ELeave) CPhGroupClock(*s);
+	s->iClock->ConstructL();
 	s->StartL(KPheGroupViewServer);
 	CleanupStack::Pop(s);
 	return s;
@@ -248,6 +268,7 @@ CPhGroupServer* CPhGroupServer::NewL(CAlfBridge& aBridge)
 
 CPhGroupServer::~CPhGroupServer()
 	{
+	delete iClock;
 	delete iDrawer;
 	iSessions.Close();
 	iFlags.Close();
@@ -365,6 +386,134 @@ void CPhGroupServer::Work()
 			}
 		}
 	iMoved = EFalse;
+	if (iWaiting > 0 && !iClock->IsActive())
+		for (TInt s = iSessions.Count() - 1; s >= 0; --s)
+			for (TInt i = iSessions[s]->iGroups.Count() - 1; i >= 0; --i)
+				if (iSessions[s]->iGroups[i]->iSurface && !iSessions[s]->iNext.IsNull())
+					{
+					iClock->After(100000);
+					return;
+					}
+	}
+
+void CPhGroupClock::RunL()
+	{
+	iServer.Tick();
+	}
+
+// a new frame of a surface comes without a command. The group is drawn again, and Difference finds out whether there was one
+void CPhGroupServer::Tick()
+	{
+	for (TInt s = iSessions.Count() - 1; s >= 0; --s)
+		for (TInt i = iSessions[s]->iGroups.Count() - 1; i >= 0; --i)
+			if (iSessions[s]->iGroups[i]->iSurface)
+				iSessions[s]->iGroups[i]->iDirty = ETrue;
+	Work();
+	}
+
+// ---- the surfaces behind windows
+
+/// A window with a surface. The thread that reads the window server's commands makes and deletes these; the lock keeps ALFRED's thread out meanwhile
+struct TPhSurface
+	{
+	TPhSurface* iNext;
+	TUint32 iNode;
+	CHuiVisual* iWindow;	// only compared, never used: the visual may be gone
+	TSurfaceId iId;
+	};
+TPhSurface* gSurfaces = NULL;
+RMutex gSurfaceLock;
+
+TBool SurfaceOf(const CHuiVisual& aWindow, TSurfaceId& aId)
+	{
+	if (!__e32_atomic_load_acq_ptr(&gSurfaces))
+		return EFalse;
+	gSurfaceLock.Wait();
+	const TPhSurface* p = gSurfaces;
+	while (p && p->iWindow != &aWindow)
+		p = p->iNext;
+	if (p)
+		aId = p->iId;
+	gSurfaceLock.Signal();
+	return p != NULL;
+	}
+
+// puts one row of a surface under a row of the picture (both 32 bits a pixel; the picture and an alpha surface premultiplied)
+void UnderRow(TUint32* aPicture, const TUint32* aSurface, TInt aPixels, TInt aFrom, TInt aStep, TUint32 aOpaque)
+	{
+	for (TInt x = 0; x < aPixels; ++x, aFrom += aStep)
+		{
+		const TUint32 p = aPicture[x];
+		const TUint32 left = 255 - (p >> 24);
+		if (!left)
+			continue;
+		const TUint32 s = aSurface[aFrom >> 16] | aOpaque;
+		if (left == 255)
+			{
+			aPicture[x] = s;
+			continue;
+			}
+		const TUint32 rb = (s & 0xff00ff) * left + 0x800080;
+		const TUint32 ag = ((s >> 8) & 0xff00ff) * left + 0x800080;
+		aPicture[x] = p + ((((rb + ((rb >> 8) & 0xff00ff)) >> 8) & 0xff00ff) | ((ag + ((ag >> 8) & 0xff00ff)) & 0xff00ff00));
+		}
+	}
+
+// aRect: the window in the picture. ETrue: the surface is there (its format may still be one this file cannot read)
+TBool Under(CFbsBitmap& aPicture, const TRect& aRect, const TSurfaceId& aId)
+	{
+	SymbianStreamType stream = NULL;
+	if (SymbianStreamAcquire(&aId, &stream) != KErrNone || !stream)
+		return EFalse;
+	khronos_int32_t w = 0, h = 0, stride = 0, pixel = 0;
+	SymOwfPixelFormat format = 0;
+	SymbianStreamGetHeader(stream, &w, &h, &stride, &format, &pixel);
+	const TBool known = format == EUidPixelFormatARGB_8888_PRE || format == EUidPixelFormatXRGB_8888 || format == EUidPixelFormatARGB_8888;
+	TRect r(aRect);
+	r.Intersection(TRect(aPicture.SizeInPixels()));
+	SymbianStreamBuffer buffer = SYMBIAN_INVALID_HANDLE;
+	if (known && w > 0 && h > 0 && !r.IsEmpty() && SymbianStreamAcquireReadBuffer(stream, &buffer) == KErrNone)
+		{
+		void* pixels = NULL;
+		if (SymbianStreamGetBufferPointer(stream, buffer, &pixels) == KErrNone && pixels)
+			{
+			// 16.16 steps through the surface, which has nearly always the window's size
+			const TInt stepX = (w << 16) / aRect.Width();
+			const TInt stepY = (h << 16) / aRect.Height();
+			// alpha that is not premultiplied is not used by the programs here: such a surface counts as opaque
+			const TUint32 opaque = format == EUidPixelFormatARGB_8888_PRE ? 0 : 0xff000000;
+			const TInt pitch = aPicture.DataStride() / 4;
+			aPicture.BeginDataAccess();
+			TUint32* const out = aPicture.DataAddress();
+			for (TInt y = r.iTl.iY; y < r.iBr.iY; ++y)
+				UnderRow(out + y * pitch + r.iTl.iX, (const TUint32*)((const TUint8*)pixels + (((y - aRect.iTl.iY) * stepY) >> 16) * stride),
+					r.Width(), (r.iTl.iX - aRect.iTl.iX) * stepX, stepX, opaque);
+			aPicture.EndDataAccess();
+			}
+		SymbianStreamReleaseReadBuffer(stream, buffer);
+		}
+	SymbianStreamRemoveReference(stream);
+	return ETrue;
+	}
+
+// the surfaces of a tree of windows, the topmost first: each fills only what is still open
+TBool SurfacesUnder(CHuiVisual& aVisual, CFbsBitmap& aPicture, const TPoint& aOrigin)
+	{
+	if (aVisual.iOpacity.Now() <= 0.0f)
+		return EFalse;
+	TBool any = EFalse;
+	for (TInt i = aVisual.Count() - 1; i >= 0; --i)
+		if (SurfacesUnder(aVisual.Visual(i), aPicture, aOrigin))
+			any = ETrue;
+	TSurfaceId id;
+	if (!static_cast<CHuiCanvasVisual&>(aVisual).LayerExtent().IsEmpty() && SurfaceOf(aVisual, id))
+		{
+		TRect r(aVisual.DisplayRect());
+		r.Move(-aOrigin);
+		if (!r.IsEmpty() && Under(aPicture, r, id))
+			any = ETrue;
+		}
+	return any;
 	}
 
 // ---- one picture
@@ -494,6 +643,13 @@ void CPhGroupServer::DrawL(CPhGroup& aGroup, CHuiVisual& aRoot, const TSize& aSi
 		aRoot.Draw(gc);
 		gc.PopClip();
 		gc.Pop(EHuiGcMatrixModel);
+		// what a window's commands did wrong is on the display as well, and is no reason to have no picture. OpenVG keeps the first error until
+		// somebody asks: ask here, so that the test below is about vgReadPixels alone
+		const VGErrorCode drawn = vgGetError();
+		if (drawn != VG_NO_ERROR && !iDrawError)
+			RDebug::Printf("PH: alf: groupview: group %d: OpenVG error %x from its commands (the first one is told)", aGroup.iId, drawn);
+		if (drawn != VG_NO_ERROR)
+			iDrawError = drawn;
 		bmp->BeginDataAccess();
 		vgReadPixels(bmp->DataAddress(), bmp->DataStride(), VG_sARGB_8888_PRE, 0, 0, aSize.iWidth, aSize.iHeight);
 		bmp->EndDataAccess();
@@ -511,6 +667,7 @@ void CPhGroupServer::DrawL(CPhGroup& aGroup, CHuiVisual& aRoot, const TSize& aSi
 		}
 	engine->ReleaseRenderbuffer(buffer);
 	User::LeaveIfError(err);
+	aGroup.iSurface = SurfacesUnder(aRoot, *bmp, at);
 	}
 
 // ETrue: the session's request has been completed with this group
@@ -590,6 +747,56 @@ void PhGroupViewStop()
 	{
 	delete gServer;
 	gServer = NULL;
+	}
+
+void PhGroupViewSurface(TUint32 aWindowNode, const TSurfaceId& aSurface)
+	{
+	TPhSurface** at = &gSurfaces;
+	while (*at && (*at)->iNode != aWindowNode)		// this thread alone changes the list
+		at = &(*at)->iNext;
+	TPhSurface* const old = *at;
+	if (aSurface.IsNull())
+		{
+		if (!old)
+			return;
+		gSurfaceLock.Wait();
+		*at = old->iNext;
+		gSurfaceLock.Signal();
+		delete old;
+		return;
+		}
+	if (old)
+		{
+		gSurfaceLock.Wait();
+		old->iId = aSurface;
+		gSurfaceLock.Signal();
+		return;
+		}
+	if (!gSurfaceLock.Handle() && gSurfaceLock.CreateLocal() != KErrNone)	// before the first entry: the other thread waits on it only when there is one
+		return;
+	TPhSurface* const p = new TPhSurface;
+	if (!p)
+		return;				// its window stays black in the pictures
+	p->iNode = aWindowNode;
+	p->iWindow = NULL;
+	p->iId = aSurface;
+	p->iNext = gSurfaces;
+	gSurfaceLock.Wait();
+	__e32_atomic_store_rel_ptr(&gSurfaces, p);
+	gSurfaceLock.Signal();
+	}
+
+void PhGroupViewSurfaceWindow(TUint32 aWindowNode, CHuiVisual& aWindow)
+	{
+	if (!__e32_atomic_load_acq_ptr(&gSurfaces))
+		return;
+	gSurfaceLock.Wait();
+	for (TPhSurface* p = gSurfaces; p; p = p->iNext)
+		if (p->iNode == aWindowNode)
+			p->iWindow = &aWindow;
+		else if (p->iWindow == &aWindow)
+			p->iWindow = NULL;		// the memory of a visual that is gone
+	gSurfaceLock.Signal();
 	}
 
 void PhGroupViewPosted(CHuiVisual& aWindow)

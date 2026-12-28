@@ -1271,7 +1271,15 @@ RDebug::Printf("PH: alf: CDisplayRenderStage::ElementAdded L1180 TRect extent;")
 RDebug::Printf("PH: alf: CDisplayRenderStage::ElementAdded L1181 aElement.GetDestinationRectangle( extent );");
     aElement.GetDestinationRectangle( extent );
 RDebug::Printf("PH: alf: CDisplayRenderStage::ElementAdded L1182 TInt array[] = {");
+    //OURS (2026-12-28): the node and its surface come first, for the live pictures of window groups (DoNodeLayerAddedL);
+    //the rest is what an extent change has
+    const TSurfaceId& phSurface = aElement.ConnectedSurface();
     TInt array[] = {        
+            nodeId,
+            (TInt)phSurface.iInternal[0],
+            (TInt)phSurface.iInternal[1],
+            (TInt)phSurface.iInternal[2],
+            (TInt)phSurface.iInternal[3],
             nodeId,
             extent.iTl.iX,
             extent.iTl.iY,
@@ -1282,7 +1290,7 @@ RDebug::Printf("PH: alf: CDisplayRenderStage::ElementAdded L1182 TInt array[] = 
 RDebug::Printf("PH: alf: CDisplayRenderStage::ElementAdded L1189 iAlfBridge->WriteIntsL(");
     iAlfBridge->WriteIntsL( 
     	EAlfNodeLayerAdded,
-        6,
+        sizeof(array) / sizeof(array[0]),
         array );
 RDebug::Printf("PH: alf: CDisplayRenderStage::ElementAdded L1193 iAlfBridge->CommitL();");
 	iAlfBridge->CommitL();
