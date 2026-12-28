@@ -107,7 +107,7 @@ static const char* const KBinNames[] = {
 	"seq", "settime", "sha1sum", "sha256sum", "sha512sum", "sleep", "sort", "split", "sponge", "ssh",
 	"stat", "strings", "sync", "tail", "tar", "tee", "telnet", "test", "time", "top", "touch",
 	"tr", "true", "tsort", "tty", "uname", "unexpand", "uniq", "unlink", "uptime", "uudecode",
-	"uuencode", "vi", "vim", "wc", "which", "whoami", "xargs", "yes", "zcat", "zsh"
+	"uuencode", "vi", "vim", "wc", "wget", "which", "whoami", "xargs", "yes", "zcat", "zsh"
 	};
 
 extern "C" void phe_bin_populate(void)

@@ -1,4 +1,4 @@
-# pheproc -- ps, kill, uname, hostname, clear, printenv, df, free, uptime, settime, phedevkey, reboot, base64, hexdump, stat, more, gzip, diff, ping, ifconfig, nslookup, dmesg, nproc
+# pheproc -- ps, kill, uname, hostname, clear, printenv, df, free, uptime, settime, phedevkey, reboot, base64, hexdump, stat, more, gzip, diff, ping, ifconfig, nslookup, wget, dmesg, nproc
 
 `ps [word]` lists the running processes (PID = the kernel's process id, what P.I.P.S. `getpid()` returns; threads,
 priority, full name). `kill [-SIGNAL | -s SIGNAL] pid|name...` ends processes by id or by a part of the name
@@ -25,5 +25,7 @@ at a time; Enter = next, q = quit) cover what sbase has no tool for.
 until Ctrl-C) and reports time, loss and errors on the way. `ifconfig [-a] [interface]` shows the interfaces with address, network,
 gateway and name servers; it changes nothing. A connection comes up with the first program that uses the network, so "no connection"
 can be the right answer after a start. `nslookup name|address...` asks the system's resolver, as every program does.
+`wget [-q] [-c] [-O file] [-T seconds] url...` downloads over http and https with the system's HTTP stack, TLS engine and certificate
+authorities; a certificate that cannot be verified ends the download. `-O -` writes to standard output, `-c` goes on with an incomplete file.
 `dmesg [-t] [-w]` shows the recent messages of the kernel and of programs with their time (`-t` = without it, `-w` = goes on until
 Ctrl-C). The kernel keeps the last 128 KB (../pheklog). `nproc` = the number of processors.

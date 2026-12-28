@@ -20,7 +20,7 @@ int main(int argc, char **argv, char **envp)
 	for (int i = 0; envp && envp[i]; i++) {
 		const char *eq = strchr(envp[i], '=');
 		char *name;
-		if (!eq || eq == envp[i] || !(name = malloc(eq - envp[i] + 1)))
+		if (!eq || eq == envp[i] || !(name = (char *)malloc(eq - envp[i] + 1)))
 			continue;
 		memcpy(name, envp[i], eq - envp[i]);
 		name[eq - envp[i]] = 0;
