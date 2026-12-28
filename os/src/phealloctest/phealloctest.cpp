@@ -237,6 +237,11 @@ GLDEF_C TInt E32Main()
 	t0 = User::FastCounter();
 	for (TInt i = 0; i < kBig; i++) { TAny* p = User::Alloc(1024 * 1024); User::Free(p); }
 	Report("User::Alloc+Free 1 MB", User::FastCounter() - t0, kBig);
+	const TInt KLines = 50;
+	t0 = User::FastCounter();
+	for (TInt i = 0; i < KLines; ++i)
+		RDebug::Printf("PH: alloctest: a message of a hundred characters, to see how long a program waits for the log port. %02d", i);
+	Report("a message of 100 characters", User::FastCounter() - t0, KLines);
 
 	RDebug::Printf("PH: alloctest done (%d)", (TInt)sink & 1);
 	return KErrNone;

@@ -46,13 +46,21 @@ static void Fill(TUint8* aPtr, TInt aBytes, TUint32 aWord)
 // Reads the pages as soon as a round starts and stays on its processor in between, so that the translations are still loaded in the next round.
 static TInt Reader(TAny*)
 	{
-	TInt seen = 0;
+	TInt seen = 0, spins = 0;
 	while (!g.iStop)
 		{
 		const TInt round = g.iRound;
 		if (round == seen)
+			{
+			if (++spins > 200000)				// (a virtual machine serves its timers on the last processor and needs it to pause)
+				{
+				spins = 0;
+				User::After(1000);
+				}
 			continue;
+			}
 		seen = round;
+		spins = 0;
 		if (round < 0)
 			continue;						// the pages are gone
 		for (TInt i = 0; i < KPages; ++i)
@@ -64,6 +72,8 @@ static TInt Reader(TAny*)
 				__e32_atomic_add_ord32(&g.iWrong, 1);
 			}
 		__e32_atomic_add_ord32(&g.iAcks, 1);
+		if ((round & 63) == 0)
+			User::After(1000);				// (the same)
 		}
 	return KErrNone;
 	}
@@ -263,8 +273,12 @@ static TInt Threads(RChunk& aChunk, TInt aRounds, TInt aReaders)
 		g.iAcks = 0;
 		g.iRound = round;
 		const TUint32 from = User::NTickCount();
-		while (g.iAcks < aReaders && User::NTickCount() - from < 2000)
-			{}
+		for (TInt spins = 0; g.iAcks < aReaders && User::NTickCount() - from < 2000; )
+			if (++spins > 100000)
+				{
+				spins = 0;
+				User::After(1000);				// (as in Reader)
+				}
 		if (g.iAcks < aReaders)
 			{
 			++late;
