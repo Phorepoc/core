@@ -12,6 +12,7 @@
 #include <e32keys.h>
 #include <e32debug.h>
 #include "../phetty/phetty.h"
+#include "../phetty/pheansi.h"
 
 class CPheConsole : public CColorConsoleBase
 	{
@@ -32,7 +33,10 @@ public:
 	TKeyCode KeyCode() const;
 	TUint KeyModifiers() const;
 	void SetTextAttribute(TTextAttribute aAttribute);
+	void BeforeProgram();
+	void AfterProgram();
 private:
+	void FollowL();
 	void Out(const char* aText);
 	void OutNum(TInt aNum);
 	void Flush();
@@ -48,10 +52,15 @@ private:
 	TInt iEX, iEY;                   // where the terminal's cursor is after the bytes emitted so far (-1 = unknown)
 	TBuf8<1536> iOut;
 	TPheKeyBuf iKey;
+	TUint32 iSeq;                    // the tty's bytes up to the start of a program
 	};
+
+static CPheConsole* gPheConsole;             // (pheshell is one console per process)
 
 CPheConsole::~CPheConsole()
 	{
+	if (gPheConsole == this)
+		gPheConsole = NULL;
 	iTty.Close();
 	}
 
@@ -84,6 +93,7 @@ TInt CPheConsole::Create(const TDesC& aTitle, TSize)
 	Resized(packed);
 	iX = iY = 0;
 	iEX = iEY = -1;
+	gPheConsole = this;
 	if (aTitle.Length())
 		iTty.ConTitle(iId, aTitle);
 	ClearScreen();
@@ -243,6 +253,61 @@ void CPheConsole::SetTextAttribute(TTextAttribute aAttribute)
 	Flush();
 	}
 
+// A program the shell starts writes to the tty itself. The terminal's cursor goes to the console's place first (a new line is held
+// back until the next text), and afterwards the console takes the place the program left it at: its bytes are read back and
+// followed on a screen model. Without this the prompt was written into the program's output.
+void CPheConsole::BeforeProgram()
+	{
+	Sync();
+	Flush();
+	TPheTtyInfo info;
+	iSeq = iTty.Info(iId, info) == KErrNone ? info.iEndSeq : 0;
+	}
+
+void CPheConsole::FollowL()
+	{
+	CPheScreen* const screen = CPheScreen::NewL(iCols, iRows);
+	CleanupStack::PushL(screen);
+	HBufC8* const buf = HBufC8::NewLC(2048);
+	TPtr8 bytes = buf->Des();
+	bytes.Format(_L8("\x1b[%d;%dH"), iY + 1, iX + 1);
+	screen->Feed(bytes.Ptr(), bytes.Length());
+	TBool any = EFalse;
+	for (TInt i = 0; i < 2 * KPheTtyRing / 2044; ++i)	// (a program left running may go on writing)
+		{
+		TRequestStatus status;
+		iTty.Read(iId, bytes, iSeq, EFalse, status);
+		User::WaitForRequest(status);
+		if (status.Int() <= 4 || bytes.Length() <= 4)
+			break;
+		const TUint8* const p = bytes.Ptr();
+		const TInt n = bytes.Length() - 4;
+		screen->Feed(p + 4, n);
+		iSeq = (p[0] | (p[1] << 8) | (p[2] << 16) | ((TUint32)p[3] << 24)) + n;
+		any = ETrue;
+		}
+	if (any)
+		{
+		iX = screen->CurX();
+		iY = screen->CurY();
+		iEX = iEY = -1;
+		if (iX > 0)
+			{ iX = 0; LineFeed(); }		// the program's last line has no end: the prompt gets a line of its own
+		}
+	CleanupStack::PopAndDestroy(2);
+	}
+
+void CPheConsole::AfterProgram()
+	{
+	TRAP_IGNORE(FollowL());
+	}
+
+void PheTtyProgramEnded()
+	{
+	if (gPheConsole)
+		gPheConsole->AfterProgram();
+	}
+
 CConsoleBase* PheConsole::NewL(const TDesC& aTitle, TSize aSize)
 	{
 	CPheConsole* c = new (ELeave) CPheConsole;
@@ -262,6 +327,8 @@ void PheTtyAdoptChild(RProcess& aChild)
 	TInt id = gPheTtyId;
 	if (id <= 0)
 		return;
+	if (gPheConsole)
+		gPheConsole->BeforeProgram();
 	RPheTty tty;
 	if (tty.ConnectNoStart() != KErrNone)
 		return;

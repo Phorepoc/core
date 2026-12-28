@@ -24,6 +24,7 @@
 
 #include <e32hal.h>
 void PheTtyAdoptChild(RProcess& aChild);	// Phorepoc (pheconsole.cpp)
+void PheTtyProgramEnded();
 #include "ts_std.h"
 #include "ts_clicomp.h"
 #include "cleanuputils.h"
@@ -1176,7 +1177,10 @@ TInt CShell::RunExecutable(TDes& aCommand,TBool aWaitForCompletion)
 		PheTtyAdoptChild(newProcess);	// Phorepoc: its Open C stdio goes to this shell's tty
 		newProcess.Resume();
 		if (aWaitForCompletion)
+			{
 			User::WaitForRequest(status);
+			PheTtyProgramEnded();	// Phorepoc: the prompt goes behind the program's output
+			}
 		if (aWaitForCompletion && (newProcess.ExitType()!=EExitKill || status!=KErrNone))
 			{
 			TBuf<KMaxExitCategoryName> exitCat=newProcess.ExitCategory();
