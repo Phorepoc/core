@@ -21,6 +21,7 @@ TLocalThreadData* LocalThreadData()
 	__asm__ __volatile__("mrs %0, tpidr_el0" : "=r"(p));
 	return p;
 	}
+#include "../user64/trap_frames.h"		// Exec::PushTrapFrame / PopTrapFrame
 #endif
 void ExitCurrentThread(TExitType aType, TInt aReason, const TDesC8* aCategory)
 	{

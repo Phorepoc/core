@@ -10,6 +10,8 @@
 // other TUs only see the declaration, so they are safe; -fno-ipa-pure-const keeps the stubs themselves honest.
 #define __NAKED__
 #define __GEN_USER_EXEC_CODE__
+#define PushTrapFrame	KernelPushTrapFrame		// TRAP keeps its frames in user memory: user64/trap_frames.h
+#define PopTrapFrame	KernelPopTrapFrame
 #include <e32svr.h>
 #include <u32exec.h>
 // ---- the slow execs exec_user.h leaves to the arch (x86 uc_exec.cia). With 4 arguments in x0-x3 they are the

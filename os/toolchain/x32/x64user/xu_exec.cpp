@@ -8,6 +8,10 @@
 // hand-written stubs the .cia carries.
 
 #define __GEN_USER_EXEC_CODE__
+#ifdef __x86_64__		// TRAP keeps its chain of frames in user memory: Exec::PushTrapFrame / PopTrapFrame are in xu_utl.cpp
+#define PushTrapFrame	KernelPushTrapFrame
+#define PopTrapFrame	KernelPopTrapFrame
+#endif
 #include <e32svr.h>
 #include <e32atomics.h>
 #include <u32exec.h>

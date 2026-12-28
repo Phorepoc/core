@@ -59,7 +59,7 @@ maths/um_ln.cpp maths/um_log.cpp maths/um_mod.cpp maths/um_pow.cpp maths/um_pow1
 maths/um_rtod.cpp maths/um_sin.cpp maths/um_spec.cpp maths/um_sqrt.cpp maths/um_tan.cpp maths/um_utl.cpp
 epoc/up_lib.cpp epoc/up_utl.cpp
 @x64user/xu_exec.cpp @x64user/xu_utl.cpp @x64user/xu_realx.cpp @x64smp/x64s_atomics.cpp
-epoc/x86/uc_exec.cpp epoc/x86/uc_i64.cpp epoc/x86/uc_realx.cpp epoc/x86/uc_trp.cpp epoc/x86/uc_utl.cpp
+epoc/arm/uc_data.cpp epoc/x86/uc_exec.cpp epoc/x86/uc_i64.cpp epoc/x86/uc_realx.cpp epoc/x86/uc_trp.cpp epoc/x86/uc_utl.cpp
 unicode/collate.cpp unicode/unicode.cpp unicode/unitable.cpp unicode/Compare.cpp"
 
 if [ "$ARCH" = i686 ]; then

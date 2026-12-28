@@ -15,6 +15,30 @@
 #include "../x64ekern/xe_exctrap_asm.h"		// the save/resume sequences, run-tested hosted (exctrap_test.c)
 
 /******************************************************************************
+ * LocalThreadData (uc_utl.cia, GET_RWRW_TID). The kernel points the GS base at a header in front of the thread's
+ * TLocalThreadData (kernel side: x64ekern/x64_threaddata.h) whose first word is the address of that block.
+ ******************************************************************************/
+#ifdef __USERSIDE_THREAD_DATA__
+#ifdef __LP64__
+__ASSERT_COMPILE(KLocalThreadDataSize == 80);		// the kernel says the same
+#else
+__ASSERT_COMPILE(KLocalThreadDataSize == 56);
+#endif
+TLocalThreadData* LocalThreadData()
+	{
+	TLocalThreadData* p;
+#ifdef __LP64__
+	__asm__("mov %0, qword ptr gs:[0]" : "=r"(p));
+#else
+	__asm__("mov %0, dword ptr gs:[0]" : "=r"(p));
+#endif
+	return p;
+	}
+
+#include "../../user64/trap_frames.h"		// Exec::PushTrapFrame / PopTrapFrame
+#endif
+
+/******************************************************************************
  * TTrap (uc_trp.cia). iState[16 words] = { rip, rsp, rbx, rbp, r12..r15 } as 8 qwords, at
  * offset 0 of the TTrap. Trap() saves the CALLER's non-volatile context and tail-jumps to a C++
  * helper, whose plain return gives Trap()'s caller its 0; DoLeave() resumes there with 1.

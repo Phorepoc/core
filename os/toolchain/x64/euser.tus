@@ -84,6 +84,7 @@ unicode/Compare.cpp
 @toolchain/x32/x64user/xu_des.cpp
 @toolchain/x32/x64user/xu_mem.cpp
 @toolchain/x32/x64user/xu_exec.cpp
+epoc/arm/uc_data.cpp
 @toolchain/x32/x64user/xu_utl.cpp
 @toolchain/x32/x64user/xu_realx.cpp
 @toolchain/user64/atomics.cpp
