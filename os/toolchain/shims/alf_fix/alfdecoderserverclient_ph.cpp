@@ -161,4 +161,4 @@ static void PhAlfNotReady(TRequestStatus& aStatus)
 #define SendReceive(...) PH_SEL(__VA_ARGS__, PH_SR3, PH_SR2)(__VA_ARGS__)
 #define Send(a, b) (Handle() ? RSessionBase::Send(a, b) : (TInt)KErrNotReady)
 #define CreateSession(n, v) PhAlfSoft(RSessionBase::CreateSession(n, v))
-#include "gen/alfdecoderserverclient_stack.cpp"   // = the original with the thread stack raised 16 KB -> 64 KB (tools/alf_instrument.py)
+#include "gen/alfdecoderserverclient_stack.cpp"   // = the original with the thread stack raised 16 KB -> 64 KB

@@ -10,7 +10,7 @@
 // pixels are 8-bit-per-channel 32-bit values, the result is one integer blend per pixel in the destination's own (premultiplied sRGB) space -- which is
 // what PixelPipe computes after converting the source to the destination format. Anything else returns false and the caller takes the reference path.
 //
-// Hooked in from the generated copy of riApi.cpp (tools/alf_instrument.py EDITS: drawImage()).
+// Hooked in from the corrected copy of riApi.cpp (drawImage()).
 #include "riDefs.h"
 #define private public
 #define protected public
