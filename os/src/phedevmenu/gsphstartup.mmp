@@ -1,0 +1,29 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0
+
+// gsphstartup.mmp -- OURS: the Control Panel (GS) plug-in "Start-up screen" (under Device, next to Display):
+// the start-up animation with the standard word, an own word, or none
+#include <data_caging_paths.hrh>
+#include <platform_paths.hrh>
+
+CAPABILITY		CAP_ECOM_PLUGIN
+TARGET			gsphstartup.dll
+TARGETTYPE		PLUGIN
+UID				0x10009D8D 0xE7015A08
+VENDORID		VID_DEFAULT
+
+SOURCEPATH		.
+SOURCE			gsphstartup.cpp
+
+USERINCLUDE		.
+APP_LAYER_SYSTEMINCLUDE
+MW_LAYER_SYSTEMINCLUDE
+SYSTEMINCLUDE	/epoc32/include/ecom
+
+START RESOURCE	gsphstartup_ecom.rss
+TARGET			gsphstartup.rsc
+TARGETPATH		ECOM_RESOURCE_DIR
+END
+
+LIBRARY			euser.lib ecom.lib apparc.lib apgrfx.lib avkon.lib cone.lib eikcore.lib centralrepository.lib eikctl.lib eikcoctl.lib bafl.lib efsrv.lib
+LIBRARY			gsecomplugin.lib gsframework.lib

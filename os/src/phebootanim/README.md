@@ -6,7 +6,9 @@ The animation is that of [Etesian](https://github.com/Etesian-design/android_ven
 
 ## Settings
 
-Central repository `E7015840`: key 1 = animation (0: the word stands still, and there is no end), key 2 = the word (empty: PHOREPOC).
+Control Panel > Device > Start-up screen (`os/src/phedevmenu/gsphstartup.cpp`): the standard animation, the animation with an own word of up to 16 letters, or none. It counts from the next start on.
+
+It is stored in the central repository `E7015840`: key 1 = animation (0: the word stands still, and there is no end), key 2 = the word (empty: PHOREPOC).
 
 A UI shell from a package can bring its own animation: the lines `bootanim=` (the folder with its `bootanim.dat`) and `bootend=` (a program that goes with the end) in its description file, see `os/src/phedevmenu/pheshells.h`. It is shown while that shell is in use.
 

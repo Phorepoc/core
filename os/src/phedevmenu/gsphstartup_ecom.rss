@@ -1,0 +1,28 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0
+
+// gsphstartup_ecom.rss -- OURS: ECOM registration of the Control Panel start-up screen entry
+#include <ecom/registryinfo.rh>
+
+RESOURCE REGISTRY_INFO theInfo
+	{
+	dll_uid     = 0xE7015A08;
+	interfaces  =
+		{
+		INTERFACE_INFO
+			{
+			interface_uid   = 0x10207236;   // CGSPluginInterface
+			implementations =
+				{
+				IMPLEMENTATION_INFO
+					{
+					implementation_uid  = 0xE7015A09;
+					version_no          = 1;
+					display_name        = "Start-up screen";
+					default_data        = "0x10207237";   // parent: the folder that holds Display (gsdisplayplugin.rsc names it)
+					opaque_data         = "32";           // order number: after Display (30) and Screen orientation (31)
+					}
+				};
+			}
+		};
+	}
