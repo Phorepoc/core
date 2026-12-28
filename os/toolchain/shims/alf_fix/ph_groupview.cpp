@@ -312,6 +312,9 @@ void CPhGroupServer::Refresh()
 		iDrawer->Wake();
 	}
 
+// a group with a place of its own has a manual rectangle (alfbridge PhSetGroupArea); its clipping flag is not a sign: SetExternalContentL(NULL) clears it
+TBool Placed(CHuiVisual& aRoot) { return (aRoot.Flags() & EHuiVisualFlagManualSize) != 0; }
+
 // any window of the tree that has content and is neither covered nor hidden
 TBool Visible(CHuiVisual& aVisual)
 	{
@@ -473,7 +476,7 @@ void CPhGroupServer::DrawL(CPhGroup& aGroup, CHuiVisual& aRoot, const TSize& aSi
 	if (!buffer)
 		User::Leave(KErrNoMemory);
 
-	const TPoint at = aRoot.Clipping() ? TRect(aRoot.DisplayRect()).iTl : TPoint();
+	const TPoint at = Placed(aRoot) ? TRect(aRoot.DisplayRect()).iTl : TPoint();
 	const TBool changed = aRoot.Changed();
 	if (at != TPoint())
 		aRoot.SetPos(TPoint());		// the picture starts at the group's corner
@@ -530,7 +533,7 @@ TBool CPhGroupServer::WorkOne(CPhGroupSession& aSession, CPhGroup& aGroup)
 		}
 	CHuiVisual& root = cg->Control(0).Visual(0);
 	// a group with a place of its own (phorepoc/phewgplace.h) is cut at its rectangle
-	const TRect area = root.Clipping() ? TRect(root.DisplayRect()) : TRect(iBridge.Display(0)->VisibleArea().Size());
+	const TRect area = Placed(root) ? TRect(root.DisplayRect()) : TRect(iBridge.Display(0)->VisibleArea().Size());
 	const TSize size = area.Size();
 	const TBool look = aGroup.iSeen != 1;	// new, or windows moved
 	aGroup.iSeen = 1;
