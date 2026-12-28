@@ -19,11 +19,16 @@
 #include "us_data.h"
 #include <e32debug.h>	// LP64
 
+// LP64: a line in the kernel log for every KErrNotFound / KErrInUse leave, for bringing something up: X32_DEFS=euser:PH_LEAVE_TRACE
+#ifdef PH_LEAVE_TRACE
 static void LeaveTrace(TInt aReason, TAny* aLr)	// LP64
 	{
 	if (aReason==KErrNotFound || aReason==KErrInUse)
 		RDebug::Printf("[LEAVE] %d lr=%x%08x", aReason, (TUint)((TUintPtr)aLr>>32), (TUint)(TUintPtr)aLr);
 	}
+#else
+static inline void LeaveTrace(TInt, TAny*) {}
+#endif
 
 
 
