@@ -528,6 +528,7 @@ TEventQueueWalkRet FindScreenDeviceChangedEvent(TAny *aHandlePtr, TWsEvent *aEve
 	}
 	
 extern TInt PhLegacyAppMode();			// scrdev_nga.cpp (wsini LEGACY_APPMODE)
+extern const CWsClient* PhResized;		// GroupWin_nga.cpp: a window manager gave this client another screen size, nobody else is told
 
 void TWindowServerEvent::SendScreenDeviceChangedEvents(CScreen* aScreen)
 	{
@@ -538,7 +539,12 @@ void TWindowServerEvent::SendScreenDeviceChangedEvents(CScreen* aScreen)
 		{
 		// R1: with per-client modes a window group hears of a mode change only when ITS mode is the one that is now
 		// current (the client that asked for it, and the legacy ones when the server returns to their mode): the others keep the layout they have
-		if (PhLegacyAppMode() >= 0)
+		if (PhResized)
+			{
+			if (qPtr->iWindow->WsOwner() != PhResized)
+				continue;
+			}
+		else if (PhLegacyAppMode() >= 0)
 			{
 			CWsWindowGroup* grp = const_cast<CWsWindowGroup*>(static_cast<const CWsWindowGroup*>(qPtr->iWindow));
 			DWsScreenDevice* dev = grp ? grp->Device() : NULL;
@@ -550,6 +556,11 @@ void TWindowServerEvent::SendScreenDeviceChangedEvents(CScreen* aScreen)
 			}
 		SendScreenDeviceChangedEvent(qPtr->iWindow);
 		++phNotified;
+		}
+	if (PhResized)
+		{
+		RDebug::Printf("PH: [clientmode] another screen size for one client: %d window groups told", phNotified);
+		return;
 		}
 	if (PhLegacyAppMode() >= 0)
 		RDebug::Printf("PH: [clientmode] screen mode now %d: %d window groups told, %d (in their own mode) not", aScreen->ScreenSizeMode(), phNotified, phSkipped);

@@ -101,8 +101,14 @@ extern TInt PhWheelTake(CWsClient* aClient, TBool aSteps);	// ph_wheel.cpp
 extern void PhWheelGone(CWsClient* aClient);
 static void PhFinishClientGone(const CWsClient* aClient);
 
+void PhClientScreenGone(const CWsClient* aClient);			// GroupWin_nga.cpp
+TInt PhSetClientScreen(CWsWindowGroup& aGroup, const TSize& aSize);
+TBool PhClientAnySize(const CWsClient* aClient);
+TInt PhSetClientAnySize(const CWsClient* aClient);
+
 CWsClient::~CWsClient()
 	{
+	PhClientScreenGone(this);
 	PhWheelGone(this);
 	PhFinishClientGone(this);
 	CWsTop::WindowServer()->RemoveAllGraphicDrawers(*this); // deindexes all graphic drawers owned by this client
@@ -1968,12 +1974,31 @@ extern TInt PhPlaceGroup(CWsWindowGroup& aGroup, const TRect& aRect);
 // OURS: the messages of phorepoc/phewgplace.h
 static TInt PhPlaceMessage(const RMessage2& aMessage)
 	{
-	const TBool set = aMessage.Function() == EPheWgPlaceSet;
+	const TBool screen = aMessage.Function() == EPheWgPlaceScreen;
+	const TBool set = screen || aMessage.Function() == EPheWgPlaceSet;
 	if (set && !KSecurityPolicy_SwEvent().CheckPolicy(aMessage,__PLATSEC_DIAGNOSTIC_STRING("Capability check failed for PheWgPlace::Place")))
 		return KErrPermissionDenied;
 	CWsWindowGroup* const group = CWsWindowGroup::WindowGroupFromIdentifier(aMessage.Int0());
 	if (!group)
 		return KErrNotFound;
+	if (aMessage.Function() == EPheWgPlaceInfo)
+		{
+		PheWgPlace::TInfo info;
+		info.iScreen = group->Device() ? group->Device()->AppScreenSizeInPixels() : group->Screen()->SizeInPixels();
+		info.iAnySize = PhClientAnySize(group->WsOwner());
+		return aMessage.Write(1, TPckgC<PheWgPlace::TInfo>(info));
+		}
+	if (screen)
+		{
+		TPckgBuf<TSize> size;
+		const TInt err = aMessage.Read(1, size);
+		if (err)
+			return err;
+		const TSize most = group->Screen()->SizeInPixels();
+		if (size.Length() != sizeof(TSize) || size().iWidth < 0 || size().iHeight < 0 || size().iWidth > most.iWidth || size().iHeight > most.iHeight)
+			return KErrArgument;
+		return PhSetClientScreen(*group, size());
+		}
 	if (set)
 		{
 		TPckgBuf<TRect> rect;
@@ -2048,8 +2073,13 @@ void CWsClient::DoServiceL(const RMessage2& aMessage, TBool& aCompleteRequest)	/
 			Screen()->DoRedrawNow();
 		}
 		break;
+	case EPheWgPlaceAnySize:
+		SetReply(PhSetClientAnySize(this));
+		break;
 	case EPheWgPlaceSet:
+	case EPheWgPlaceScreen:
 	case EPheWgPlaceGet:
+	case EPheWgPlaceInfo:
 		SetReply(PhPlaceMessage(aMessage));
 		break;
 	case EPheWheelTake:

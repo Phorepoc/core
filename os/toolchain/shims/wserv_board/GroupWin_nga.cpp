@@ -84,6 +84,96 @@ const TRect* PhGroupPlace(const CWsWindowGroup* aGroup)
 
 extern void PhMoveGroupWindows(CWsWindowGroup& aGroup);		// cliwin_nga.cpp
 
+// the screen size a window manager gave a client (PheWgPlace::Screen, empty = none), scrdev_nga.cpp answers with it; and whether the client takes any size
+struct TPhScreen
+	{
+	const CWsClient* iClient;
+	TSize iSize;
+	TBool iAnySize;
+	};
+static RArray<TPhScreen>* PhScreens = NULL;
+
+static TPhScreen* PhFindScreen(const CWsClient* aClient)
+	{
+	if (PhScreens)
+		for (TInt i = PhScreens->Count() - 1; i >= 0; --i)
+			if ((*PhScreens)[i].iClient == aClient)
+				return &(*PhScreens)[i];
+	return NULL;
+	}
+
+static TPhScreen* PhNewScreen(const CWsClient* aClient)
+	{
+	if (TPhScreen* const s = PhFindScreen(aClient))
+		return s;
+	if (!PhScreens && (PhScreens = new RArray<TPhScreen>(8)) == NULL)
+		return NULL;
+	TPhScreen s;
+	s.iClient = aClient;
+	s.iAnySize = EFalse;
+	return PhScreens->Append(s) == KErrNone ? &(*PhScreens)[PhScreens->Count() - 1] : NULL;
+	}
+
+const TSize* PhClientScreen(const CWsClient* aClient)
+	{
+	const TPhScreen* const s = PhFindScreen(aClient);
+	return s && s->iSize != TSize() ? &s->iSize : NULL;
+	}
+
+TBool PhClientAnySize(const CWsClient* aClient)
+	{
+	const TPhScreen* const s = PhFindScreen(aClient);
+	return s && s->iAnySize;
+	}
+
+TInt PhSetClientAnySize(const CWsClient* aClient)
+	{
+	TPhScreen* const s = PhNewScreen(aClient);
+	if (!s)
+		return KErrNoMemory;
+	if (!s->iAnySize)
+		{
+		s->iAnySize = ETrue;
+		TWindowServerEvent::SendGroupListChangedEvents();
+		}
+	return KErrNone;
+	}
+
+// the client set its screen mode itself
+void PhClientModeSet(const CWsClient* aClient)
+	{
+	if (TPhScreen* const s = PhFindScreen(aClient))
+		s->iSize = TSize();
+	TWindowServerEvent::SendGroupListChangedEvents();
+	}
+
+void PhClientScreenGone(const CWsClient* aClient)
+	{
+	if (PhScreens)
+		for (TInt i = PhScreens->Count() - 1; i >= 0; --i)
+			if ((*PhScreens)[i].iClient == aClient)
+				PhScreens->Remove(i);
+	}
+
+const CWsClient* PhResized = NULL;		// event_nga.cpp: only this client's groups are told
+
+TInt PhSetClientScreen(CWsWindowGroup& aGroup, const TSize& aSize)
+	{
+	const CWsClient* const client = aGroup.WsOwner();
+	const TSize* const old = PhClientScreen(client);
+	if (old ? *old == aSize : aSize == TSize())
+		return KErrNone;
+	TPhScreen* const s = PhNewScreen(client);
+	if (!s)
+		return KErrNoMemory;
+	s->iSize = aSize;
+	PhResized = client;
+	TWindowServerEvent::SendScreenDeviceChangedEvents(aGroup.Screen());
+	PhResized = NULL;
+	PhAnnounceGroup(aGroup.Screen(), &aGroup);
+	return KErrNone;
+	}
+
 // an empty rectangle = no place
 TInt PhPlaceGroup(CWsWindowGroup& aGroup, const TRect& aRect)
 	{

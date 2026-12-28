@@ -59,6 +59,8 @@ public:
 	};
 
 const TRect* PhGroupPlace(const CWsWindowGroup* aGroup);		// GroupWin_nga.cpp
+const TSize* PhClientScreen(const CWsClient* aClient);			// ... too
+void PhClientModeSet(const CWsClient* aClient);
 
 void PhAnnounceGroup(CScreen* aScreen, CWsWindowGroup* aGroup)
 	{
@@ -740,6 +742,8 @@ void DWsScreenDevice::SetScreenMode(TInt aMode)
 
 TSize DWsScreenDevice::AppScreenSizeInPixels() const
 	{
+	if (const TSize* const ph = PhClientScreen(iWsOwner))		// phorepoc/phewgplace.h
+		return *ph;
 	if (iAppScreenSizeInPixels == TSize(-1,-1))
 		{
 		TSize returnSize;
@@ -751,6 +755,8 @@ TSize DWsScreenDevice::AppScreenSizeInPixels() const
 
 TSize DWsScreenDevice::AppScreenSizeInTwips() const
 	{
+	if (const TSize* const ph = PhClientScreen(iWsOwner))
+		return TSize(iScreen->DeviceMap().HorizontalPixelsToTwips(ph->iWidth), iScreen->DeviceMap().VerticalPixelsToTwips(ph->iHeight));
 	if (iAppScreenSizeInTwips == TSize(-1,-1))
 		{
 		TSize returnSize;
@@ -878,6 +884,11 @@ void DWsScreenDevice::GetScreenSizeAndRotationCmd(TInt aMode)
 		OwnerPanic(EWservPanicScreenModeNumber);
 	TPixelsTwipsAndRotation sar;
 	iScreen->GetScreenSizeAndRotation(sar,aMode);
+	if (aMode == iAppMode && PhClientScreen(iWsOwner))
+		{
+		sar.iPixelSize = AppScreenSizeInPixels();
+		sar.iTwipsSize = AppScreenSizeInTwips();
+		}
 	if (!iPhCompatNoShift)
 		sar.iRotation=PhCompat::ReportedRotation(iWsOwner->ClientMessage().SecureId(),sar.iRotation);
 	CWsClient::ReplyBuf(&sar, sizeof(sar));
@@ -889,6 +900,8 @@ void DWsScreenDevice::GetScreenSizeAndRotationCmd2(TInt aMode)
 		OwnerPanic(EWservPanicScreenModeNumber);
 	TPixelsAndRotation sar;
 	iScreen->GetScreenSizeAndRotation(sar,aMode);
+	if (aMode == iAppMode && PhClientScreen(iWsOwner))
+		sar.iPixelSize = AppScreenSizeInPixels();
 	if (!iPhCompatNoShift)
 		sar.iRotation=PhCompat::ReportedRotation(iWsOwner->ClientMessage().SecureId(),sar.iRotation);
 	CWsClient::ReplyBuf(&sar, sizeof(sar));
@@ -922,8 +935,11 @@ void DWsScreenDevice::SetAppScreenMode(TInt aMode)
 		iAppScreenSizeInPixels=sizeMode.iScreenSize;
 		iAppScreenSizeInTwips=sizeMode.iScreenTwipsSize;
 		}
+	const TBool ph = PhLegacyAppMode() >= 0 && aMode != iAppMode;
 	iAppMode=aMode;
 	iAppRotation=sizeMode.iRotation;
+	if (ph)
+		PhClientModeSet(iWsOwner);
 	CWsWindowGroup::SetScreenDeviceValidStates(this);
 	PhAnnounceGroups(iScreen);		// R2: a client's own mode decides how its group is placed
 	}

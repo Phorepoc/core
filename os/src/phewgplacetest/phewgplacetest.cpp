@@ -41,6 +41,7 @@ private:
 	void DrawBar(TInt aIndex);
 	void PlaceL(TInt aIndex, const TPoint& aPos);
 	void Raise(TInt aIndex);
+	void SizesL();
 	void Events(TInt aMilliseconds);
 	void Event(const TWsEvent& aEvent);
 	void Report(const TDesC8& aStep);
@@ -248,6 +249,33 @@ void CDesk::Events(TInt aMilliseconds)
 	timer.Close();
 	}
 
+// Another screen size for each program: the one behind (0, Clock) first, then the one in front (1, Calculator). Seven seconds each, for a picture
+void CDesk::SizesL()
+	{
+	const TSize sizes[] = { TSize(800, 450), TSize(480, 300), TSize(360, 640), TSize(1000, 600), iProgram };
+	const TInt n = sizeof(sizes) / sizeof(sizes[0]);
+	for (TInt i = 0; i < KPrograms; ++i)
+		{
+		for (TInt k = 0; k < n; ++k)
+			{
+			const TPoint at(i ? 100 : 20, i ? 80 : 40);
+			const TInt err = PheWgPlace::Screen(iWs, iPrograms[i].iGroup, sizes[k]);
+			const TInt err2 = PheWgPlace::Place(iWs, iPrograms[i].iGroup, TRect(at, sizes[k]));
+			PheWgPlace::Place(iWs, iPrograms[i].iBarGroup->Identifier(), TRect(at - TPoint(0, KBar), TSize(iProgram.iWidth, KBar)));
+			TBuf8<64> step;
+			step.Format(_L8("size %d of %d: %dx%d (%d %d)"), k, i, sizes[k].iWidth, sizes[k].iHeight, err, err2);
+			Report(step);
+			Events(7000);
+			}
+		if (!i)
+			Raise(0);			// ... and the one that took them behind, in front
+		Report(_L8("the first in front"));
+		Events(4000);
+		if (!i)
+			Raise(1);
+		}
+	}
+
 void CDesk::RunL()
 	{
 	User::LeaveIfError(iWs.Connect());
@@ -320,6 +348,7 @@ void CDesk::RunL()
 	RDebug::Printf("[place] %d moves in %u ms", steps, ms);
 	PlaceL(1, left + TPoint(iProgram.iWidth / 3, iProgram.iHeight / 4));
 	Raise(1);
+	SizesL();
 	Report(_L8("over each other, for the mouse"));
 	Events(-1);
 	}
