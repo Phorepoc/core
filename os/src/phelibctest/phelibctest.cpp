@@ -267,6 +267,57 @@ static TInt SendSlowly(TAny*)
 	return 0;
 	}
 
+// sendmsg() and recvmsg(): several pieces, an empty datagram, control data
+static void Messages(int aIn, int aOut, const sockaddr* aAt, socklen_t aLength, const char* aWhat)
+	{
+	char one[4] = "one", two[8] = "and two", a[2], b[32], control[64];
+	iovec out[2] = { { one, 3 }, { two, 7 } }, in[2] = { { a, sizeof a }, { b, sizeof b } };
+	msghdr m;
+	memset(&m, 0, sizeof m);
+	m.msg_name = (void*)aAt;
+	m.msg_namelen = aLength;
+	m.msg_iov = out;
+	m.msg_iovlen = 2;
+	const int s = sendmsg(aOut, &m, 0);
+	int e = errno;
+	m.msg_iovlen = 0;
+	errno = 0;
+	const int empty = sendmsg(aOut, &m, 0);
+	const int ee = errno;
+	memset(control, 0x5a, sizeof control);
+	memset(b, 0, sizeof b);
+	msghdr r;
+	memset(&r, 0, sizeof r);
+	r.msg_iov = in;
+	r.msg_iovlen = 2;
+	r.msg_control = control;
+	r.msg_controllen = sizeof control;
+	r.msg_flags = 0x7f;
+	const int n = recvmsg(aIn, &r, 0);
+	SAY(s == 10 && n == 10 && !memcmp(a, "on", 2) && !memcmp(b, "eand two", 8), "%s: sendmsg: %d errno %d, recvmsg: %d", aWhat, s, e, n);
+	SAY(r.msg_controllen == 0 && r.msg_flags == 0 && !CMSG_FIRSTHDR(&r), "%s: control data %d, flags %x", aWhat, (int)r.msg_controllen, r.msg_flags);
+	fd_set set;
+	FD_ZERO(&set);
+	FD_SET(aIn, &set);
+	timeval wait = { 2, 0 };
+	const int ready = select(aIn + 1, &set, NULL, NULL, &wait);
+	const int none = ready == 1 ? recvmsg(aIn, &r, 0) : -2;
+	SAY(empty == 0 && none == 0, "%s: an empty datagram: %d errno %d, arrived %d", aWhat, empty, ee, none);
+	// a descriptor cannot be passed: an error, not silence
+	cmsghdr* c = (cmsghdr*)control;
+	c->cmsg_len = CMSG_LEN(sizeof(int));
+	c->cmsg_level = SOL_SOCKET;
+	c->cmsg_type = SCM_RIGHTS;
+	*(int*)CMSG_DATA(c) = aIn;
+	m.msg_iovlen = 1;
+	m.msg_control = control;
+	m.msg_controllen = CMSG_SPACE(sizeof(int));
+	errno = 0;
+	const int passed = sendmsg(aOut, &m, 0);
+	e = errno;
+	SAY(passed == -1 && e == EOPNOTSUPP, "%s: a descriptor to pass: %d errno %d", aWhat, passed, e);
+	}
+
 static void Flags()
 	{
 	sockaddr_in at;
@@ -300,6 +351,7 @@ static void Flags()
 	const int s2 = sendto(out, "two", 3, MSG_DONTWAIT | MSG_NOSIGNAL, (const sockaddr*)&at, sizeof at);
 	n = s2 == 3 ? recv(in, text, sizeof text, 0) : -1;
 	SAY(s2 == 3 && n == 3 && !memcmp(text, "two", 3), "sendto(MSG_DONTWAIT): %d, arrived %d", s2, n);
+	Messages(in, out, (const sockaddr*)&at, sizeof at, "network");
 	close(in);
 	close(out);
 
@@ -369,6 +421,7 @@ static void LocalFlags()
 	timeval wait = { 3, 0 };
 	n = select(in + 1, &set, NULL, NULL, &wait) == 1 ? recv(in, text, sizeof text, 0) : -1;
 	SAY(s == 5 && n == 5 && !memcmp(text, "local", 5), "local socket: sendto(MSG_NOSIGNAL): %d errno %d, arrived %d", s, e, n);
+	Messages(in, out, (const sockaddr*)&at, sizeof at, "local socket");
 	close(in);
 	close(out);
 	unlink(at.sun_path);
