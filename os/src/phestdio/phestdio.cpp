@@ -224,8 +224,7 @@ void CKeyReader::RunL()
 TInt CStdioSession::WriteL(const RMessage2& aMsg)
 	{
 	TInt total = aMsg.Int1();
-	if (++iWrites <= 4 || (iWrites & 63) == 0)   // (zsh spawn diagnosis, bounded)
-		RDebug::Printf("PH: [stdio] session %08x: write #%d, %d bytes, tty %d", (TUint)this, iWrites, total, iTtyId);
+	++iWrites;
 	HBufC8* buf = HBufC8::NewLC(total);
 	TPtr8 p = buf->Des();
 	aMsg.ReadL(0, p);
