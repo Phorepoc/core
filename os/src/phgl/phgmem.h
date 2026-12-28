@@ -50,7 +50,7 @@ namespace PhGMem
 	// opens the chunk with a handle of its own, the first one's stays
 	inline TTable* Table()
 		{
-		static volatile TUint32 table;		// the address (user addresses fit in 32 bits)
+		static TAny* volatile table;
 		if (table)
 			return (TTable*)table;
 		_LIT(KName, "PhGfxMem");
@@ -73,8 +73,8 @@ namespace PhGMem
 		TTable* const t = (TTable*)chunk.Base();
 		TUint32 zero = 0;
 		__e32_atomic_cas_ord32(&t->iMagic, &zero, KMagic);	// a new chunk is zero-filled
-		TUint32 none = 0;
-		if (!__e32_atomic_cas_ord32(&table, &none, (TUint32)t))
+		TAny* none = NULL;
+		if (!__e32_atomic_cas_ord_ptr(&table, &none, t))
 			chunk.Close();					// another thread was first (the same mapping, counted once per handle)
 		return (TTable*)table;
 		}
