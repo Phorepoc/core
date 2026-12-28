@@ -277,7 +277,13 @@ void CAlfStreamerBridge::RunL()
             CAlfBridge* bridge = dynamic_cast<CAlfBridge*>(iObserver);
             if (bridge)
                 {
-                bridge->RefreshNow(iMessages[iStatus.Int()].iInt2);
+                // PH: a picture is drawn without the lock: it can wait for the server's thread (the first one connects to
+                // it) or for the window server, and both wait here when they have something to say. The entry keeps its
+                // operation until it is reset below, so nobody takes it meanwhile; the queue only grows at its end.
+                const TInt sync = iMessages[iStatus.Int()].iInt2;
+                iQueueSema.Signal();
+                bridge->RefreshNow(sync);
+                iQueueSema.Wait();
                 }
             } // fall through
 #endif
@@ -329,7 +335,10 @@ void CAlfStreamerBridge::RunL()
             CAlfBridge* bridge = dynamic_cast<CAlfBridge*>(iObserver);
             if (bridge)
                 {
-                bridge->RefreshNow(iMessages[iQueue[0]].iInt2);
+                const TInt sync = iMessages[iQueue[0]].iInt2;
+                iQueueSema.Signal();
+                bridge->RefreshNow(sync);
+                iQueueSema.Wait();
                 }
             } // fall through
 #endif
