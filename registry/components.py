@@ -2661,7 +2661,9 @@ COMPONENTS = {
     # sl_vfat.cpp: ours, the release file with the entry-set erase fixed for a data area that does not start on a cluster
     # boundary of the media (it erased directory entries in the following cluster's file data; see the file's header)
     "efat32": dict(mmp="oss.FCL.sf.os.kernelhwsrv/userlibandfileserver/fileserver/sfat32/efat32.mmp",
-                   rom="efat32.fsy", drop=["sl_vfat.cpp"], extra=["toolchain/shims/sfat32/sl_vfat.cpp"]),
+                   rom="efat32.fsy", drop=["sl_vfat.cpp", "sl_dir.cpp", "sl_mnt.cpp"],
+                   # sl_dir.cpp, sl_mnt.cpp: names that a PC stored in small letters without a long name (ph_fatcase.h)
+                   extra=["toolchain/shims/sfat32/sl_vfat.cpp", "toolchain/shims/sfat32/sl_dir.cpp", "toolchain/shims/sfat32/sl_mnt.cpp"]),
     # tcpip/ethernet ibys put in a ROM, server side. c32start reads the .cmi files, the root
     # server (c32exe) loads the CPMs (esocksvr, ...), ESOCK loads tcpip6.prt + the ethernet NIF.
     **{k: dict(mmp=f"{CFW}/{p}", **kw) for k, p, kw in [
