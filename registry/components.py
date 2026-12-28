@@ -3498,6 +3498,9 @@ COMPONENTS["hitchcock"]["extra"] = list(COMPONENTS["hitchcock"].get("extra") or 
 # hardware; with ours a mid-tone text colour came out too dark (menu labels 67 of 255 where BitGDI draws 140).
 COMPONENTS["hitchcock"]["drop"] = COMPONENTS["hitchcock"]["drop"] + ["huicanvaswshwgc.cpp"]
 COMPONENTS["hitchcock"]["extra"] = COMPONENTS["hitchcock"]["extra"] + [_AG + "huicanvaswshwgc_ph.cpp"]
+# HuiFxVisualLayer_ph.cpp: effects (a dimmed window) of a window that does not begin at the display's corner
+COMPONENTS["hitchcock"]["drop"] = COMPONENTS["hitchcock"]["drop"] + ["HuiFxVisualLayer.cpp"]
+COMPONENTS["hitchcock"]["extra"] = COMPONENTS["hitchcock"]["extra"] + [_AG + "HuiFxVisualLayer_ph.cpp"]
 if os.environ.get("ALF_TIMING") == "1":   # huicanvaswspainter_ph.cpp: the time per canvas command (off: ~5% of the compositor)
     COMPONENTS["hitchcock"]["defs"] = list(COMPONENTS["hitchcock"].get("defs") or []) + ["PH_ALF_TIMING"]
 
