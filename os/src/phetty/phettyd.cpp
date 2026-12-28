@@ -71,6 +71,7 @@ public:
 	TInt iKHead, iKCount;
 	RMessage2 iConMsg;
 	TBool iConPending;
+	TUint iConPid;                       // the program that waits
 	const CPheSession* iConOwner;
 	const CPheSession* iMaker;     // EPheShellNone: the session it belongs to
 	TPendRead iObs[4];
@@ -120,6 +121,8 @@ private:
 
 const TUint KCtrlC = 3;
 const TInt KEndedByCtrlC = 130;          // what a Unix shell reports: 128 + SIGINT
+
+static TUint ClientPid(const RMessage2& aMsg);
 
 static TBool ProcessAlive(TUint aPid)
 	{
@@ -444,8 +447,17 @@ void CTty::QueueKey(TUint aCode, TUint aMods)
 
 void CTty::ConRead(const RMessage2& aMsg, const CPheSession* aOwner)
 	{
+	const TUint pid = ClientPid(aMsg);
+	if (iConPending && iConPid != pid && !ProcessAlive(iConPid))
+		{
+		// The program that waited has ended (a shell that was replaced, say), and its session is not closed yet: with more
+		// processors the new shell can ask first, and it ends when it cannot read.
+		iConPending = EFalse;
+		iConMsg.Complete(KErrCancel);
+		}
 	if (iConPending)
 		{
+		RDebug::Printf("[phettyd] tty %d: a second read of the keys refused", iId);
 		aMsg.Complete(KErrInUse);
 		return;
 		}
@@ -461,6 +473,7 @@ void CTty::ConRead(const RMessage2& aMsg, const CPheSession* aOwner)
 		}
 	iConMsg = aMsg;
 	iConPending = ETrue;
+	iConPid = pid;
 	iConOwner = aOwner;
 	}
 
@@ -700,6 +713,7 @@ void CPheSession::ServiceL(const RMessage2& m)
 	CTty* t = NULL;
 	if (!Allowed(m, srv))
 		{
+		RDebug::Printf("[phettyd] request %d of process %d for tty %d refused", op, (TInt)ClientPid(m), m.Int0());
 		m.Complete(KErrPermissionDenied);
 		return;
 		}

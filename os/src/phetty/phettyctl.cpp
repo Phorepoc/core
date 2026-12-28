@@ -5,6 +5,7 @@
 // types into both and prints each tty's screen (via the ANSI model) to the debug port, then checks the ttys kept separate state.
 //   phettyctl            the self-test (prints [phettyctl] PASS / FAIL)
 //   phettyctl list       lists ttys
+//   phettyctl churn N    opens and ends N terminals one after the other; each shell, and the one that replaces it at another size, has to come up at the first try
 #include <e32debug.h>
 #include <e32keys.h>
 #include "phetty.h"
@@ -111,6 +112,53 @@ static void Type(RPheTty& aTty, TInt aId, const char* aText)
 	aTty.Bytes(aId, p);
 	}
 
+static void Churn(RPheTty& aTty, TInt aRounds)
+	{
+	TInt silent = 0;
+	TInt again = 0;
+	for (TInt i = 0; i < aRounds; ++i)
+		{
+		const TInt id = aTty.New();
+		if (id <= 0)
+			{
+			RDebug::Printf("[phettyctl] churn: New() -> %d in round %d", id, i);
+			++silent;
+			break;
+			}
+		CPheScreen* const scr = CPheScreen::NewL(KPheTtyDefCols, KPheTtyDefRows);
+		TView v = {id, scr, 0};
+		TBool up = EFalse;
+		for (TInt turn = 0; turn < 2; ++turn)
+			{
+			up = EFalse;
+			for (TInt w = 0; w < 100 && !up; ++w)
+				{
+				Wait(20);
+				Pump(aTty, v);
+				up = Contains(v, _L8("C:\\>"));
+				}
+			if (turn == 0 && up)
+				{
+				// another size: the shell, which waits for a key now, is replaced, as when the Terminal is opened
+				scr->Clear();
+				aTty.Resize(id, KPheTtyDefCols - 1 - (i & 1), KPheTtyDefRows);
+				}
+			}
+		Wait(20);
+		Pump(aTty, v);
+		if (Contains(v, _L8("restarting")))
+			++again;
+		else if (!up)
+			{
+			++silent;
+			Dump(v, "no prompt");
+			}
+		aTty.Kill(id);
+		delete scr;
+		}
+	RDebug::Printf("[phettyctl] churn %s: %d terminals, %d shells ended at their start, %d without a prompt", (silent || again) ? "FAIL" : "PASS", aRounds, again, silent);
+	}
+
 static void Run()
 	{
 	RPheTty tty;
@@ -124,6 +172,16 @@ static void Run()
 	TBuf<64> cmd;
 	User::CommandLine(cmd);
 	TUint8 ids[KPheTtyMax];
+	const TInt churn = cmd.FindF(_L("churn "));
+	if (churn >= 0)
+		{
+		TInt rounds = 100;
+		TLex lex(cmd.Mid(churn + 6));
+		lex.Val(rounds);
+		Churn(tty, rounds);
+		tty.Close();
+		return;
+		}
 	TInt n = tty.List(ids, KPheTtyMax);
 	RDebug::Printf("[phettyctl] %d tty(s)", n);
 	if (cmd.FindF(_L("list")) >= 0)
