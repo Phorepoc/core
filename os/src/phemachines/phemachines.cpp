@@ -205,7 +205,7 @@ private:
 		if (!iWaiting.Length()) return;
 		TInt state = 0;
 		for (TInt i = 0; i < iAll.Count(); ++i) if (iAll[i].iName == iWaiting) state = iAll[i].iState;
-		if (PheVmTty(state)) { iWaiting.Zero(); Quiet(); TerminalL(PheVmTty(state)); return; }
+		if (PheVmTty(state) && (state & 0xFF) >= EPheVmRunning) { iWaiting.Zero(); Quiet(); TerminalL(PheVmTty(state)); return; }
 		if (!iConsole && (state & KPheVmScreen) && (state & 0xFF) >= EPheVmRunning) { iWaiting.Zero(); Quiet(); return; }		// (its window comes by itself)
 		if (iStart.Handle() && iStart.ExitType() != EExitPending)
 			{

@@ -948,6 +948,8 @@ static void PrintStats(RThread* aThreads, TInt aCount, TInt64* aLast, TInt aSeco
 		}
 	}
 
+static void OpenLine(TBool aLoaded);
+
 static TVmEnd RunOnce()
 	{
 	RChunk ram;
@@ -966,7 +968,7 @@ static TVmEnd RunOnce()
 	TUint64 entry = 0, dtb = 0;
 	r = CreateDevices();
 	if (r == KErrNone) r = LoadGuest(entry, dtb);
-	if (r == KErrNone) r = Hv.SetReg(0, EHvArm64Pc, entry);
+	if (r == KErrNone) { OpenLine(ETrue); r = Hv.SetReg(0, EHvArm64Pc, entry); }
 	if (r == KErrNone) r = Hv.SetReg(0, EHvArm64X0, dtb);
 	if (r == KErrNone) Print(_L8("%d MB, %d processors; the guest starts %d ms after the monitor"), Cfg.iMem, Cfg.iCpus, Ms());
 	for (TInt i = 0; i < Cfg.iCpus && r == KErrNone; ++i)
@@ -1214,9 +1216,10 @@ static TInt SelfTest()
 	}
 
 // messages and the guest's console go to the chosen line from here on
-static void OpenLine()
+static void OpenLine(TBool aLoaded)
 	{
-	if (Cfg.iConsole == EVmConDebug) return;
+	if (Cfg.iConsole == EVmConDebug || LineWanted) return;
+	if (Cfg.iConsole == EVmConWindow && !aLoaded) return;			// (started from the application: it says what went wrong, a terminal would close with this program)
 	if (Cfg.iConsole == EVmConWindow && Cfg.iScreenW) return;		// (the screen is the window; the terminal comes when it is asked for)
 	LineWanted = Cfg.iConsole == EVmConAuto ? EVmConTty : Cfg.iConsole;
 	WakeConsole();
@@ -1296,7 +1299,7 @@ static TInt Run()
 			TInt r = KErrNone;
 			if (w == _L8("--selftest") || w == _L8("--caps"))
 				{
-				OpenLine();
+				OpenLine(EFalse);
 				TInt e = LoadBackEnds();
 				if (e == KErrNone && w == _L8("--selftest")) return SelfTest();
 				if (e == KErrNone) e = LoadMachineDriver();
@@ -1304,7 +1307,7 @@ static TInt Run()
 				}
 			if (w == _L8("--list") || w.Left(7) == _L8("--stop=") || w.Left(6) == _L8("--cut="))
 				{
-				OpenLine();
+				OpenLine(EFalse);
 				if (w == _L8("--list")) return List();
 				const TBool cut = w[2] == 'c';
 				TBuf<KPheVmNameMax> n;
@@ -1365,7 +1368,7 @@ static TInt Run()
 			Cfg.iKernel.Format(_L("%c:\\resource\\phevmm\\uefi.fd"), KDrives()[i]);
 			if (SizeOf(Cfg.iKernel, size, NULL) != KErrNone) Cfg.iKernel.Zero();
 			}
-		if (!Cfg.iKernel.Length()) { OpenLine(); Print(_L8("the firmware uefi.fd is not installed")); return KErrNotFound; }
+		if (!Cfg.iKernel.Length()) { OpenLine(EFalse); Print(_L8("the firmware uefi.fd is not installed")); return KErrNotFound; }
 		}
 	if (Cfg.iKernel.Length())
 		{
@@ -1373,12 +1376,12 @@ static TInt Run()
 		const TInt n = TakeName();
 		if (n != KErrNone)
 			{
-			OpenLine();
+			OpenLine(EFalse);
 			if (n == KErrAlreadyExists) Print(_L8("this machine is running already")); else Print(_L8("the machine's name: error %d"), n);
 			return n;
 			}
 		}
-	OpenLine();
+	OpenLine(EFalse);
 	if (!Cfg.iKernel.Length() && Cfg.iSelfTest < 2) { Print(_L8("no guest: give --kernel=, or a \\phevmm\\guest.cfg")); return KErrArgument; }
 	TInt l = KErrNone;
 	for (TInt n = 1; n < Cfg.iSelfTest; ++n)
