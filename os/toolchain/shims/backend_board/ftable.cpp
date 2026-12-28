@@ -2241,6 +2241,11 @@ CFileDescBase* CFileTable::LinkOpen(const wchar_t* pathName, mode_t mode, int pe
 // -----------------------------------------------------------------------------
 int CFileTable::unlink(RFs& aFs, const wchar_t *pathName, int& anErrno)
 	{
+	if (User::StringLength((const TText16*)pathName) > KMaxFileName)		// (was copied into a file name below: the program closed)
+		{
+		anErrno = ENAMETOOLONG;
+		return -1;
+		}
 	TInt ret = 0;
 	TInt err = KErrNone;
 	TFileName fullName;

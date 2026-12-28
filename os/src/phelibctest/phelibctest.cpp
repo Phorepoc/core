@@ -6,13 +6,19 @@
 #include <e32std.h>
 #include <e32debug.h>
 #include <sys/types.h>
+#include <dirent.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <netdb.h>
 #include <netinet/in.h>
 #include <pthread.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <sys/time.h>
+#include <sys/un.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -170,11 +176,85 @@ static void Names(const char* aName, int aFamily, const char* aWant)
 		freeaddrinfo(list);
 	}
 
+// a path longer than a file name of this system can be (256): an error, and the program goes on. Each call has a thread of its own, so that a
+// panic is a line in the report and not the end of it.
+static char gLong[400], gWork[1200];
+static const char* const KCalls[] = { "open", "creat", "stat", "lstat", "access", "mkdir", "rmdir", "unlink", "rename (from)", "rename (to)", "chdir",
+	"opendir", "fopen", "realpath", "readlink", "symlink", "chmod", "utimes", "mkfifo", "bind", "connect", "truncate" };
+
+static TInt LongCall(TAny* aWhich)
+	{
+	struct stat st;
+	int r = 0;
+	errno = 0;
+	switch ((TInt)(TIntPtr)aWhich)
+		{
+	case 0: r = open(gLong, O_RDONLY); break;
+	case 1: r = creat(gLong, 0600); break;
+	case 2: r = stat(gLong, &st); break;
+	case 3: r = lstat(gLong, &st); break;
+	case 4: r = access(gLong, R_OK); break;
+	case 5: r = mkdir(gLong, 0700); break;
+	case 6: r = rmdir(gLong); break;
+	case 7: r = unlink(gLong); break;
+	case 8: r = rename(gLong, "c:/data/x"); break;
+	case 9: r = rename("c:/data/x", gLong); break;
+	case 10: r = chdir(gLong); break;
+	case 11: r = opendir(gLong) ? 0 : -1; break;
+	case 12: r = fopen(gLong, "r") ? 0 : -1; break;
+	case 13: r = realpath(gLong, gWork) ? 0 : -1; break;
+	case 14: r = readlink(gLong, gWork, sizeof gWork); break;
+	case 15: r = symlink("c:/data/x", gLong); break;
+	case 16: r = chmod(gLong, 0600); break;
+	case 17: r = utimes(gLong, NULL); break;
+	case 18: r = mkfifo(gLong, 0600); break;
+	case 19: case 20:
+		{
+		struct { sockaddr_un un; char more[400]; } a;
+		memset(&a, 0, sizeof a);
+		a.un.sun_family = AF_UNIX;
+		strcpy(a.un.sun_path, gLong);
+		const int f = socket(AF_UNIX, SOCK_STREAM, 0);
+		r = (TInt)(TIntPtr)aWhich == 19 ? bind(f, (sockaddr*)&a, sizeof a) : connect(f, (sockaddr*)&a, sizeof a);
+		break;
+		}
+	case 21: r = truncate(gLong, 0); break;
+		}
+	return r < 0 ? errno : -1;
+	}
+
+static void LongPaths()
+	{
+	strcpy(gLong, "c:/data/");
+	memset(gLong + 8, 'n', 300);
+	for (TUint i = 0; i < sizeof KCalls / sizeof KCalls[0]; ++i)
+		{
+		RThread t;
+		TBuf<16> name;
+		name.Format(_L("long%d"), i);
+		if (t.Create(name, LongCall, 0x8000, NULL, (TAny*)(TIntPtr)i) != KErrNone)
+			continue;
+		TRequestStatus s;
+		t.Logon(s);
+		const TBool jit = User::JustInTime();
+		User::SetJustInTime(EFalse);
+		t.Resume();
+		User::WaitForRequest(s);
+		User::SetJustInTime(jit);
+		const TInt reason = t.ExitReason();
+		TBuf8<16> cat;
+		cat.Copy(t.ExitCategory());
+		SAY(t.ExitType() == EExitKill && reason > 0, "%s of 308 characters: %s %d", KCalls[i], t.ExitType() == EExitPanic ? (const char*)cat.PtrZ() : "errno", reason);
+		t.Close();
+		}
+	}
+
 int main()
 	{
 	Clocks();
 	Once();
 	Stack();
+	LongPaths();
 	Names("::1", AF_INET6, "::1");
 	Names("localhost", AF_INET6, "::1");
 	Names("localhost", AF_UNSPEC, "::1");
