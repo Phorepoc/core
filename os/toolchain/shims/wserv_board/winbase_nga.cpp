@@ -216,7 +216,10 @@ void CWsWindowBase::ChangeWindowPosition(TInt aPos,CWsWindowBase* aNewParent)
 	iParent=aNewParent;
 	*prevWinPtr=this;
 
-	Screen()->WindowElements().SortByZOrder();
+	// OURS (2026-12-28): with change tracking (ALFRED) nothing above schedules a frame, and the scene is composed at the end of one: without it a
+	// surface stayed in front of a window that came before it
+	if (Screen()->WindowElements().SortByZOrder() && Screen()->ChangeTracking())
+		Screen()->ScheduleRender(TTimeIntervalMicroSeconds(0));
 
 	MWsWindowTreeObserver* const windowTreeObserver = Screen()->WindowTreeObserver();
 	if (windowTreeObserver)

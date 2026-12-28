@@ -857,6 +857,11 @@ void CWsWindowRedraw::ElementRedraw(const TRect& aOldExtent, const TRect& aNewEx
 		TRegionFix<1> region(aNewExtent);
 		Screen()->ScheduleRegionUpdate(&region);
 		}
+	// OURS (2026-12-28): with change tracking and a visibility notifier (ALFRED) ScheduleRegionUpdate does nothing. The scene is composed at the end of
+	// a frame of this server, so an element that is new or has another extent needs one: without it a program that made a new surface for its
+	// window (another size) stayed off the display until something else was drawn
+	if (aAlwaysScheduleUpdate && Screen()->ChangeTracking())
+		Screen()->ScheduleRender(TTimeIntervalMicroSeconds(0));
 	}
 
 void CWsWindowRedraw::RemoveBackgroundSurface(TBool aTriggerRedraw)

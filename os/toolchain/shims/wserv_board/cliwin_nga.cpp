@@ -689,6 +689,8 @@ void PhMoveGroupWindows(CWsWindowGroup& aGroup)
 		}
 	PhGroupMoving = EFalse;
 	CWsTop::TriggerRedraws(aGroup.RootWindow());
+	if (aGroup.Screen()->ChangeTracking())
+		aGroup.Screen()->ScheduleRender(TTimeIntervalMicroSeconds(0));		// (the scene is composed at the end of a frame: surfaces move with their windows)
 	}
 
 void CWsClientWindow::GetElementFlipAndRotation(TBool& aElemetFlip, MWsElement::TElementRotation& aElemenetRotation)
