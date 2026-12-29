@@ -2296,7 +2296,7 @@ COMPONENTS = {
     "tlscacheserver": dict(mmp="oss.FCL.sf.os.networkingsrv/networksecurity/tlsprovider/group/tlscacheserver.mmp"),
     "tlsproviderconfig": dict(mmp="oss.FCL.sf.os.networkingsrv/networksecurity/tlsprovider/group/tlsproviderconfig.mmp", rsc_only=True),   # the TLS provider's resources (.rsg inputs)
     "swtlstokentypeplugin": dict(mmp="oss.FCL.sf.os.networkingsrv/networksecurity/tlsprovider/group/swtlstokentypeplugin.mmp"),   # the software TLS token (ECOM)
-    "sysap": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.appsupport/coreapplicationuis/SysAp/Group/SysAp.mmp", defs=UNRELEASED_FEATURES,
+    "sysap": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.appsupport/coreapplicationuis/SysAp/Group/SysAp.mmp", defs=UNRELEASED_FEATURES, libs=["aknskinsrv.lib"],
                   # GCC delta (a case body declaring a variable without a scope): toolchain/shims/sysap_gcc
                   drop=["sysapdefaultkeyhandler.cpp", "SysApLightsController.cpp", "SysApAppUi.cpp", "SysApShutdownImage.cpp"],
                   extra=["toolchain/shims/sysap_gcc/sysapdefaultkeyhandler.cpp", "toolchain/shims/sysap_gcc/SysApLightsController.cpp", "toolchain/shims/sysap_gcc/SysApAppUi.cpp",

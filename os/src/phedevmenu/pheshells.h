@@ -15,6 +15,7 @@
 //                                                 and the shell lives as long as it does
 //   icon=!:\resource\phe\shells\orbit.mif         optional
 //   bootanim=!:\resource\orbit\bootanim\         the folder of the shell's own start-up animation (bootanim.dat, os/src/phebootanim); optional
+//   theme=Orbit                                   the name of the theme that goes with the shell; optional (pheshelltheme.h)
 //   bootend=!:\sys\bin\orbitend.exe              a program that goes with the end of the start-up animation; optional: it is started when the
 //                                                 system is up, and the end begins when it rendezvouses
 // No field has a length limit of ours: a shell is a heap object with a heap buffer per field.
@@ -52,11 +53,12 @@ _LIT(KPheShellsDir, "\\resource\\phe\\shells\\");
 class CPheShell : public CBase
 	{
 public:
-	~CPheShell() { delete iId; delete iName; delete iStart; delete iLauncher; delete iIcon; delete iBootAnim; delete iBootEnd; }
+	~CPheShell() { delete iId; delete iName; delete iStart; delete iLauncher; delete iIcon; delete iBootAnim; delete iBootEnd; delete iTheme; }
 	TPtrC Id() const { return iId ? TPtrC(*iId) : TPtrC(); }
 	TPtrC Name() const { return iName ? TPtrC(*iName) : TPtrC(); }
 	TPtrC Start() const { return iStart ? TPtrC(*iStart) : TPtrC(); }
 	TPtrC Launcher() const { return iLauncher ? TPtrC(*iLauncher) : TPtrC(); }
+	TPtrC Theme() const { return iTheme ? TPtrC(*iTheme) : TPtrC(); }
 	TPtrC Icon() const { return iIcon ? TPtrC(*iIcon) : TPtrC(); }
 	static void SetL(HBufC*& aField, const TDesC& aText)
 		{
@@ -84,6 +86,7 @@ public:
 	HBufC* iIcon;
 	HBufC* iBootAnim;	// the folder of its start-up animation (NULL = the system's)
 	HBufC* iBootEnd;	// the program that goes with the end of that
+	HBufC* iTheme;		// the name of its theme (NULL = the theme in use stays)
 	TBool iBuiltin;
 	TUint32 iIdleUid;		// the UID of the shell's idle application (0 = none): published as the active idle UID once the launcher is up
 	};
@@ -130,6 +133,7 @@ inline CPheShell* PheShellParseLC(const TDesC8& aText, TChar aDrive)
 			else if (k->CompareF(_L("icon")) == 0) CPheShell::SetL(s->iIcon, *v);
 			else if (k->CompareF(_L("bootanim")) == 0) CPheShell::SetL(s->iBootAnim, *v);
 			else if (k->CompareF(_L("bootend")) == 0) CPheShell::SetL(s->iBootEnd, *v);
+			else if (k->CompareF(_L("theme")) == 0) CPheShell::SetL(s->iTheme, *v);
 			else if (k->CompareF(_L("idleuid")) == 0) { TLex lx(*v); TUint32 u = 0; if (lx.Val(u, EHex) == KErrNone) s->iIdleUid = u; }
 			CleanupStack::PopAndDestroy(2, k);		// v, k
 			}

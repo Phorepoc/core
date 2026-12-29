@@ -25,5 +25,5 @@ TARGET			gsphshell.rsc
 TARGETPATH		ECOM_RESOURCE_DIR
 END
 
-LIBRARY			euser.lib ecom.lib apparc.lib apgrfx.lib avkon.lib cone.lib eikcore.lib centralrepository.lib eikctl.lib eikcoctl.lib starterclient.lib bafl.lib efsrv.lib
+LIBRARY			euser.lib ecom.lib apparc.lib apgrfx.lib avkon.lib cone.lib eikcore.lib centralrepository.lib eikctl.lib eikcoctl.lib starterclient.lib bafl.lib efsrv.lib aknskinsrv.lib
 LIBRARY			gsecomplugin.lib gsframework.lib

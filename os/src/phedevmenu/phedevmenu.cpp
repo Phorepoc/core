@@ -27,6 +27,7 @@
 #include "phedevmenu.hrh"
 #include "phedevmenu.h"
 #include "pheshells.h"
+#include "pheshelltheme.h"
 
 class CPheDevList : public CAknSettingItemList
 	{
@@ -177,7 +178,10 @@ private:
 			TRAP_IGNORE(was = PheSelectedShellIdL(&iRepo));
 			PheStoreShellId(&iRepo, iShells[iShell]->Id());
 			if (!was || was->CompareF(iShells[iShell]->Id()) != 0)
+				{
 				iRepo.Set(KPheDevKeyShellTries, 0);	// a new choice starts the failure count afresh
+				PheThemeForShell(iShells[iShell]->Id());
+				}
 			delete was;
 			}
 		TInt e2 = iRepo.Set(KPheDevKeyCpShortcut, iCp);

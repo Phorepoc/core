@@ -18,6 +18,7 @@
 #include <starterclient.h>
 #include "phedevmenu.h"
 #include "pheshells.h"
+#include "pheshelltheme.h"
 
 const TUid KPheGsShellPluginUid = { 0xE7015A04 };
 const TInt KPheGsShellImplUid = 0xE7015A05;
@@ -72,6 +73,7 @@ static void ChooseShellL()
 		{
 		PheStoreShellId(repo, shells[pick]->Id());
 		repo->Set(KPheDevKeyShellTries, 0);
+		PheThemeForShell(shells[pick]->Id());
 		RDebug::Print(_L("PH: [gsphshell] shell %S chosen"), &shells[pick]->Id());
 		CDesCArrayFlat* yn = new (ELeave) CDesCArrayFlat(2);
 		CleanupStack::PushL(yn);

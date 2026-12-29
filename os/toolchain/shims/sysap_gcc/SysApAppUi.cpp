@@ -25,6 +25,7 @@
 
 #include "../../../src/phedevmenu/phedevmenu.h"
 #include "../../../src/phedevmenu/pheshells.h"	// PHOREPOC: UI shell keys + PheShellsInRom()
+#include "../../../src/phedevmenu/pheshelltheme.h"	// PHOREPOC: the theme that goes with a shell
 #include<akndiscreetpopup.h>
 #include <avkon.hrh>
 #include <avkon.rsg>
@@ -4317,7 +4318,7 @@ void CSysApAppUi::PowerKeyPopUpMenuSelectionDoneL( TInt aSelection )
             {
             CRepository* rep = NULL;
             TRAP_IGNORE( rep = CRepository::NewL( KPheDevMenuRepoUid ) );
-            if ( rep ) { if ( PhShellTargetId ) PheStoreShellId( rep, *PhShellTargetId ); rep->Set( KPheDevKeyShellTries, 0 ); delete rep; }
+            if ( rep ) { if ( PhShellTargetId ) PheStoreShellId( rep, *PhShellTargetId ); rep->Set( KPheDevKeyShellTries, 0 ); delete rep; if ( PhShellTargetId ) PheThemeForShell( *PhShellTargetId ); }
             if ( !PhRestartCb )
                 {
                 PhRestartCb = new ( ELeave ) CAsyncCallBack( TCallBack( PhDoRestart, this ), CActive::EPriorityStandard );
