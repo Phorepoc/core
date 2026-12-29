@@ -102,6 +102,9 @@ _ALF = "oss.FCL.sf.mw.uiaccelerator/uiacceltk/hitchcock/"
 # the LP64 FBSERV's shared-heap layout (pointer members in 8-byte slots: toolchain/shims/fntstr_sop64) -- the bin32 set
 _SOP64SH = (dict(incs_first=["toolchain/shims/fntstr_sop64", "toolchain/shims/fntstr_sop64/uc"], arm_incs_first=True,
                  defs=["__SOP64_LP64_SHARED__"]) if os.environ.get("SOP64_LP64_SHARED") == "1" else {})
+# the area for large bitmaps had 64 MB instead of 256 MB on every device with 512 MB of memory or more
+_FBSPILE = dict(drop=["PILE.CPP"], extra=["toolchain/shims/fbs_pile/PILE.CPP"],
+                flags=["-iquote", os.path.join(SYMBIAN, "symbian-2010/oss.FCL.sf.os.graphics/fbs/fontandbitmapserver/sfbs")])
 _BITGDI_FONT = dict(drop=["FONTBMP.CPP"], extra=["toolchain/shims/gdi_font/FONTBMP.CPP"])
 _DIRECTGDI_FONT = dict(drop=["directgdifont.cpp"], extra=["toolchain/shims/gdi_font/directgdifont.cpp"])
 # ... and the same layout as "<name>_sop64" twins, built in every 32-bit ARM build (so the published 32-bit layer carries
@@ -195,7 +198,7 @@ COMPONENTS = {
     "gdi": dict(mmp=f"{G}/graphicsdeviceinterface/gdi/group/GDI.MMP", **_SOP64SH),
     "fntstr": dict(mmp=f"{TXT}/fontservices/fontstore/group/FNTSTORE.MMP", **_SOP64SH),
     # rtti: aknicon dynamic_casts CFbsBitmap* -> its vtable needs the typeinfo slot
-    "fbscli": dict(mmp=f"{G}/fbs/fontandbitmapserver/group/FBSCLI.MMP", rtti=True, **_SOP64SH),
+    "fbscli": dict(mmp=f"{G}/fbs/fontandbitmapserver/group/FBSCLI.MMP", rtti=True, **_FBSPILE, **_SOP64SH),
     # the FreeType font rasteriser (ECom plug-in FBSERV loads) + the release's reference TrueType fonts (DejaVu,
     # what the Symbian Foundation's public "Sirocco" ROM carried: referencefonts/group/reffonts_for_sirocco.iby) --
     "freetype": dict(mmp=f"{TXT}/fontservices/freetypefontrasteriser/group/FREETYPE.MMP", cdriver=True,
@@ -592,7 +595,7 @@ COMPONENTS = {
     "gdi_sop64": dict(mmp=f"{G}/graphicsdeviceinterface/gdi/group/GDI.MMP", drop=["FONT.CPP"],
                       extra=["toolchain/shims/fntstr_sop64/gdi/FONT.CPP"], **_SOP64TWIN),   # CFont calls on an LP64 server font
     "fntstr_sop64": dict(mmp=f"{TXT}/fontservices/fontstore/group/FNTSTORE.MMP", **_SOP64TWIN),
-    "fbscli_sop64": dict(mmp=f"{G}/fbs/fontandbitmapserver/group/FBSCLI.MMP", rtti=True, **_SOP64TWIN),
+    "fbscli_sop64": dict(mmp=f"{G}/fbs/fontandbitmapserver/group/FBSCLI.MMP", rtti=True, **_FBSPILE, **_SOP64TWIN),
     "bitgdi_sop64": dict(mmp=f"{G}/graphicsdeviceinterface/bitgdi/group/bitgdi_gce.mmp", nga=True, **_SOP64TWIN, **_BITGDI_FONT),
     "directgdi_sop64": dict(mmp=f"{G}/graphicsdeviceinterface/directgdi/group/directgdi.mmp", nga=True, **_SOP64TWIN, **_DIRECTGDI_FONT),
     "aknskinsrv_sop64": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.uiresources/skins/AknSkins/group/AknSkinSrv.mmp",
