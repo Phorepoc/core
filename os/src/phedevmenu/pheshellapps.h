@@ -11,7 +11,7 @@
 // PheApplyShellAppsL(fs, activeId) is called by pheshellsel after the shell is chosen, at every start:
 //   * visibility: the UIDs of every other shell's .apps and of the active shell's .hides are put on the Uikon hidden-applications
 //     list (P&S KPSUidUikon / KUikAppHiddenList = 0x10, pairs of 16-bit halves; the list the stock task switcher honours), and
-//     the active shell's .apps UIDs are taken off it; entries other writers put there stay;
+//     the active shell's .apps UIDs are taken off it; entries other writers put there stay; the S^3 menu's own list gets the same;
 //   * handlers: for every type of every .assoc file the mapping is deleted from apparc, then the active shell's are inserted with
 //     high priority (apparc keeps mappings across boots, so the previous shell's are removed whenever a different shell starts).
 // Launchers that read the files themselves (Etesian Home, Orbit) need nothing else. Removing a package removes its files, so its
@@ -26,10 +26,7 @@
 #include <apgcli.h>
 #include <apmstd.h>
 #include "pheshells.h"
-#include <mcsmenu.h>
-#include <mcsmenuitem.h>
-#include <mcsmenufilter.h>
-#include <mcsmenuoperation.h>
+#include <centralrepository.h>
 #include <mcsdef.h>
 
 const TUid KPheUikonCategory = { 0x101F8773 };
@@ -192,124 +189,25 @@ private:
 	TInt iMode;
 	};
 
-// The S^3 menu (matrixmenu) does not read the Uikon hidden-applications list: its items live in the menu content service (MCS, the "matrixmenudata"
-// menu) and carry their own flags. The managed applications' items get TMenuItem::EHidden set (aHide) or cleared (the other managed ones); the
-// menu reads the flag when it starts. An application the MCS has no item for yet (just installed) is picked up at the next start.
-inline TUint32 PheMenuUidL(const TDesC& aText)
+// The S^3 menu does not read the Uikon hidden-applications list. Its server keeps a list of its own in the central repository (KMenuHideApplication: UIDs in
+// hex, parted by commas) and compares every item with it whenever the application list changes; a flag set in an item by somebody else is taken back then.
+// What the system's own list has stays. An entry 0 (no application, the server passes over it) parts it from what the tag files say, which is written anew
+// at each start: so nothing stays hidden after a shell's package was removed.
+inline void PheApplyMenuHiddenL(const RArray<TUint32>& aHide)
 	{
-	TLex lx(aText);
-	lx.SkipSpace();
-	TUint32 u = 0;
-	if (aText.Length() > 2 && aText[0] == '0' && (aText[1] == 'x' || aText[1] == 'X'))
-		{
-		lx.Inc(2);
-		lx.Val(u, EHex);
-		}
-	else
-		lx.Val(u, EDecimal);
-	return u;
-	}
-
-inline void PheApplyMenuHiddenL(const RArray<TUint32>& aManaged, const RArray<TUint32>& aHide)
-	{
-	RMenu menu;
-	CleanupClosePushL(menu);
-	menu.OpenL(_L("matrixmenudata"));
-	CMenuFilter* filter = CMenuFilter::NewLC();
-	filter->SetType(KMenuTypeApp);
-	RArray<TMenuItem> items;
-	CleanupClosePushL(items);
-	menu.GetItemsL(items, menu.RootFolderL(), filter, ETrue);
-	TInt changed = 0, seen = 0;
-	RDebug::Printf("PH: [shellapps] menu: %d application items", items.Count());
-	for (TInt i = 0; i < items.Count(); i++)
-		{
-		CMenuItem* it = CMenuItem::OpenL(menu, items[i]);
-		CleanupStack::PushL(it);
-		TBool exists = EFalse;
-		TPtrC uidText = it->GetAttributeL(KMenuAttrUid, exists);
-		const TUint32 uid = exists ? PheMenuUidL(uidText) : 0;
-		if (uid && aManaged.Find(uid) != KErrNotFound)
-			{
-			seen++;
-			const TBool want = aHide.Find(uid) != KErrNotFound;
-			const TBool have = (it->Flags() & TMenuItem::EHidden) != 0;
-			if (want != have)
-				{
-				it->SetFlags(TMenuItem::EHidden, want);
-				TRequestStatus st;
-				CMenuOperation* op = it->SaveL(st);
-				// the operation is an active object: this thread has an active scheduler (PheMenuThread), run what is ready until it completes
-				while (st == KRequestPending)
-					{
-					User::WaitForAnyRequest();
-					TInt rerr = KErrNone;
-					CActiveScheduler::RunIfReady(rerr, CActive::EPriorityIdle);
-					}
-				delete op;
-				if (st.Int() == KErrNone)
-					changed++;
-				RDebug::Printf("PH: [shellapps] menu item %08x %s: %d", uid, want ? "hidden" : "shown", st.Int());
-				}
-			}
-		CleanupStack::PopAndDestroy(it);
-		}
-	RDebug::Printf("PH: [shellapps] menu: %d managed items found, %d changed", seen, changed);
-	CleanupStack::PopAndDestroy(3, &menu);		// items, filter, menu
-	}
-
-// the menu part alone, for a thread that retries until the menu content service is up: pheshellsel runs in SSM's security-check phase, before the
-// menu server can be reached (RMenu::OpenL leaves KErrServerTerminated); matrixmenu is started right after, and the flags are set once it answers
-inline void PheApplyMenuOnlyL(RFs& aFs, const TDesC& aActiveId)
-	{
-	RArray<TUint32> managed, hide;
-	CleanupClosePushL(managed);
-	CleanupClosePushL(hide);
-	TPheHiddenCollector apps(aActiveId, managed, hide);
-	PheForEachTagFileL(aFs, _L(".apps"), apps);
-	TPheHiddenCollector hides(aActiveId, managed, hide);
-	hides.iHideMode = ETrue;
-	PheForEachTagFileL(aFs, _L(".hides"), hides);
-	if (managed.Count())
-		PheApplyMenuHiddenL(managed, hide);
-	CleanupStack::PopAndDestroy(2, &managed);
-	}
-
-static TBuf<48> PheMenuThreadShell;
-static TInt PheMenuThread(TAny*)
-	{
-	CTrapCleanup* tc = CTrapCleanup::New();
-	CActiveScheduler* sched = new CActiveScheduler;
-	if (sched)
-		CActiveScheduler::Install(sched);
-	RFs fs;
-	if (tc && fs.Connect() == KErrNone)
-		{
-		for (TInt i = 0; i < 60; i++)
-			{
-			TInt e = KErrNone;
-			TRAP(e, PheApplyMenuOnlyL(fs, PheMenuThreadShell));
-			if (e == KErrNone)
-				break;
-			RDebug::Printf("PH: [shellapps] menu (try %d): %d", i, e);
-			User::After(2000000);
-			}
-		fs.Close();
-		}
-	delete sched;
-	delete tc;
-	return 0;
-	}
-
-inline void PheStartMenuHideThread(const TDesC& aActiveId)
-	{
-	PheMenuThreadShell.Copy(aActiveId.Left(48));
-	RThread t;
-	if (t.Create(_L("PheMenuHide"), PheMenuThread, 0x4000, 0x2000, 0x80000, NULL, EOwnerProcess) == KErrNone)
-		{
-		t.Resume();
-		t.Close();
-		}
+	CRepository* const repo = CRepository::NewLC(KCRUidMenu);
+	HBufC* const cur = HBufC::NewLC(NCentralRepositoryConstants::KMaxUnicodeStringLength);
+	TPtr cp(cur->Des());
+	User::LeaveIfError(repo->Get(KMenuHideApplication, cp));
+	HBufC* const next = HBufC::NewLC(NCentralRepositoryConstants::KMaxUnicodeStringLength);
+	TPtr np(next->Des());
+	const TInt own = cp.Find(_L(",0,"));
+	np.Copy(own < 0 ? TPtrC(cp) : cp.Left(own));
+	for (TInt i = 0; i < aHide.Count() && np.Length() + 12 <= np.MaxLength(); i++)
+		np.AppendFormat(i ? _L(",%08x") : _L(",0,%08x"), aHide[i]);
+	const TInt r = np == cp ? KErrNone : repo->Set(KMenuHideApplication, np);
+	RDebug::Printf("PH: [shellapps] menu: %d applications hidden, the list is %s: %d", aHide.Count(), np == cp ? "the same" : "new", r);
+	CleanupStack::PopAndDestroy(3, repo);
 	}
 
 inline void PheApplyShellAppsL(RFs& aFs, const TDesC& aActiveId)
@@ -365,8 +263,10 @@ inline void PheApplyShellAppsL(RFs& aFs, const TDesC& aActiveId)
 			r = RProperty::Set(KPheUikonCategory, KPheUikAppHiddenList, next);
 			}
 		RDebug::Print(_L("PH: [shellapps] shell %S: %d tagged apps, %d hidden: %d"), &aActiveId, managed.Count(), hidden, r);
-		// the menu items: see PheStartMenuHideThread (the menu server is not up yet)
 		}
+	TRAPD(m, PheApplyMenuHiddenL(hide));
+	if (m != KErrNone)
+		RDebug::Printf("PH: [shellapps] menu: %d", m);
 	CleanupStack::PopAndDestroy(2, &managed);
 	// handlers
 	RApaLsSession ls;
