@@ -566,7 +566,9 @@ COMPONENTS = {
     # OURS copy of AknIconSrvUtils.cpp: the installed-app icon margin is the system set's ~8%, not 12% (the same change in
     # our SvgtFbsRasterizer.cpp for vector icons) -- installed and built-in app icons draw at one size
     "aknicon": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.uiresources/uigraphics/AknIcon/group/AknIcon.mmp",
-                    drop=["akniconsrvutils.cpp"], extra=["toolchain/shims/akniconsrv_margin/AknIconSrvUtils.cpp"]),
+                    drop=["akniconsrvutils.cpp"], extra=["toolchain/shims/akniconsrv_margin/AknIconSrvUtils.cpp"],
+                    # icons in 16 million colours, not 65,536
+                    rss_delta={"akniconsrv.rss": "toolchain/shims/akniconsrv_margin/AknIconSrv.rss"}),
     "aknskins": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.uiresources/skins/AknSkins/group/AknSkins.mmp", defs=["AKNS_TRACING_ENABLED_ERROR"]),
     "eikcoctllaf": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.classicui/uifw/uiklaf/Group/EikCoCtlLaf.MMP"),
     # its DEFFILE arm is `#if defined(ARMCC)`; the def is exported under epoc32/include
