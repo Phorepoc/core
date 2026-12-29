@@ -26,6 +26,7 @@ static const char* WhyText(TInt aError)
 	case KErrEof:
 	case KErrDisconnected:	return "the server closed the connection";
 	case KErrCouldNotConnect:	return "connection refused";
+	case KErrNotFound:		return "the server's answer is not HTTP";		// the HTTP stack found no status line; an unknown name is KErrDndNameNotFound
 	case -7404:
 	case -7542:		return "the server's certificate is not valid for this address";
 	case -7544:		return "the server's certificate was revoked";
