@@ -1337,6 +1337,157 @@ WFC_Context_PhGpuCompose(WFC_CONTEXT* context)
     return OWF_TRUE;
 }
 
+/*---------------------------------------------------------------------------
+ *  OURS: the usual scene in one pass. Elements that are neither scaled, turned, flipped nor faded and have 32-bit pixels are
+ *  written straight into the target, row by row: a pixel of the display is written once for two layers. The pipeline needs
+ *  four full-screen passes and two more for each further element (clear, source conversion, blending, target conversion).
+ *  OWF_FALSE = not such a scene, nothing locked: the pipeline composes.
+ *----------------------------------------------------------------------------*/
+#define PH_DIRECT_MAX 16
+
+typedef struct
+{
+    const OWFuint8* data;       /* the pixel shown at the target's left upper corner of the rectangle */
+    OWFint          stride;
+    OWFint          x0, y0, x1, y1;
+    OWFboolean      blend;
+} PH_DIRECT_LAYER;
+
+/* aSrc (premultiplied) over aBelow into aDst; aBelow may be aDst */
+static void
+WFC_Context_PhBlendRow(OWFuint32* aDst, const OWFuint32* aBelow, const OWFuint32* aSrc, OWFint aCount)
+{
+    OWFint i;
+    for (i = 0; i < aCount; ++i)
+    {
+        const OWFuint32 src = aSrc[i];
+        const OWFuint32 rest = 255 - (src >> 24);
+        if (rest == 0)
+            aDst[i] = src;
+        else if (src == 0)
+            aDst[i] = aBelow[i];
+        else
+        {
+            const OWFuint32 below = aBelow[i];
+            OWFuint32 rb = (below & 0x00FF00FF) * rest + 0x00800080;
+            OWFuint32 ag = ((below >> 8) & 0x00FF00FF) * rest + 0x00800080;
+            rb = ((rb + ((rb >> 8) & 0x00FF00FF)) >> 8) & 0x00FF00FF;
+            ag = (ag + ((ag >> 8) & 0x00FF00FF)) & 0xFF00FF00;
+            aDst[i] = src + (rb | ag);
+        }
+    }
+}
+
+/* the layers of the scene, bottom first; -1 = the scene is not for the single pass */
+static int
+WFC_Context_PhDirectLayers(WFC_CONTEXT* context, PH_DIRECT_LAYER* aLayers)
+{
+    OWF_NODE* node;
+    int       n = 0;
+
+    for (node = context->committedScene->elements; NULL != node; node = node->next)
+    {
+        WFC_ELEMENT*     e = ELEMENT(node->data);
+        const OWF_IMAGE* src;
+        PH_DIRECT_LAYER* l = &aLayers[n];
+        OWFint           sx, sy, w, h, dx, dy;
+
+        if (e->skipCompose || !WFC_Context_PhVisible(context, e))
+            continue;
+        src = e->source ? e->source->lockedStream.image : NULL;
+        if (n == PH_DIRECT_MAX || !src || !src->data || src->format.linear || e->sourceFlip || e->sourceRotation != WFC_ROTATION_0 ||
+            ((e->transparencyTypes & WFC_TRANSPARENCY_MASK) && e->mask) ||
+            ((e->transparencyTypes & WFC_TRANSPARENCY_ELEMENT_GLOBAL_ALPHA) && e->globalAlpha != OWF_ALPHA_MAX_VALUE) ||
+            (src->format.pixelFormat != OWF_IMAGE_ARGB8888 && src->format.pixelFormat != OWF_IMAGE_XRGB8888))
+            return -1;
+        sx = (OWFint) e->srcRect[0]; sy = (OWFint) e->srcRect[1]; w = (OWFint) e->srcRect[2]; h = (OWFint) e->srcRect[3];
+        dx = (OWFint) e->dstRect[0]; dy = (OWFint) e->dstRect[1];
+        if (e->srcRect[0] != sx || e->srcRect[1] != sy || e->srcRect[2] != w || e->srcRect[3] != h ||
+            e->dstRect[2] != w || e->dstRect[3] != h || sx < 0 || sy < 0 || w > src->width - sx || h > src->height - sy)
+            return -1;
+        l->blend = (e->transparencyTypes & WFC_TRANSPARENCY_SOURCE) && src->format.pixelFormat == OWF_IMAGE_ARGB8888;
+        if (l->blend && !src->format.premultiplied)
+            return -1;
+        l->x0 = dx < 0 ? 0 : dx;
+        l->y0 = dy < 0 ? 0 : dy;
+        l->x1 = dx + w > context->targetWidth ? context->targetWidth : dx + w;
+        l->y1 = dy + h > context->targetHeight ? context->targetHeight : dy + h;
+        l->stride = src->stride;
+        l->data = (const OWFuint8*) src->data + (sy + l->y0 - dy) * src->stride + (sx + l->x0 - dx) * 4;
+        ++n;
+    }
+    return n;
+}
+
+static OWFboolean
+WFC_Context_PhDirectCompose(WFC_CONTEXT* context)
+{
+    PH_DIRECT_LAYER layers[PH_DIRECT_MAX];
+    OWF_IMAGE*      target;
+    OWF_NODE*       node;
+    OWFuint32       background;
+    OWFint          y, x;
+    int             n, i;
+
+    if (!context->committedScene || context->type != WFC_CONTEXT_TYPE_ON_SCREEN || context->rotation != WFC_ROTATION_0 ||
+        ((context->backgroundColor & 0xFF) != 0xFF && (context->backgroundColor & 0xFFFFFF00) != 0))
+        return OWF_FALSE;
+    target = context->state.unrotatedTargetImage;
+    if (!target || target->width != context->targetWidth || target->height != context->targetHeight ||
+        (target->format.pixelFormat != OWF_IMAGE_ARGB8888 && target->format.pixelFormat != OWF_IMAGE_XRGB8888))
+        return OWF_FALSE;
+    n = WFC_Context_PhDirectLayers(context, layers);
+    if (n < 0 || !WFC_Context_LockTargetForWriting(context))
+        return OWF_FALSE;
+    if (OWF_Screen_Rotation_Supported(context->displayContext))
+        owfSetStreamFlipState(context->stream, OWF_FALSE);
+
+    background = 0xFF000000u | (context->backgroundColor >> 8);
+    for (y = 0; y < target->height; ++y)
+    {
+        OWFuint32*       dst = (OWFuint32*) ((OWFuint8*) target->data + y * target->stride);
+        const OWFuint32* below = NULL;          /* a whole row of a layer that is not in the target yet */
+
+        for (i = n - 1; i >= 0; --i)            /* the uppermost layer that hides the row */
+            if (!layers[i].blend && y >= layers[i].y0 && y < layers[i].y1 && layers[i].x0 == 0 && layers[i].x1 == target->width)
+                break;
+        if (i >= 0)
+            below = (const OWFuint32*) (layers[i].data + (y - layers[i].y0) * layers[i].stride);
+        else
+            for (x = 0; x < target->width; ++x)
+                dst[x] = background;
+        for (++i; i < n; ++i)
+        {
+            const PH_DIRECT_LAYER* l = &layers[i];
+            const OWFuint32*       src;
+            if (y < l->y0 || y >= l->y1)
+                continue;
+            src = (const OWFuint32*) (l->data + (y - l->y0) * l->stride);
+            if (below && !(l->blend && l->x0 == 0 && l->x1 == target->width))
+            {
+                memcpy(dst, below, target->width * 4);
+                below = NULL;
+            }
+            if (l->blend)
+                WFC_Context_PhBlendRow(dst + l->x0, below ? below : dst + l->x0, src, l->x1 - l->x0);
+            else
+                memcpy(dst + l->x0, src, (l->x1 - l->x0) * 4);
+            below = NULL;
+        }
+        if (below)
+            memcpy(dst, below, target->width * 4);
+    }
+    WFC_Context_PhScratchGpuFrame(context);     /* the pipeline's scratch pictures are not in use */
+    for (node = context->committedScene->elements; NULL != node; node = node->next)
+    {
+        WFC_ELEMENT* e = ELEMENT(node->data);
+        if (!e->skipCompose && WFC_Context_PhVisible(context, e))
+            owfSymElementNotifications(context, e);
+    }
+    WFC_Context_UnlockTarget(context, OWF_TRUE);
+    return OWF_TRUE;
+}
+
 /*!---------------------------------------------------------------------------
  * \brief Actual composition routine.
  *  Mainly just calls other functions that executes different stages of
@@ -1475,6 +1626,8 @@ WFC_Context_DoCompose(WFC_CONTEXT* context)
         {
         DPRINT(("== WFC_Context_DoCompose(context = %p) -   Composing", context));
         if (WFC_Context_PhGpuCompose(context))  /* OURS (G8) */
+            goto composed;
+        if (WFC_Context_PhDirectCompose(context))   /* OURS */
             goto composed;
         if (!WFC_Context_PhScratchReady(context))   /* OURS: no memory for the CPU pipeline now: next frame */
             goto composed;
