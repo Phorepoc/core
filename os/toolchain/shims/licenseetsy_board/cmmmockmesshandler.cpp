@@ -80,6 +80,7 @@ enum TFmEvent
     EFmOperatorName,    // CustomAPI operator name
     EFmProviderName,    // CustomAPI network provider name
     EFmDial,            // MO call: call info, Dialling
+    EFmNumberCheck,     // answer CustomAPI CheckEmergencyNumber: iArg = it is an emergency number
     EFmDialProgress,    // Connecting / Connected + the Dial completion
     EFmHangUp,          // Disconnecting, Idle, HangUp completion
     EFmAnswer,          // MT call: Connected + Answer completion
@@ -384,8 +385,9 @@ public:
                 }
             }
         }
-    void StartDial( const TDesC& aNumber )
+    void StartDial( const TDesC& aNumber, TBool aEmergency = EFalse )
         {
+        iEmergency = aEmergency;
         iNumber.Copy( aNumber.Left( iNumber.MaxLength() ) );
         iCallId = 1;
         iCallStatus = RMobileCall::EStatusDialling;
@@ -415,6 +417,32 @@ public:
     void PostComplete( TInt aIpc, TInt aResult ) { Post( EFmComplete, 1, aIpc, aResult ); }
     void PostOperatorName() { Post( EFmOperatorName, 2 ); }
     void PostProviderName() { Post( EFmProviderName, 2 ); }
+    // CTSY asks before every call of a program other than the Phone application, and refuses the call when it gets no
+    // answer. An ordinary dial of a number the SIM card or the network adds to this list is still set up as an
+    // emergency call by the modem.
+    void PostNumberCheck( const TDesC& aNumber )
+        {
+        iCheckNumber.Copy( aNumber.Left( iCheckNumber.MaxLength() ) );
+        Post( EFmNumberCheck, 1, IsEmergency( aNumber ) );
+        }
+    TBool IsEmergency( const TDesC& aNumber ) const
+        {
+        _LIT( KAlways, " 112 911 " );                               // 3GPP TS 22.101, 10.1.1: with every card
+        _LIT( KNoCard, " 000 08 110 118 119 999 " );                // only without a SIM card
+        TBuf<12> word;
+        if ( aNumber.Length() == 0 || aNumber.Length() > 3 )
+            return EFalse;
+        word.Append( ' ' );
+        word.Append( aNumber );
+        word.Append( ' ' );
+        if ( KAlways().Find( word ) >= 0 )
+            return ETrue;
+        TBool noCard = EFalse;
+#ifdef PHE_LTSY
+        noCard = iAt && iAt->Sim() == EPheSimAbsent;
+#endif
+        return noCard && KNoCard().Find( word ) >= 0;
+        }
 
 private:
     enum { KQueue = 24, KPbSlots = 4 };
@@ -470,7 +498,7 @@ private:
         info.iService = RMobilePhone::EVoiceService;
         info.iStatus = iCallStatus;
         info.iCallId = iCallId;
-        info.iEmergency = EFalse;
+        info.iEmergency = !aMt && iEmergency;
         info.iRemoteParty.iRemoteIdStatus = RMobileCall::ERemoteIdentityAvailable;
         info.iRemoteParty.iDirection = aMt ? RMobileCall::EMobileTerminated : RMobileCall::EMobileOriginated;
         info.iRemoteParty.iRemoteNumber.iTelNumber.Copy( iNumber );
@@ -634,6 +662,13 @@ private:
         CMmDataPackage pkg;
         pkg.PackData( &namePtr );
         Complete( ECustomGetNetworkProviderNameIPC, &pkg );
+        }
+    void DoNumberCheck( TBool aEmergency )
+        {
+        RMmCustomAPI::TMobileTelNumber* number = aEmergency ? &iCheckNumber : NULL;     // none = an ordinary number
+        CMmDataPackage pkg;
+        pkg.PackData( &number );
+        Complete( ECustomCheckEmergencyNumberIPC, &pkg );
         }
     void DoDial()
         {
@@ -1064,6 +1099,7 @@ private:
                 case EFmOperatorName: DoOperatorName(); break;
                 case EFmProviderName: DoProviderName(); break;
                 case EFmDial: DoDial(); break;
+                case EFmNumberCheck: DoNumberCheck( arg ); break;
                 case EFmDialProgress: DoDialProgress( arg ); break;
                 case EFmHangUp: DoHangUp(); break;
                 case EFmAnswer: DoAnswer(); break;
@@ -1088,6 +1124,8 @@ private:
     CMmMessageRouter* iRouter;
     TFmQueued iQueue[KQueue];
     TBuf<RMobilePhone::KMaxMobileTelNumberSize> iNumber;
+    TBool iEmergency;                                   // the call in iNumber is an emergency call
+    RMmCustomAPI::TMobileTelNumber iCheckNumber;        // the last number asked about
     TInt iCallId;
     RMobileCall::TMobileCallStatus iCallStatus;
     TInt16 iMsgRef;
@@ -1252,7 +1290,6 @@ OstTraceDef1(OST_TRACE_CATEGORY_DEBUG, TRACE_INTERNALS, CMMMOCKMESSHANDLER_EXTFU
         case EMobilePhoneSetSSPassword:
         case EMobilePhoneSelectNetworkCancel:
         case EMobilePhoneGetDetectedNetworksCancel:
-        case EMobileCallDialEmergencyCall:
         case EMobileCallSwap:
         case EMobileCallHold:
         case EMobileCallResume:
@@ -1308,6 +1345,30 @@ OstTraceDef1(OST_TRACE_CATEGORY_DEBUG, TRACE_INTERNALS, CMMMOCKMESSHANDLER_EXTFU
             else
                 modem->StartDial( _L("0") );
             ret = KErrNone;
+            }
+            break;
+        // an emergency call carries only its number; CTSY completes it from the call's status
+        case EMobileCallDialEmergencyCall:
+            {
+            RMobileENStore::TEmergencyNumber* number = NULL;
+            if ( aDataPackage )
+                aDataPackage->UnPackData( &number );
+            // none = the number that is valid in every GSM network (3GPP TS 22.101)
+            modem->StartDial( number && number->Length() ? TPtrC( *number ) : TPtrC( _L( "112" ) ), ETrue );
+            ret = KErrNone;
+            }
+            break;
+        case ECustomCheckEmergencyNumberIPC:
+            {
+            RMmCustomAPI::TEmerNumberCheckMode* mode = NULL;
+            if ( aDataPackage )
+                aDataPackage->UnPackData( &mode );
+            ret = KErrArgument;
+            if ( mode )
+                {
+                modem->PostNumberCheck( mode->iNumber );
+                ret = KErrNone;
+                }
             }
             break;
         case EEtelCallHangUp:
@@ -1400,7 +1461,6 @@ OstTraceDef1(OST_TRACE_CATEGORY_DEBUG, TRACE_INTERNALS, CMMMOCKMESSHANDLER_EXTFU
         case ECustomCheckAlsPpSupportIPC:
         case ECustomGetCipheringInfoIPC:
         case ECustomGetAlsBlockedIPC:
-        case ECustomCheckEmergencyNumberIPC:
         case ECustomCheckTwoDigitDialSupportIPC:
         case ECustomReadSimFileIPC:
         case ECustomGetLifeTimeIPC:
