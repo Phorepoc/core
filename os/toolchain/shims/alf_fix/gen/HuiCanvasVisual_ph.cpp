@@ -517,18 +517,27 @@ void CHuiCanvasVisual::Draw(CHuiGc& aGc) const
         // units here, so the display is given to it in them (the graphics context's clip region goes with its display area, so it is put back too)
         CHuiVisual* const zoomed = (Flags() & KPhVisualFlagZoom) ? const_cast<CHuiCanvasVisual*>(this) : PhZoomRoot<CHuiVisual>(this);
         const TRect display = aGc.DisplayArea();
+        // On a turned display the context keeps the area as the panel stands (SetDisplayArea) and answers with its sides exchanged, from 0,0 (DisplayArea).
+        const TBool turned = aGc.Orientation() != CHuiGc::EOrientationNormal;
         if (zoomed)
             {
             const TReal32 scale = zoomed->Transformation().Step(1).iParams[EHuiTransformParamScaleX].Now();
             const THuiRealPoint at = zoomed->DisplayRect().iTl;
             aGc.PushClip();
-            aGc.SetDisplayArea(TRect((TInt)(at.iX + (display.iTl.iX - at.iX) / scale) - 1, (TInt)(at.iY + (display.iTl.iY - at.iY) / scale) - 1,
-                                     (TInt)(at.iX + (display.iBr.iX - at.iX) / scale) + 1, (TInt)(at.iY + (display.iBr.iY - at.iY) / scale) + 1));
+            TRect shown((TInt)(at.iX + (display.iTl.iX - at.iX) / scale) - 1, (TInt)(at.iY + (display.iTl.iY - at.iY) / scale) - 1,
+                        (TInt)(at.iX + (display.iBr.iX - at.iX) / scale) + 1, (TInt)(at.iY + (display.iBr.iY - at.iY) / scale) + 1);
+            if (turned)
+                {
+                // a square around it is the same with its sides exchanged
+                const TInt side = Max(shown.iBr.iX, shown.iBr.iY);
+                shown = TRect(0, 0, side, side);
+                }
+            aGc.SetDisplayArea(shown);
             }
         const TBool prepared = Effect()->PrepareDrawL(aGc, area);
         if (zoomed)
             {
-            aGc.SetDisplayArea(display);
+            aGc.SetDisplayArea(turned ? TRect(0, 0, display.Height(), display.Width()) : display);
             aGc.PopClip();
             }
         if(prepared)
