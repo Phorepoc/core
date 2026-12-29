@@ -492,6 +492,10 @@ void CHuiVg10RenderSurface::HandleDisplayUsageChangeL()
 void CHuiVg10RenderSurface::SetDirtyRect(const TRect& aRect)
     {
     PhDirtyRect(aRect);   // OURS (ph_dirty.h: the merged rectangle, or the list protocol)
+    if (aRect.iTl.iX == KPhDirtyEnd)
+        {
+        PhVgBeforeDrawing(iEglSurface);
+        }
     }
     
 MHuiTargetBitmap* CHuiVg10RenderSurface::BackBuffer()

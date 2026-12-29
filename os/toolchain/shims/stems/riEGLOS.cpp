@@ -30,13 +30,18 @@
  * \note
   *//*-------------------------------------------------------------------*/
 
+#include "riDefs.h"
+#define private public		// PhWindowMemory: a surface's image
+#define protected public
 #include "egl.h"
 #include "riImage.h"
-#include "riDefs.h"
+#undef private
+#undef protected
 
 #include <e32std.h>
 #include <w32std.h>
 #include <eglosnativewindowtype.h>
+#include "../alf_fix/ph_winmem.h"
 
 namespace OpenVGRI
 {
@@ -146,9 +151,45 @@ EGLDisplay OSGetDisplay(EGLNativeDisplayType display_id)
 }
 
 
+// OURS: the surface goes on in the memory its window gives it (ph_winmem.h), so that its picture is not copied into the window
+static void PhWindowMemory(Drawable* drawable, TPhWinMem& aMem)
+{
+	Surface* s = drawable->getColorBuffer();
+	Image* old = s->m_image;
+	const Color::Descriptor& d = old->m_desc;
+	aMem.iResult = KErrNotSupported;
+	if(s->getNumSamples() != 1 || old->isInUse() || d.bitsPerPixel != 32 || d.redBits != 8 || d.greenBits != 8 || d.blueBits != 8 || d.alphaBits != 8 ||
+	   d.redShift != 16 || d.greenShift != 8 || d.blueShift != 0 || d.alphaShift != 24 || !d.isPremultiplied())
+		return;
+	const int w = drawable->getWidth(), h = drawable->getHeight();
+	Image* now = NULL;
+	try
+	{
+		if(aMem.iTop)
+			now = RI_NEW(Image, (d, w, h, -aMem.iStride, aMem.iTop + (h - 1) * aMem.iStride));	// OpenVG's first row is the bottom one
+		else
+			now = RI_NEW(Image, (d, w, h, old->m_allowedQuality));
+	}
+	catch(std::bad_alloc)
+	{
+		aMem.iResult = KErrNoMemory;
+		return;
+	}
+	now->addReference();
+	s->m_image = now;
+	if(!old->removeReference())
+		RI_DELETE(old);
+	aMem.iResult = KErrNone;
+}
+
 void OSBlitToWindow(void* context, const Drawable* drawable)
 {
     OSWindowContext* ctx = (OSWindowContext*)context;
+    if(ctx && ((unsigned long)ctx->iNativeWindowType->iBitmap & 1))
+    {
+        PhWindowMemory(const_cast<Drawable*>(drawable), *(TPhWinMem*)((unsigned long)ctx->iNativeWindowType->iBitmap & ~1ul));
+        return;
+    }
     //blit if either of iBitmap or iMaskBitmap exist
     if(ctx && ctx->iNativeWindowType->iBitmap)
     {

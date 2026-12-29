@@ -13,6 +13,10 @@
 // a SurfaceManager surface as its BACKGROUND SURFACE, which the compositor stage (alfopenwfrs / libWFC) composes like any
 // window; the RI draws into a CFbsBitmap through the reference window type and swap copies it (premultiplied) into the surface
 // and SubmitUpdate()s it. Used only by huirenderpluginvg (the ALF components); nothing in the default ROM includes this.
+//
+// After the first swaps the RI draws into the surface itself: it has two buffers, one shown and one drawn into, and a swap submits the one just drawn and
+// goes on in the other (ph_winmem.h). What the frame before changed is brought over first (PhVgBeforeDrawing), except where the new frame draws anyway --
+// a scrolling page needs no copy of the whole screen at all. The bitmap and the RI's own memory are given back then.
 #ifndef PHVGWINDOW_H
 #define PHVGWINDOW_H
 
@@ -30,6 +34,7 @@
 #include <EGL/egl.h>
 #include <VG/openvg.h>
 #include "ph_dirty.h"
+#include "ph_winmem.h"
 
 struct TPhRiWindow				// == sfopenvg's TNativeWindowType (symbian/eglosnativewindowtype.h)
 	{
@@ -52,6 +57,12 @@ public:
 	TInt iSwaps;
 	TBool iOk;
 	TBool iTried;
+	TInt iBuf[2];				// offsets of the surface's buffers in iChunk
+	TBool iTwo;					// the surface has two buffers
+	TBool iDirect;				// the RI draws into buffer iCur
+	TInt iCur;
+	TRect iStale[KPhDirtyMax];	// what buffer iCur does not have yet of the frame before (which is in the other buffer)
+	TInt iNStale;
 	};
 
 static TPhVgWin* gPhVgWins[8];
@@ -126,7 +137,7 @@ static inline TInt PhVgOpenSurface(TPhVgWin& w)
 	RSurfaceManager::TSurfaceCreationAttributesBuf buf;
 	RSurfaceManager::TSurfaceCreationAttributes& a = buf();
 	a.iSize = w.iRi.iSize;
-	a.iBuffers = 1;
+	a.iBuffers = PhVgGpuMode() ? 1 : 2;
 	a.iPixelFormat = EUidPixelFormatARGB_8888_PRE;
 	a.iStride = 4 * ((w.iRi.iSize.iWidth + 15) & ~15);
 	a.iOffsetToFirstBuffer = 0;
@@ -137,8 +148,15 @@ static inline TInt PhVgOpenSurface(TPhVgWin& w)
 	a.iContiguous = ETrue;
 	a.iCacheAttrib = RSurfaceManager::ECached;
 	a.iMappable = ETrue;
-	if ((r = w.iSm.CreateSurface(buf, w.iSid)) != KErrNone)
+	r = w.iSm.CreateSurface(buf, w.iSid);
+	if (r != KErrNone && a.iBuffers == 2)
+		{
+		a.iBuffers = 1;
+		r = w.iSm.CreateSurface(buf, w.iSid);
+		}
+	if (r != KErrNone)
 		return r;
+	w.iTwo = a.iBuffers == 2 && w.iSm.GetBufferOffset(w.iSid, 0, w.iBuf[0]) == KErrNone && w.iSm.GetBufferOffset(w.iSid, 1, w.iBuf[1]) == KErrNone && w.iBuf[0] == 0;
 	if ((r = w.iSm.MapSurface(w.iSid, w.iChunk)) != KErrNone)
 		return r;
 	{	// what the kernel actually mapped (the surface manager derives iCacheAttrib from the chunk's returned map attributes)
@@ -233,6 +251,135 @@ static inline EGLSurface PhVgCreateWindowSurface(EGLDisplay aDpy, EGLConfig aCfg
 	return EGL_NO_SURFACE;
 	}
 
+// The surface (current) goes on in buffer aBuffer, or with -1 in memory of its own
+static inline TInt PhVgDrawInto(TPhVgWin& w, EGLDisplay aDpy, TInt aBuffer)
+	{
+	TPhWinMem mem;
+	mem.iTop = aBuffer < 0 ? NULL : w.iChunk.Base() + w.iBuf[aBuffer];
+	mem.iStride = w.iStride;
+	mem.iResult = KErrGeneral;
+	CFbsBitmap* const bitmap = w.iRi.iBitmap;
+	w.iRi.iBitmap = (CFbsBitmap*)((unsigned long)&mem | 1);
+	const EGLBoolean ok = eglSwapBuffers(aDpy, w.iSurf);
+	w.iRi.iBitmap = bitmap;
+	return ok ? mem.iResult : KErrGeneral;
+	}
+
+static inline void PhVgCopyRect(TPhVgWin& w, const TRect& aRect)
+	{
+	const TUint8* s = w.iChunk.Base() + w.iBuf[w.iCur ^ 1] + aRect.iTl.iY * w.iStride + aRect.iTl.iX * 4;
+	TUint8* d = w.iChunk.Base() + w.iBuf[w.iCur] + aRect.iTl.iY * w.iStride + aRect.iTl.iX * 4;
+	for (TInt y = aRect.Height(); y > 0; y--, s += w.iStride, d += w.iStride)
+		Mem::Copy(d, s, aRect.Width() * 4);
+	}
+
+// Brings the frame before into the buffer that is drawn into, except where aNew (what is drawn new) covers it
+static inline void PhVgBringOver(TPhVgWin& w, const TRect* aNew, TInt aCount)
+	{
+	for (TInt i = 0; i < w.iNStale; i++)
+		{
+		RRegion left(w.iStale[i]);
+		for (TInt k = 0; k < aCount; k++)
+			left.SubRect(aNew[k]);
+		if (left.CheckError())
+			PhVgCopyRect(w, w.iStale[i]);
+		else
+			for (TInt k = 0; k < left.Count(); k++)
+				PhVgCopyRect(w, left[k]);
+		left.Close();
+		}
+	w.iNStale = 0;
+	}
+
+// The rectangles of the frame (ph_dirty.h) inside the window; the number of them
+static inline TInt PhVgFrameRects(const TPhVgWin& w, TRect* aRects)
+	{
+	const TPhDirty& dirty = PhDirty();
+	const TRect all(TPoint(0, 0), w.iRi.iSize);
+	TInt nr = 0;
+	for (TInt i = 0; i < (dirty.iN > 0 ? dirty.iN : dirty.iMergedValid ? 1 : 0); i++)
+		{
+		const TInt* const d = dirty.iN > 0 ? dirty.iRect[i] : dirty.iMerged;
+		TRect r(d[0], d[1], d[2], d[3]);
+		r.Intersection(all);
+		if (!r.IsEmpty())
+			aRects[nr++] = r;
+		}
+	return nr;
+	}
+
+// The changed rectangles of a frame are known and nothing of it is drawn yet. A small change is brought over whole: a program may leave out parts of what it
+// says it draws, and what was there before has to stay there.
+static inline void PhVgBeforeDrawing(EGLSurface aSurf)
+	{
+	TPhVgWin* const w = PhVgFind(aSurf);
+	if (!w || !w->iDirect || w->iNStale == 0)
+		return;
+	TInt stale = 0;
+	for (TInt i = 0; i < w->iNStale; i++)
+		stale += w->iStale[i].Width() * w->iStale[i].Height();
+	TRect rects[KPhDirtyMax];
+	const TInt nr = stale * 4 <= w->iRi.iSize.iWidth * w->iRi.iSize.iHeight ? 0 : PhVgFrameRects(*w, rects);
+	PhVgBringOver(*w, rects, nr);
+	}
+
+// The swap of a surface that is drawn in the window's own memory
+static inline EGLBoolean PhVgSwapDirect(TPhVgWin& w, EGLDisplay aDpy, EGLContext aCtx)
+	{
+	if (eglGetCurrentSurface(EGL_DRAW) != w.iSurf && !eglMakeCurrent(aDpy, w.iSurf, w.iSurf, aCtx))
+		return EGL_FALSE;
+	TPhDirty& dirty = PhDirty();
+	TRect rects[KPhDirtyMax];
+	TInt nr = PhVgFrameRects(w, rects);
+	if (dirty.iN == 0 && !dirty.iMergedValid)		// nobody said what changed
+		{
+		rects[0] = TRect(TPoint(0, 0), w.iRi.iSize);
+		nr = 1;
+		}
+	dirty.iN = 0;
+	dirty.iMergedValid = EFalse;
+	if (nr == 0)
+		return EGL_TRUE;
+	const TUint t0 = User::FastCounter();
+	if (w.iNStale)
+		PhVgBringOver(w, rects, nr);
+	TRegionFix<KPhDirtyMax> reg;
+	TInt pixels = 0;
+	for (TInt i = 0; i < nr; i++)
+		{
+		reg.AddRect(rects[i]);
+		pixels += rects[i].Width() * rects[i].Height();
+		w.iStale[i] = rects[i];
+		}
+	const TInt rc = w.iSus.SubmitUpdate(w.iScreen, w.iSid, w.iCur, &reg);
+	w.iNStale = nr;
+	w.iCur ^= 1;
+	const TInt r = PhVgDrawInto(w, aDpy, w.iCur);
+	if (r != KErrNone)			// no memory for the new image object: this frame goes on in the shown buffer, which has everything
+		{
+		w.iCur ^= 1;
+		w.iNStale = 0;
+		}
+	++w.iSwaps;
+	static TUint n, last, sum, gaps, worst;
+	const TUint gap = last ? PhVgUs(t0 - last) : 0;
+	last = t0;
+	if (gap && gap < 250000)
+		{
+		sum += gap;
+		gaps++;
+		if (gap > worst)
+			worst = gap;
+		}
+	if (++n <= 4 || (n & 15) == 0 || r != KErrNone)
+		{
+		RDebug::Printf("PH: alf: vgwin direct swap #%u: %d rects, %d px: %u us (submit %d, next buffer %d); frame interval mean %u us worst %u us over %u",
+			n, nr, pixels, PhVgUs(User::FastCounter() - t0), rc, r, gaps ? sum / gaps : 0, worst, gaps);
+		sum = gaps = worst = 0;
+		}
+	return EGL_TRUE;
+	}
+
 // eglSwapBuffers: the RI blits into the bitmap; copy that (premultiplying) into the window's surface and submit it
 static inline EGLBoolean PhVgSwapBuffers(EGLDisplay aDpy, EGLSurface aSurf, EGLContext aCtx)
 	{
@@ -244,6 +391,8 @@ static inline EGLBoolean PhVgSwapBuffers(EGLDisplay aDpy, EGLSurface aSurf, EGLC
 	const TUint sc = ++gSwapCount;
 	const TBool diagSwap = (sc == 1 || sc == 5 || sc == 20);		// only at the start: the statistics below take a fifth of a second at 720x1280
 	TPhVgWin* w0 = PhVgFind(aSurf);
+	if (w0 && w0->iDirect)
+		return PhVgSwapDirect(*w0, aDpy, aCtx);
 	TPhDirty& dirty = PhDirty();
 	if (w0 && w0->iOk && !diagSwap && w0->iSwaps >= 3 && (dirty.iN > 0 || dirty.iMergedValid) && eglGetCurrentSurface(EGL_DRAW) == aSurf)
 		{
@@ -323,6 +472,22 @@ static inline EGLBoolean PhVgSwapBuffers(EGLDisplay aDpy, EGLSurface aSurf, EGLC
 				nfast, nr, pixels, rects[0].iTl.iX, rects[0].iTl.iY, rects[0].iBr.iX, rects[0].iBr.iY, PhVgUs(t1 - t0), PhVgUs(t2 - t1), rc,
 				n ? sum / n : 0, worst, n);
 			sum = n = worst = 0;
+			}
+		if (w0->iTwo && !PhVgGpuMode())
+			{	// from here on the drawing goes into the window's other buffer
+			const TInt r = PhVgDrawInto(*w0, aDpy, 1);
+			RDebug::Printf("PH: alf: vgwin draws into the window's own memory: %d", r);
+			if (r == KErrNone)
+				{
+				w0->iDirect = ETrue;
+				w0->iCur = 1;
+				w0->iStale[0] = TRect(TPoint(0, 0), w0->iRi.iSize);
+				w0->iNStale = 1;
+				delete w0->iRi.iBitmap;
+				w0->iRi.iBitmap = NULL;
+				}
+			else
+				w0->iTwo = EFalse;
 			}
 		return EGL_TRUE;
 		}
@@ -501,6 +666,8 @@ static inline EGLBoolean PhVgSwapBuffers(EGLDisplay aDpy, EGLSurface aSurf, EGLC
 static inline EGLBoolean PhVgDestroySurface(EGLDisplay aDpy, EGLSurface aSurf)
 	{
 	TPhVgWin* w = PhVgFind(aSurf);
+	if (w && w->iDirect && eglGetCurrentSurface(EGL_DRAW) == aSurf && PhVgDrawInto(*w, aDpy, -1) != KErrNone)
+		w->iChunk.SetHandle(0);		// a current surface lives on until another one is current: its memory has to stay
 	const EGLBoolean ok = eglDestroySurface(aDpy, aSurf);
 	if (w)
 		PhVgFree(w);
