@@ -11,6 +11,9 @@
  *     stdio), so a pipe or a file on 0-2 goes over as a copy at 10+ that a dup2 action puts back on 0-2. A console
  *     fd stays the child's own stdio (a dup of it, closed again, would close the shell's stdio);
  *   - in/out (> 0) are given fds that become the child's 0/1 instead;
+ *   - an output file has one position for all who write to it. The file server gives every process its own, so the
+ *     programs of "exec > f; a; b" or "{ a; b; } > f" wrote over each other: a file written at its end is appended
+ *     to from here on, by the shell and by the child (share_end);
  *   - zsh walks $path and asks for "<dir>/<name>"; the loader knows no such folders (every program is found by name
  *     in sys/bin), so a failed "<dir>/<name>" is tried once more as "<name>";
  *   - the child joins this process's tty (phestdio routes its stdio there);
@@ -135,6 +138,23 @@ static char **with_cwd(char *const envp[], char **entry)
 	return e;
 }
 
+/* fd (a file open for writing) stands at the end of the file: O_APPEND, which a child inherits. A file that is written in
+ * its middle ("1<> f") stays as it is */
+static void share_end(int fd)
+{
+	int fl = fcntl(fd, F_GETFL, 0);
+	off_t at, end;
+
+	if (fl < 0 || (fl & O_ACCMODE) == O_RDONLY || (fl & O_APPEND))
+		return;
+	if ((at = lseek(fd, 0, SEEK_CUR)) < 0 || (end = lseek(fd, 0, SEEK_END)) < 0)
+		return;
+	if (at == end)
+		fcntl(fd, F_SETFL, fl | O_APPEND);
+	else
+		lseek(fd, at, SEEK_SET);
+}
+
 int phe_spawn(pid_t *pid, const char *path, char *const argv[], char *const envp[], posix_spawn_file_actions_t *fa,
 	      int in, int out)
 {
@@ -150,8 +170,11 @@ int phe_spawn(pid_t *pid, const char *path, char *const argv[], char *const envp
 		if (src < 0) {
 			struct stat st;
 			int fr = fstat(i, &st);
-			if (fr == 0 && (S_ISFIFO(st.st_mode) || S_ISREG(st.st_mode)))
+			if (fr == 0 && (S_ISFIFO(st.st_mode) || S_ISREG(st.st_mode))) {
+				if (i > 0 && S_ISREG(st.st_mode))
+					share_end(i);
 				src = tmp[i] = fcntl(i, F_DUPFD, 10);
+			}
 			/* /dev/null and /dev/zero (backend_board/fdesc.cpp: Linux's numbers in st_rdev; the terminal, also a
 			 * character device to P.I.P.S., has none and reaches the child through phettyd). The libc hands a child
 			 * files and pipes only, so the child opens the device by name: `tr < /dev/zero` read the terminal. */
