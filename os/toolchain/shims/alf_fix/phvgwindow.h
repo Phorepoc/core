@@ -242,7 +242,7 @@ static inline EGLBoolean PhVgSwapBuffers(EGLDisplay aDpy, EGLSurface aSurf, EGLC
 	// swaps and any swap without a dirty rectangle take the full copy below.
 	static TUint gSwapCount;
 	const TUint sc = ++gSwapCount;
-	const TBool diagSwap = (sc == 1 || sc == 5 || sc == 20 || (sc & 127) == 0);
+	const TBool diagSwap = (sc == 1 || sc == 5 || sc == 20);		// only at the start: the statistics below take a fifth of a second at 720x1280
 	TPhVgWin* w0 = PhVgFind(aSurf);
 	TPhDirty& dirty = PhDirty();
 	if (w0 && w0->iOk && !diagSwap && w0->iSwaps >= 3 && (dirty.iN > 0 || dirty.iMergedValid) && eglGetCurrentSurface(EGL_DRAW) == aSurf)
@@ -332,7 +332,7 @@ static inline EGLBoolean PhVgSwapBuffers(EGLDisplay aDpy, EGLSurface aSurf, EGLC
 	{	// what is drawn on the window surface RIGHT BEFORE the swap, as the VG context sees it (and which surface is current)
 	static TUint nb;
 	++nb;
-	if (nb == 1 || nb == 5 || nb == 20 || (nb & 127) == 0)
+	if (nb == 1 || nb == 5 || nb == 20)
 		{
 		TPhVgWin* pw = PhVgFind(aSurf);
 		const TInt W = pw ? pw->iRi.iSize.iWidth : 0, H = pw ? pw->iRi.iSize.iHeight : 0;
@@ -405,7 +405,7 @@ static inline EGLBoolean PhVgSwapBuffers(EGLDisplay aDpy, EGLSurface aSurf, EGLC
 	const TUint tFull2 = User::FastCounter();
 	{	// one-shot pixel statistics: the RI bitmap (source) and the mapped surface (destination) -- black screen: nothing drawn, or alpha 0?
 	const TInt sn = w->iSwaps + 1;
-	if (sn == 1 || sn == 5 || sn == 20 || (sn & 127) == 0)
+	if (sn == 1 || sn == 5 || sn == 20)
 		{
 		bmp.BeginDataAccess();
 		const TUint8* sp = reinterpret_cast<const TUint8*>(bmp.DataAddress());
