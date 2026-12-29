@@ -1265,7 +1265,7 @@ COMPONENTS = {
     "dsatest": dict(mmp=os.path.join(OS_ROOT, "src/dsatest/dsatest.mmp"), test=True),
     # opens BrowserNG on a URL at boot (SSM_TEST=phebrlaunch): the phone has no C:\bootui.txt cycle
     "phebrlaunch": dict(mmp=os.path.join(OS_ROOT, "src/phebrlaunch/phebrlaunch.mmp"), test=True),
-    "phetelprobe": dict(mmp=os.path.join(OS_ROOT, "src/phetelprobe/phetelprobe.mmp")),
+    "phetelprobe": dict(mmp=os.path.join(OS_ROOT, "src/phetelprobe/phetelprobe.mmp"), test=True, sis=True),
     # OURS (BLE plan, docs os/src/pheble/README.md): Bluetooth LE on Apache NimBLE 1.9.0 (os/third_party/nimble, Apache-2.0).
     # pheblerouter = an HCTL plug-in wrapping the board HCTL (LE traffic -> NimBLE, BR/EDR -> the 2010 stack); pheblehost = NimBLE +
     # the Symbian NPL + the bond store + the "!PheBle" server; pheble = the client library; phebletest = the LE scan test.

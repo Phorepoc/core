@@ -2169,7 +2169,8 @@ void CSysApAppUi::SetSignalIndicatorGsmL()
 		}
 
 	const TPheAccessClass access = PheAccessClass( PheRadioAccess() );
-	if( access == EPheAccessEdge || ( access == EPheAccessNone && bearerValue == EBearerEdgeGPRS ) )
+	const TBool edge = access == EPheAccessEdge || ( access == EPheAccessNone && bearerValue == EBearerEdgeGPRS );
+	if( edge )
 		{
 		TInt egprsStatus = StateOfProperty( KUidSystemCategory, KPSUidGprsStatusValue );
 	    TRACES( RDebug::Print( _L("CSysApAppUi::SetSignalIndicatorGsmL gprsStatus: %d" ), egprsStatus ) );
@@ -2221,10 +2222,15 @@ void CSysApAppUi::SetSignalIndicatorGsmL()
 	            signalGprsIndicatorState = EAknSignalEdgeIndicatorAvailable;
 	            signalIndicatorState = EAknSignalCommonPacketDataIndicatorAvailable;
 	            }
-	            else
+	            else if ( access == EPheAccessNone )
 	            {
 	            signalGprsIndicatorState = EAknSignalEdgeIndicatorOff;
 	            signalIndicatorState = EAknSignalCommonPacketDataIndicatorOff;
+	            }
+	            else    // Phorepoc: the modem says EDGE: its sign, as for 3G and 4G, also before the first connection
+	            {
+	            signalGprsIndicatorState = EAknSignalEdgeIndicatorAttached;
+	            signalIndicatorState = EAknSignalCommonPacketDataIndicatorAttached;
 	            }
               iGprsSuspendedNoteShown = EFalse;
 	            iGprsActivated = EFalse;
@@ -2286,11 +2292,16 @@ void CSysApAppUi::SetSignalIndicatorGsmL()
 	              signalGprsIndicatorState = EAknSignalGprsIndicatorAvailable;
 	              signalIndicatorState = EAknSignalCommonPacketDataIndicatorAvailable;
 	              }
-	              else
+	              else if ( access == EPheAccessNone )
 	              {
                 signalGprsIndicatorState = EAknSignalGprsIndicatorOff;
                 signalIndicatorState = EAknSignalCommonPacketDataIndicatorOff;
                 }
+	              else    // Phorepoc: the modem says GSM: likewise
+	              {
+	              signalGprsIndicatorState = EAknSignalGprsIndicatorAttached;
+	              signalIndicatorState = EAknSignalCommonPacketDataIndicatorAttached;
+	              }
 
                 iGprsSuspendedNoteShown = EFalse;
                 iGprsActivated = EFalse;
@@ -2300,9 +2311,9 @@ void CSysApAppUi::SetSignalIndicatorGsmL()
             }
 		}
 
-	if(bearerValue == EBearerEdgeGPRS) //EdgeGPRS connection
+	if( edge ) //EdgeGPRS connection
 		{
-		if( iSysApFeatureManager->Supported( KSysApFeatureIdUseEdgeGPRSIcon ) )
+		if( access == EPheAccessEdge || iSysApFeatureManager->Supported( KSysApFeatureIdUseEdgeGPRSIcon ) )
 	    	{
 	    	iSignalNotify->SetEdgeStateL( signalGprsIndicatorState );
 	    	}
