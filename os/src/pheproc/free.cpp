@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
 
 // free.cpp -- the phone's RAM: free [-k | -m | -h]   (default KiB, as procps' free)
-// total = HAL EMemoryRAM, free = HAL EMemoryRAMFree (what the kernel can still hand out); used = the rest.
+// free = what the kernel can still hand out; used = the rest.
 #include <e32std.h>
 #include <hal.h>
+#include "phemem.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -41,13 +42,13 @@ int main(int argc, char** argv)
 			return 2;
 			}
 		}
-	TInt total = 0, avail = 0;
-	if (HAL::Get(HALData::EMemoryRAM, total) != KErrNone || HAL::Get(HALData::EMemoryRAMFree, avail) != KErrNone)
+	TPheMemory m;
+	if (PheMemory(m) != KErrNone)
 		{
-		fprintf(stderr, "free: the HAL has no memory figures\n");
+		fprintf(stderr, "free: the system has no memory figures\n");
 		return 1;
 		}
-	const TInt64 t = (TUint)total, f = (TUint)avail;
+	const TInt64 t = m.iTotal, f = m.iFree;
 	printf("%16s %11s %11s\n", "total", "used", "free");
 	printf("Mem:");
 	Put(t, mode);

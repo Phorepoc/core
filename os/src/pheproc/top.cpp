@@ -7,6 +7,7 @@
 // ../phetermios); -b = plain text without screen control (for a pipe), -n = stop after N screens.
 #include <e32std.h>
 #include <hal.h>
+#include "phemem.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -187,9 +188,9 @@ int main(int argc, char** argv)
 			cur[i].iPct10 = wall > 0 ? (TInt)(d * 1000 / wall) : 0;
 			}
 		qsort(cur, n, sizeof *cur, ByCpu);
-		TInt ram = 0, ramFree = 0, cpus = 1;
-		HAL::Get(HALData::EMemoryRAM, ram);
-		HAL::Get(HALData::EMemoryRAMFree, ramFree);
+		TInt cpus = 1;
+		TPheMemory m = { 0, 0 };
+		PheMemory(m);
 		TUint64 up = (TUint64)t1 * (TUint32)tick / 1000000u;
 		if (!batch)
 			fputs("\033[H\033[2J", stdout);
@@ -203,7 +204,7 @@ int main(int argc, char** argv)
 			(unsigned long)(up / 60 % 60), (unsigned long)(up % 60), n,
 			wall > 0 ? (int)(total * 1000 / wall / 10) : 0, wall > 0 ? (int)(total * 1000 / wall % 10) : 0,
 			wall > 0 ? (int)(idle * 1000 / wall / 10) : 0, wall > 0 ? (int)(idle * 1000 / wall % 10) : 0, nl);
-		printf("Mem: %dM total, %dM free%s%s", ram >> 20, ramFree >> 20, nl, nl);
+		printf("Mem: %dM total, %dM free%s%s", (int)(m.iTotal >> 20), (int)(m.iFree >> 20), nl, nl);
 		printf("  PID THR PRI  %%CPU   TIME+ NAME%s", nl);
 		int shown = batch ? n : rows - 5;
 		(void)cpus;

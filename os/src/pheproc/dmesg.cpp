@@ -52,15 +52,16 @@ int main(int argc, char** argv)
 			}
 		}
 	RPheKLog log;
+	TUint32 pos = 0;
 	TInt r = log.Open();
+	if (r == KErrNone)
+		r = log.Oldest(pos);
 	if (r != KErrNone)
 		{
 		fprintf(stderr, r == KErrNotFound ? "dmesg: this kernel keeps no messages\n" : "dmesg: cannot read the messages (%d)\n", r);
 		return 1;
 		}
 	static TBuf8<4096> b;
-	TUint32 pos = 0;
-	r = log.Oldest(pos);
 	bool whole = pos == 0;		// else the oldest message has lost its beginning
 	while (r == KErrNone)
 		{

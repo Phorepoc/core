@@ -10,6 +10,10 @@
 #include <kernel/kern_priv.h>
 #include "pheklog.h"
 
+#if defined(__SYMBIAN_LP64__)
+extern "C" TUint64 Lp64FreeRamInBytes();	// the memory model's; Kern::FreeRamInBytes ends at 2 GB
+#endif
+
 #ifndef PHE_KLOG_SIZE
 #define PHE_KLOG_SIZE 0x20000		// a power of two
 #endif
@@ -85,15 +89,29 @@ class DPheKLogChannel : public DLogicalChannelBase
 public:
 	TInt DoCreate(TInt, const TDesC8*, const TVersion& aVer)
 		{
-		if (!Kern::QueryVersionSupported(TVersion(1, 0, 0), aVer))
-			return KErrNotSupported;
-		return Kern::CurrentThreadHasCapability(ECapabilityReadDeviceData, __PLATSEC_DIAGNOSTIC_STRING("Checked by PheKLog")) ? KErrNone : KErrPermissionDenied;
+		return Kern::QueryVersionSupported(TVersion(1, 0, 0), aVer) ? KErrNone : KErrNotSupported;
 		}
 	TInt Request(TInt aReqNo, TAny* a1, TAny* a2);
 	};
 
 TInt DPheKLogChannel::Request(TInt aReqNo, TAny* a1, TAny* a2)
 	{
+	if (aReqNo == EPheKLogMemory)
+		{
+		TPheMemory m;
+#if defined(__SYMBIAN_LP64__)
+		m.iTotal = Kern::SuperPage().iTotalRamSize;
+		m.iFree = Lp64FreeRamInBytes();
+#else
+		m.iTotal = (TUint32)Kern::SuperPage().iTotalRamSize;
+		m.iFree = (TUint32)Kern::FreeRamInBytes();
+#endif
+		kumemput32(a1, &m, sizeof(m));
+		return KErrNone;
+		}
+	// the messages of all programs (the channel itself opens for everybody)
+	if (!Kern::CurrentThreadHasCapability(ECapabilityReadDeviceData, __PLATSEC_DIAGNOSTIC_STRING("Checked by PheKLog")))
+		return KErrPermissionDenied;
 	if (aReqNo == EPheKLogOldest)
 		{
 		const TUint32 pos = Oldest();
