@@ -167,15 +167,9 @@ void CCustomCmdPublishSimOwnedAndChanged::SimOwned()
 		simOwned = iBooleanPckg();
 		}
 	
-	// Publish SIM owned status
-	TUid simStatusUid = CSsmUiSpecific::StartupPSUid(); 
-	TInt err = RProperty::Set(simStatusUid, KPSSimOwned, simOwned ? ESimOwned : ESimNotOwned);
-	if(KErrNone != err)
-		{
-		DEBUGPRINT2A("CSsmSimStatusObserver error publishing SIM owned: %d", err);
-		CompleteClientRequest(err);
-		return;
-		}
+	// Phorepoc: published in SimChanged(), where the card's identity is known. An adaptation without a list of the cards used in the phone
+	// says "not owned" at every start, and the system application then clears the log, the missed calls and the call settings.
+	iBooleanPckg = simOwned;
 	
 	//Request for SIM changed status
     TUint32 caps = 0;
@@ -208,19 +202,33 @@ void CCustomCmdPublishSimOwnedAndChanged::SimChanged()
 	{
 	// Default to SIM being changed
 	TBool simChanged = ETrue;
+	TBool simOwned = iBooleanPckg();
 	if(KErrNone == iStatus.Int())
 		{
 		simChanged = (CompareToLastStoredImsi(iSubscriberId) != 0);
+		simOwned = simOwned || !simChanged;		// the card of the start before
 		}
 	else
 		{
 		// Couldn't get status so go with default of SIM having changed.
 		DEBUGPRINT2A("CSsmSimStatusObserver error getting SIM changed: %d", iStatus.Int());
+		// No card, or a locked one: nothing says that the phone has another user, so nothing of the user is cleared. The stored identity
+		// stays, and another card is noticed at the first start that can read it.
+		simOwned = ETrue;
+		}
+
+	TUid simStatusUid = CSsmUiSpecific::StartupPSUid();
+	RDebug::Printf("PH: SIM check: changed %d, known %d", simChanged, simOwned);
+	TInt err = RProperty::Set(simStatusUid, KPSSimOwned, simOwned ? ESimOwned : ESimNotOwned);
+	if(KErrNone != err)
+		{
+		DEBUGPRINT2A("CSsmSimStatusObserver error publishing SIM owned: %d", err);
+		CompleteClientRequest(err);
+		return;
 		}
 
 	// Publish SIM changed status
-	TUid simStatusUid = CSsmUiSpecific::StartupPSUid(); 
-	TInt err = RProperty::Set(simStatusUid, KPSSimChanged, simChanged ? ESimChanged : ESimNotChanged);
+	err = RProperty::Set(simStatusUid, KPSSimChanged, simChanged ? ESimChanged : ESimNotChanged);
 	if(KErrNone != err)
 		{
 		DEBUGPRINT2A("CSsmSimStatusObserver error publishing SIM changed: %d", err);
