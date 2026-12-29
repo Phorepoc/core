@@ -45,18 +45,9 @@ void CScreensaverAppUi::ConstructL()
     SCRLOGGER_WRITEF(_L("SCR:CScreensaverAppUi::ConstructL start") );
     SCRLOGGER_CREATE;
 
-    // Choose orientation based on screensaverconfig
-#if defined(SS_ALWAYSPORTRAIT)
-    BaseConstructL(EAppOrientationPortrait);
-
-#elif defined(SS_ALWAYSLANDSCAPE)
-    BaseConstructL(EAppOrientationLandscape);
-
-#else
-
-    // Not specified - follows device setting
+    // OURS: the orientation of the screen as it is, not the portrait one the build asks for (SS_ALWAYSPORTRAIT): on a lying screen every start and end
+    // of the screen saver turned the display and laid out all programs again. A turn while it shows does not end it (HandleScreenDeviceChangedL).
     BaseConstructL();
-#endif
 
     SetKeyEventFlags( CAknAppUiBase::EDisableSendKeyShort | CAknAppUiBase::EDisableSendKeyLong );
     
