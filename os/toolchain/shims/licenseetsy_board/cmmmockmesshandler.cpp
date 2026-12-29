@@ -1005,6 +1005,17 @@ private:
             else if ( txt.Length() == 0 )
                 iSmsSeen = EFalse;
             }
+        // the scripted network is a WCDMA one: said once, as a real modem does when it registers
+#ifdef PHE_LTSY
+        const TBool scripted = !iAt;
+#else
+        const TBool scripted = ETrue;
+#endif
+        if ( scripted && iBooted && PheRadioAccess() == KPheAccessUnknown )
+            {
+            PheDefineRadioAccess();
+            RProperty::Set( TUid::Uid( KPheRadioAccessCategory ), KPheRadioAccessKey, 2 );
+            }
         if ( RProperty::Get( KFmPropCat, KFmPropAct, num ) == KErrNone && num.Length() > 0 )
             {
             TInt act = KPheAccessUnknown;
