@@ -15,6 +15,9 @@
 // C:\private\10003b20\iconcache), wait until WSERV answers promptly again, and send it back. The foreground change
 // is the Menu key's own (TApaTask), so the launcher's own foreground/background handlers run exactly as for a user.
 //
+// Once per system version only: the drawn icons stay on the disk, so later starts find every one of them there. Showing the
+// grid again would save the first opening a few tenths of a second and put the menu in front of the user after every start.
+//
 // Log lines (serial, all "PH: [menuwarm]"): started, matrixmenu ready after N ms, icon cache files before/after,
 // warmed in N ms, done.
 #include <e32base.h>
@@ -75,9 +78,37 @@ static TInt CountFiles(RFs& aFs, const TDesC& aDir)
 	return n;
 	}
 
+// The version text of the system, and the one whose icons have been drawn already (as the installer's sidcache.ver)
+_LIT(KSwVersion, "Z:\\resource\\versions\\sw.txt");
+_LIT(KWarmedVersion, "warmed.ver");						// in the private folder on C:
+
+static void ReadText(RFs& aFs, const TDesC& aName, TDes8& aText)
+	{
+	RFile f;
+	aText.Zero();
+	if (f.Open(aFs, aName, EFileRead | EFileShareReadersOnly) != KErrNone)
+		return;
+	if (f.Read(aText) != KErrNone)
+		aText.Zero();
+	f.Close();
+	}
+
 static void DoWarmL()
 	{
 	RDebug::Printf("PH: [menuwarm] started");
+	RFs fs;
+	User::LeaveIfError(fs.Connect());
+	CleanupClosePushL(fs);
+	TBuf8<256> system, warmed;
+	fs.SetSessionToPrivate(EDriveC);
+	ReadText(fs, KSwVersion, system);
+	ReadText(fs, KWarmedVersion, warmed);
+	if (system.Length() && system == warmed && CountFiles(fs, KWsCache) > 0)
+		{
+		RDebug::Printf("PH: [menuwarm] the icons of this system version are drawn already");
+		CleanupStack::PopAndDestroy(&fs);
+		return;
+		}
 	const TInt t0 = TickMs();
 	// 1. matrixmenu constructed? (the property is defined as the last step of ConstructL)
 	TInt ready = EFalse;
@@ -94,6 +125,7 @@ static void DoWarmL()
 		if (RProperty::Get(KPheShellSelCategory, KPheShellSelKeyLauncherPid, launcher) == KErrNone && launcher)
 			{
 			RDebug::Printf("PH: [menuwarm] another shell runs (seen after %d ms) -- nothing to warm", TickMs() - t0);
+			CleanupStack::PopAndDestroy(&fs);
 			return;
 			}
 		User::After(500000);
@@ -101,15 +133,13 @@ static void DoWarmL()
 	if (!ready)
 		{
 		RDebug::Printf("PH: [menuwarm] matrixmenu did not become ready in %d ms -- nothing warmed", KReadyTimeoutMs);
+		CleanupStack::PopAndDestroy(&fs);
 		return;
 		}
 	RDebug::Printf("PH: [menuwarm] matrixmenu ready after %d ms", TickMs() - t0);
 	// 2. let the rest of boot finish
 	User::After(KSettleMs * 1000);
 
-	RFs fs;
-	User::LeaveIfError(fs.Connect());
-	CleanupClosePushL(fs);
 	const TInt wsBefore = CountFiles(fs, KWsCache);
 	const TInt mmBefore = CountFiles(fs, KMmCache);
 
@@ -189,6 +219,19 @@ static void DoWarmL()
 	RDebug::Printf("PH: [menuwarm] free RAM %d KB before, %d KB with the grid shown, %d KB after (matrixmenu stays resident either way)", freeBefore, freeShown, FreeKb());
 	RDebug::Printf("PH: [menuwarm] icons pre-warmed %d (new cache files %d; 0 new = every icon was already a disk hit)",
 		(wsAfter - wsBefore) + (mmAfter - mmBefore), (wsAfter - wsBefore) + (mmAfter - mmBefore));
+	// a grid that was taken away before it was whole is shown again at the next start
+	if (!lost && quiet >= KQuietProbes)
+		{
+		fs.CreatePrivatePath(EDriveC);
+		RFile f;
+		if (f.Replace(fs, KWarmedVersion, EFileWrite) == KErrNone)
+			{
+			const TInt r = f.Write(system);
+			f.Close();
+			if (r != KErrNone)
+				fs.Delete(KWarmedVersion);
+			}
+		}
 	CleanupStack::PopAndDestroy(2);
 	}
 
