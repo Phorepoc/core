@@ -570,6 +570,42 @@ void CWsClientWindow::SetAbsFromRel()
 	iAbs.Intersection(iParent->AbsRect());
 	}
 
+// OURS: a window has moved by iOffset. CScreenRedraw::Render() cuts what it draws to the display, and with change tracking (a render stage that keeps the
+// drawing of every window) nothing is drawn again for a move: the part of a window that was outside when it was drawn stayed empty after the window had
+// moved in. Such a window is drawn again.
+class TPhWalkMovedIn : public TWalkWindowTreeBase
+	{
+public:
+	TPhWalkMovedIn(const TPoint& aOffset) : iOffset(aOffset) {}
+	TBool DoIt(CWsWindow* aWin)
+		{
+		if (aWin->WinType() != EWinTypeClient || !static_cast<CWsClientWindow*>(aWin)->HasBeenDrawnToScreen())
+			return EFalse;
+		const TRect screen = aWin->RootWindow()->Abs();
+		const TRect now = aWin->FullRect();
+		TRect seen = now;
+		TRect before = now;
+		before.Move(-iOffset);
+		if (!seen.Intersects(screen))
+			return EFalse;
+		seen.Intersection(screen);
+		if (before.Intersects(screen))
+			{
+			before.Intersection(screen);
+			before.Move(iOffset);
+			if (before.Contains(seen.iTl) && before.iBr.iX >= seen.iBr.iX && before.iBr.iY >= seen.iBr.iY)
+				return EFalse;		// (nothing of it is new on the display)
+			}
+		TRegionFix<1> all(TRect(now.Size()));		// (in the coordinates of the window)
+		aWin->AddDirtyWindowRegion(all);
+		if (aWin->IsVisible())
+			aWin->Screen()->ScheduleWindow(aWin);
+		return EFalse;
+		}
+private:
+	const TPoint iOffset;
+	};
+
 void CWsClientWindow::SetExtentL(const TPoint *aPos,const TSize *aSize)
 	{
 	if (iParent==NULL)
@@ -646,6 +682,12 @@ void CWsClientWindow::SetExtentL(const TPoint *aPos,const TSize *aSize)
 			}
 		}	
 	
+	if (posChanged && Screen()->ChangeTracking())
+		{
+		TPhWalkMovedIn movedIn(offset);
+		WalkWindowTree(movedIn, EWalkChildren);
+		}
+
 	if (posChanged || sizeChanged)
 		{
 		iRedraw->ClipInvalidRegion(TRect(iRel.Size()));
