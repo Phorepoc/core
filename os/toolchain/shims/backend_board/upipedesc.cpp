@@ -138,31 +138,13 @@ TInt CPipeReadDesc::Poll(TUint aEvents)
 		{
 		return KErrNotSupported;
 		}
-	TInt sz = iHandle.Size();
-	if (sz == 0)
-		{
-		if(aEvents & EAnyException)
-      			{
-      			TBuf8<1> dummy;
-      			//returns the number of bytes read from the pipe if passed.
-      			sz = iHandle.Read(dummy,0);
-      			// if write end of pipe is closed return an exception.
-      			if (sz == KErrNotReady)
-        			{
-        			return EAnyException;
-        			}
-       		return 0;
-       		}
-		}
-	if (sz > 0)
-		{
-		if(aEvents & EReadyForReading)
-			{
-			// There is data in the pipe
-			return EReadyForReading;
-			}
-		return 0;
-		}
+	if (iHandle.Size() > 0)
+		return aEvents & EReadyForReading;
+	// Phorepoc: an empty pipe that nobody writes to any more is at its end. POSIX: that is "readable", read() returns 0 at once. It was reported as
+	// an exception only, so a program that waited for input alone never saw the end when the writer was done before the first select().
+	TBuf8<1> dummy;
+	if (iHandle.Read(dummy, 0) == KErrNotReady)
+		return aEvents & (EReadyForReading | EAnyException);
 	return 0;
 	}
 
@@ -195,7 +177,7 @@ TInt CPipeReadDesc::TweakReadyEvents(TInt errval)
         }
     else
         {
-        returnEvents |= EAnyException;
+        returnEvents |= EReadyForReading | EAnyException;	// Phorepoc: the end of the pipe, see Poll()
         }
     return returnEvents;
     }
@@ -315,27 +297,16 @@ TInt CPipeWriteDesc::Poll(TUint aEvents)
 		return KErrNotSupported;
 		}
 
-	if (iHandle.MaxSize() > iHandle.Size())
+	const TBool space = iHandle.MaxSize() > iHandle.Size();
+	// Phorepoc: a pipe that nobody reads any more is "writable" as well (write() fails at once with EPIPE), and one with a reader and space is
+	// writable also for a program that asks about exceptions in the same call
+	if (!space || (aEvents & EAnyException))
 		{
-		if(aEvents & EAnyException)
-      			{
-		      TBuf8<1> dummy;
-		      //to check if read end of a pipe is closed
-		      TInt sz = iHandle.Write(dummy,0);
-		      if (sz == KErrNotReady)
-		     		{
-		        	return EAnyException;
-		        	}
-      			return 0;
-			}
-		// There is space to write into the pipe
-		if(aEvents & EReadyForWriting)
-			{
-			return EReadyForWriting;
-			}
-		return 0;
+		TBuf8<1> dummy;
+		if (iHandle.Write(dummy, 0) == KErrNotReady)
+			return aEvents & (EReadyForWriting | EAnyException);
 		}
-	return 0;
+	return space ? aEvents & EReadyForWriting : 0;
 	}
 
 TInt CPipeWriteDesc::NotifyActivity(TUint aEvents, TRequestStatus& aRequest, TTimeIntervalMicroSeconds32 /*timeout = 0*/)
@@ -369,7 +340,7 @@ TInt CPipeWriteDesc::TweakReadyEvents(TInt errval)
         }
     else
         {
-        returnEvents |= EAnyException;
+        returnEvents |= EReadyForWriting | EAnyException;	// Phorepoc: no reader any more, see Poll()
         }
     return returnEvents;
     }
