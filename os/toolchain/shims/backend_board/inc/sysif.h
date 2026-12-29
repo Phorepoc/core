@@ -954,7 +954,13 @@ public:
 NONSHARABLE_STRUCT(__EPOC32_DIR) : public __EPOC32_WDIR
 	{
 public:
-	__EPOC32_DIR(){}
+	__EPOC32_DIR()
+		{
+		// Phorepoc: was never set. The file systems have no file numbers, but 0 means "deleted entry" to ported programs: scp left out every file
+		iCurrentNarrow.d_fileno = 1;
+		iCurrentNarrow.d_reclen = sizeof iCurrentNarrow;
+		iCurrentNarrow.d_type = DT_UNKNOWN;
+		}
 	~__EPOC32_DIR(){}
 
 	virtual TInt UpdateNarrow();

@@ -974,6 +974,8 @@ void CFileDesc::MapStat(struct stat& st, const TTime& aModTime, TUint& aAttr, co
 	 	{
 	 	st.st_mode = st.st_mode | S_IWUSR | S_IRUSR;
 	 	}
+	if (S_ISDIR(st.st_mode))		// Phorepoc: a folder can be entered, and its read-only mark does not keep files out of it
+		st.st_mode |= S_IRWXU;
 	    
     st.st_nlink = (S_IFLNK == st.st_mode) ? 2 : 1;
 	TTimeIntervalSeconds res;

@@ -429,6 +429,88 @@ static void FileFlags()
 	unlink(name);
 	}
 
+// select() on pipes: data, the end (the writer has closed: before the call and during it), a healthy and a broken way out
+static int PipeReady(int aFd, bool aWrite, bool aExcept)
+	{
+	fd_set s, x;
+	FD_ZERO(&s);
+	FD_ZERO(&x);
+	FD_SET(aFd, &s);
+	FD_SET(aFd, &x);
+	timeval t = { 2, 0 };
+	const int r = select(aFd + 1, aWrite ? NULL : &s, aWrite ? &s : NULL, aExcept ? &x : NULL, &t);
+	return r > 0 && FD_ISSET(aFd, &s) ? 1 : 0;
+	}
+
+static void* CloseLater(void* aFd)
+	{
+	usleep(300000);
+	close(*(int*)aFd);
+	return NULL;
+	}
+
+static void Pipes()
+	{
+	int p[2];
+	char b[8];
+	if (pipe(p) != 0)
+		{
+		SAY(false, "pipe: errno %d", errno);
+		return;
+		}
+	SAY(PipeReady(p[1], true, false) == 1 && PipeReady(p[1], true, true) == 1, "select: an empty pipe can be written to");
+	const int put = write(p[1], "abc", 3);
+	SAY(PipeReady(p[0], false, false) == 1, "select: %d bytes in a pipe can be read", put);
+	const int got = read(p[0], b, sizeof b);
+	pthread_t closer;
+	pthread_create(&closer, NULL, CloseLater, &p[1]);
+	int ready = PipeReady(p[0], false, false);
+	pthread_join(closer, NULL);
+	int end = ready ? read(p[0], b, sizeof b) : -1;
+	SAY(got == 3 && ready == 1 && end == 0, "select: the writer closes while we wait: %d, read %d", ready, end);
+	ready = PipeReady(p[0], false, false);
+	end = ready ? read(p[0], b, sizeof b) : -1;
+	SAY(ready == 1 && end == 0, "select: the writer had closed before: %d, read %d", ready, end);
+	close(p[0]);
+	if (pipe(p) == 0)
+		{
+		close(p[0]);
+		SAY(PipeReady(p[1], true, false) == 1, "select: a pipe without a reader");
+		close(p[1]);
+		}
+	}
+
+// a folder and its entries: the mode of stat() and fstat(), a file number that is not 0 (= deleted, for ported programs)
+static void Folders()
+	{
+	mkdir("C:/phelibctest.d", 0700);
+	close(open("C:/phelibctest.d/a b", O_CREAT | O_RDWR, 0600));
+	struct stat st, fst;
+	memset(&st, 0, sizeof st);
+	memset(&fst, 0, sizeof fst);
+	const int r = stat("C:/phelibctest.d", &st);
+	const int f = open("C:/phelibctest.d", O_RDONLY);
+	const int fr = f >= 0 ? fstat(f, &fst) : -1;
+	if (f >= 0)
+		close(f);
+	SAY(r == 0 && S_ISDIR(st.st_mode) && (st.st_mode & 0700) == 0700, "stat: a folder has the mode %o", (int)st.st_mode);
+	SAY(fr == 0 && S_ISDIR(fst.st_mode) && (fst.st_mode & 0700) == 0700, "fstat: a folder has the mode %o", (int)fst.st_mode);
+	int seen = 0, bad = 0;
+	DIR* d = opendir("C:/phelibctest.d");
+	for (struct dirent* e = d ? readdir(d) : NULL; e; e = readdir(d))
+		{
+		if (e->d_fileno == 0)
+			bad++;
+		if (strcmp(e->d_name, "a b") == 0)
+			seen++;
+		}
+	if (d)
+		closedir(d);
+	SAY(seen == 1 && bad == 0, "readdir: the file seen %d times, %d entries without a number", seen, bad);
+	unlink("C:/phelibctest.d/a b");
+	rmdir("C:/phelibctest.d");
+	}
+
 static void LocalFlags()
 	{
 	sockaddr_un at;
@@ -565,6 +647,8 @@ int main()
 	LongPaths();
 	Flags();
 	FileFlags();
+	Pipes();
+	Folders();
 	LocalFlags();
 	SystemV();
 	Names("::1", AF_INET6, "::1");
