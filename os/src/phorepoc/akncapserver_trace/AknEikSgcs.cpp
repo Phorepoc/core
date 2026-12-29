@@ -1482,8 +1482,22 @@ TBool CEikSgcServer::IsIdleForeground()
     return (idleTask.WgId() == ForegroundWgId());
     }
 
+// Phorepoc: a home screen that lists new messages and missed calls itself says so with the integer property 0x4E4F5445 ('NOTE') of its own
+// category (its application UID), value 1. The system's notes about them then stay away while it is in front.
+static TBool IdleShowsNotifications()
+    {
+    TVwsViewId idleView;
+    TInt own = 0;
+    return AknDef::GetPhoneIdleViewId( idleView ) == KErrNone
+        && RProperty::Get( idleView.iAppUid, 0x4E4F5445, own ) == KErrNone && own == 1;
+    }
+
 void CEikSgcServer::SetIdleState(TBool aFlag)
     {
+    if ( aFlag && IdleShowsNotifications() )
+        {
+        aFlag = EFalse;
+        }
 	//idle is changed to nonidle if taskswitcher is shown 
     if (aFlag && iAknCapAppServerAppUi->AlternateFS()
               && iAknCapAppServerAppUi->AlternateFS()->IsVisible())
