@@ -959,15 +959,6 @@ RDebug::Printf("PH: alf: CAlfAppUi::ConstructL L880 iData->iBridgeObj->AddNewScr
     iData->iBridgeObj->AddNewScreenFromWindowL(iData->iPlainWindow);
 RDebug::Printf("PH: alf: CAlfAppUi::ConstructL L881 iData->iEventAo = new (ELeave) CAlfEventBridge(*");
     iData->iEventAo = new (ELeave) CAlfEventBridge(*this, *iData->iBridgeObj->Display(0));
-    // OURS (2026-12-28): a turn of the screen is told by a message (EAlfSetScreenRotation), and one before this server runs is lost: the display
-    // stayed upright on a screen that was already turned. Ask for the present one.
-    {
-    CWsScreenDevice* sd = CHuiStatic::ScreenDevice();
-    TPixelsAndRotation now;
-    sd->GetScreenModeSizeAndRotation(sd->CurrentScreenMode(), now);
-    if (now.iRotation != CFbsBitGc::EGraphicsOrientationNormal)
-        iData->iBridge->AddData(EAlfBridgeSetScreenRotation, now.iRotation);
-    }
         
 RDebug::Printf("PH: alf: CAlfAppUi::ConstructL L883 RThread eventThread;");
     RThread eventThread;
@@ -993,6 +984,26 @@ RDebug::Printf("PH: alf: CAlfAppUi::ConstructL L898 TThreadId threadId;");
     TThreadId threadId;
 RDebug::Printf("PH: alf: CAlfAppUi::ConstructL L899 CAlfStreamerServer::LaunchServer(threadId, iData");
   	CAlfStreamerServer::LaunchServer(threadId, iData->iBridge);
+    // OURS: a turn of the screen is told by a message (EAlfSetScreenRotation), and one before this server runs is lost: the display stayed
+    // upright on a screen that was already turned. Ask for the present one, only now that the server takes messages (a turn between an earlier
+    // question and its start was lost as well), and tell it the same way (the bridge's queue has one writer, the server's thread). Once more when
+    // the screen turned meanwhile: the window server's own message may have come first.
+    {
+    CWsScreenDevice* sd = CHuiStatic::ScreenDevice();
+    TPixelsAndRotation now;
+    sd->GetScreenModeSizeAndRotation(sd->CurrentScreenMode(), now);
+    CFbsBitGc::TGraphicsOrientation told = CFbsBitGc::EGraphicsOrientationNormal;
+    RAlfBridgerClient client;
+    if (now.iRotation != told && client.Connect() == KErrNone)
+        {
+        while (now.iRotation != told && client.SendSynch(EAlfSetScreenRotation, TIpcArgs((TInt)now.iRotation)) == KErrNone)
+            {
+            told = now.iRotation;
+            sd->GetScreenModeSizeAndRotation(sd->CurrentScreenMode(), now);
+            }
+        client.Close();
+        }
+    }
     
     // Inform texture manager that env has been created.
 RDebug::Printf("PH: alf: CAlfAppUi::ConstructL L902 iData->iServer->TextureManager().HandleEnvCreate");
