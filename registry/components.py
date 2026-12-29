@@ -1779,7 +1779,9 @@ COMPONENTS = {
     **{k: dict(mmp="../symbian-rcl3/oss.FCL.sf.os.wlan/wlan_bearer/" + p, **kw) for k, p, kw in [
         ("wlmserverexe", "wlanengine/wlan_symbian/wlanengine_symbian_3.1/group/wlmserverexe.mmp", {}),
         ("wlmserver", "wlanengine/wlan_symbian/wlanengine_symbian_3.1/group/wlmserver.mmp", {}),
-        ("wlmserversrv", "wlanengine/wlan_symbian/wlanengine_symbian_3.1/group/wlmserversrv.mmp", {"defs": ["_DEBUG"]}),   # _DEBUG = the engine's DEBUG() RDebug traces (am_debug.h) while the stack is brought up
+        ("wlmserversrv", "wlanengine/wlan_symbian/wlanengine_symbian_3.1/group/wlmserversrv.mmp",
+         {"defs": ["_DEBUG"], "drop": ["core_operation_get_available_iaps.cpp"],
+          "extra": ["toolchain/shims/wlan_offer/core_operation_get_available_iaps.cpp"]}),   # _DEBUG = the engine's DEBUG() RDebug traces (am_debug.h) while the stack is brought up
         ("wlanscanlist", "wlanengine/wlan_symbian/wlanengine_symbian_3.1/group/wlanscanlist.mmp", {}),
         ("wlmplatform", "wlanengine/wlan_symbian/wlanengine_symbian_3.1/group/wlmplatform.mmp", {}),
         ("wlandevicesettings", "wlanengine/wlan_symbian/wlanengine_symbian_3.1/group/wlandevicesettings.mmp", {}),
