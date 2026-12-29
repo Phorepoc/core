@@ -24,13 +24,22 @@ static void Usage()
 	exit(2);
 	}
 
+// This device itself: no connection is needed for it
+static TBool IsHere(const char* aHost)
+	{
+	TBuf<256> name;
+	WideName(aHost, name);
+	TInetAddr a;
+	return name.CompareF(_L("localhost")) == 0 || (a.Input(name) == KErrNone && a.IsLoopback());
+	}
+
 // Resolves the name, or reads the address; the first address of the wanted kind
-static TInt Resolve(RSocketServ& aServ, const char* aHost, TBool aOnly4, TBool aOnly6, TInetAddr& aAddr)
+static TInt Resolve(RSocketServ& aServ, RConnection* aConnection, const char* aHost, TBool aOnly4, TBool aOnly6, TInetAddr& aAddr)
 	{
 	TBuf<256> name;
 	WideName(aHost, name);
 	RHostResolver res;
-	TInt r = res.Open(aServ, KAfInet, KProtocolInetUdp);
+	TInt r = aConnection ? res.Open(aServ, KAfInet, KProtocolInetUdp, *aConnection) : res.Open(aServ, KAfInet, KProtocolInetUdp);
 	if (r != KErrNone)
 		return r;
 	TNameEntry e;
@@ -128,9 +137,23 @@ int main(int argc, char** argv)
 
 	RSocketServ serv;
 	TInt r = serv.Connect();
+	// A name starts the default connection by being looked up. A plain address starts nothing: the stack then knows no way and refuses every request
+	RConnection connection;
+	const TBool here = IsHere(host);
+	if (r == KErrNone && !here)
+		{
+		r = connection.Open(serv);
+		if (r == KErrNone)
+			r = connection.Start();
+		if (r != KErrNone)
+			{
+			fprintf(stderr, "ping: no connection (error %d)\n", r);
+			return 2;
+			}
+		}
 	TInetAddr to;
 	if (r == KErrNone)
-		r = Resolve(serv, host, only4, only6, to);
+		r = Resolve(serv, here ? NULL : &connection, host, only4, only6, to);
 	if (r != KErrNone)
 		{
 		fprintf(stderr, "ping: %s: %s\n", host, NetError(r));
@@ -138,7 +161,8 @@ int main(int argc, char** argv)
 		}
 	const TBool v4 = IsV4(to);
 	RSocket s;
-	r = s.Open(serv, KAfInet, KSockDatagram, v4 ? KProtocolInetIcmp : KProtocolInet6Icmp);
+	const TUint protocol = v4 ? KProtocolInetIcmp : KProtocolInet6Icmp;
+	r = here ? s.Open(serv, KAfInet, KSockDatagram, protocol) : s.Open(serv, KAfInet, KSockDatagram, protocol, connection);
 	RTimer timer;
 	if (r == KErrNone)
 		r = timer.CreateLocal();
