@@ -495,7 +495,10 @@ static TInt RunShellL()
 	// a slow machine (an emulated guest) needs longer for the same boot, and the rule must not depend on how long it takes.
 	TRequestStatus st;
 	launcher.Logon(st);
-	if (!s3)
+	TInt sizeTries = 0;				// a start at the display's native size waits for the same event (phedevmenu.h key 19), with any shell
+	if (repo)
+		repo->Get(KPheDevKeyResolutionTries, sizeTries);
+	if (!s3 || sizeTries)
 		{
 		const TUid KPSUidStartup = {0x101F8766};
 		const TUint32 KPSGlobalSystemState = 0x41;
@@ -526,8 +529,11 @@ static TInt RunShellL()
 		state.Close();
 		if (confirmed)
 			{
-			SetRepoInt(repo, KPheDevKeyShellTries, 0);
-			RDebug::Printf("PH: [shellsel] shell confirmed good (the system reached its Normal state)");
+			if (!s3)
+				SetRepoInt(repo, KPheDevKeyShellTries, 0);
+			if (sizeTries)
+				SetRepoInt(repo, KPheDevKeyResolutionTries, 0);
+			RDebug::Printf("PH: [shellsel] shell confirmed good (the system reached its Normal state), native size starts %d", sizeTries);
 			}
 		if (st == KRequestPending)
 			User::WaitForRequest(st);

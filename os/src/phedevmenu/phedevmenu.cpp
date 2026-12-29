@@ -65,6 +65,17 @@ public:
 				(*SettingItemArray())[i]->SetHidden(ETrue);
 		HandleChangeInItemArrayOrVisibilityL();
 		}
+	// "Display resolution" only where the image carries both mode tables
+	void HideResolutionIfFixedL()
+		{
+		TInt now = 0;
+		if (RProperty::Get(KPheWservCategory, KPheWservResolutionKey, now) == KErrNone)
+			return;
+		for (TInt i = 0; i < SettingItemArray()->Count(); i++)
+			if ((*SettingItemArray())[i]->Identifier() == EPheItemResolution)
+				(*SettingItemArray())[i]->SetHidden(ETrue);
+		HandleChangeInItemArrayOrVisibilityL();
+		}
 	~CPheDevList() { PheShellsClose(iShells); }
 	// the UI shell item lists every shell there is (pheshells.h: built in + installed); the item's value is the index
 	void ListShellsL()
@@ -115,6 +126,7 @@ public:
 		iGpu = Get(KPheDevKeyGpu, KPheGpuOff);
 		iCompose = Get(KPheDevKeyCompose, KPheComposeOn);
 		i32 = Get(KPheDevKey32BitApps, KPhe32BitAuto);
+		iRes = Get(KPheDevKeyResolution, KPheResolutionScaled) == 1 ? 1 : 0;
 		RDebug::Printf("[phedevmenu] loaded: shell=%d cpshortcut=%d guard=%d renderer=%d antialias=%d gpu=%d compose=%d", iShell, iCp, iGuard, iRender, iAa, iGpu, iCompose);
 		}
 	CAknSettingItem* CreateSettingItemL(TInt aId)
@@ -128,14 +140,21 @@ public:
 		case EPheItemGpu:		return new (ELeave) CAknEnumeratedTextPopupSettingItem(aId, iGpu);
 		case EPheItemCompose:		return new (ELeave) CAknEnumeratedTextPopupSettingItem(aId, iCompose);
 		case EPheItem32BitApps:		return new (ELeave) CAknEnumeratedTextPopupSettingItem(aId, i32);
+		case EPheItemResolution:	return new (ELeave) CAknEnumeratedTextPopupSettingItem(aId, iRes);
 		case EPheItemGuardTimeout:	return new (ELeave) CAknIntegerEdwinSettingItem(aId, iGuard);
 			}
 		return NULL;
 		}
 	void EditItemL(TInt aIndex, TBool aFromMenu)
 		{
+		const TInt wasRes = iRes, wasRender = iRender;
 		CAknSettingItemList::EditItemL(aIndex, aFromMenu);
 		(*SettingItemArray())[aIndex]->StoreL();
+		// the native size needs the Alfred renderer (the window server refuses it with Classic): the choice made last decides
+		if (iRes != wasRes && iRes == 1)
+			iRender = KPheRendererAlfred;
+		else if (iRender != wasRender && iRender == KPheRendererClassic)
+			iRes = KPheResolutionScaled;
 		if (iGuard < KPheGuardMin) iGuard = KPheGuardMin;
 		if (iGuard > KPheGuardMax) iGuard = KPheGuardMax;
 		Save();
@@ -169,13 +188,18 @@ private:
 		TInt e7 = iRepo.Set(KPheDevKeyCompose, iCompose);
 		TInt e8 = iRepo.Set(KPheDevKey32BitApps, i32);
 		TInt e9 = RProperty::Set(KUidSystemCategory, KPheSop64ModeKey, i32);	// live: the next 32-bit process
+		TInt e10 = iRepo.Set(KPheDevKeyResolution, iRes);
+		if (e10 == KErrNotFound)		// a repository saved by an older image has no such key
+			e10 = iRepo.Create(KPheDevKeyResolution, iRes);
+		iRepo.Set(KPheDevKeyResolutionTries, 0);		// a new choice starts the count afresh (no such key = nothing counted yet)
+		RDebug::Printf("[phedevmenu] saved resolution=%d (%d)", iRes, e10);
 		RDebug::Printf("[phedevmenu] saved 32-bit apps=%d (%d, live %d)", i32, e8, e9);
 		RDebug::Printf("[phedevmenu] saved renderer=%d (%d) antialias=%d (%d) gpu=%d (%d) compose=%d (%d)", iRender, e4, iAa, e5, iGpu, e6, iCompose, e7);
 		RDebug::Printf("[phedevmenu] saved: shell=%d cpshortcut=%d guard=%d (%d %d %d)", iShell, iCp, iGuard, e1, e2, e3);
 		}
 	CRepository& iRepo;
 	RPheShells iShells;
-	TInt iShell, iCp, iGuard, iRender, iAa, iGpu, iCompose, i32;
+	TInt iShell, iCp, iGuard, iRender, iAa, iGpu, iCompose, i32, iRes;
 	};
 
 // the window-owning container; the list is a component control
@@ -201,6 +225,7 @@ public:
 		iList->HideRendererIfFixedL();
 		iList->HideShellIfFixedL();
 		iList->Hide32BitIfFixedL();
+		iList->HideResolutionIfFixedL();
 		SetRect(aRect);
 		ActivateL();
 		}

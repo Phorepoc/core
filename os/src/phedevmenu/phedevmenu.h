@@ -57,6 +57,15 @@ const TInt KPheComposeOn = 1;
 // property at boot (src/hwrm PowerStatePlugin).
 const TUint32 KPheDevKey32BitApps = 17;
 const TInt KPhe32BitAuto = 0;
+// key 18 "Display resolution": 0 = the screen is 360x640 and the display enlarges it (the default), 1 = the display's own size: a shell
+// made for it draws at that size, programs with fixed layouts are enlarged. Read by the window server when it starts. Shown only
+// when the image carries both mode tables (the window server's property below exists then).
+const TUint32 KPheDevKeyResolution = 18;
+const TInt KPheResolutionScaled = 0;
+// key 19: starts at the native size that did not reach the Normal state; the window server counts, pheshellsel clears, two = back to 0
+const TUint32 KPheDevKeyResolutionTries = 19;
+const TUid KPheWservCategory = { 0x10003B20 };
+const TInt KPheWservResolutionKey = 0x50484E31;
 const TInt KPheSop64CapsKey = 0xE7015A64;	// P&S, KUidSystemCategory: bit 0 native AArch32, bit 1 translation
 const TInt KPheSop64ModeKey = 0xE7015A65;	// P&S, KUidSystemCategory: the live mode
 const TInt KPheSop64CapNative = 1;

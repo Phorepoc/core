@@ -106,11 +106,26 @@ RESOURCE AVKON_SETTING_ITEM_LIST r_phedevmenu_items
 			},
 		AVKON_SETTING_ITEM
 			{
+			identifier = EPheItemResolution;
+			setting_page_resource = r_phedevmenu_res_page;
+			associated_resource = r_phedevmenu_res_texts;
+			name = "Display resolution";
+			},
+		AVKON_SETTING_ITEM
+			{
 			identifier = EPheItemGuardTimeout;
 			setting_page_resource = r_phedevmenu_guard_page;
 			name = "Boot guard timeout (s)";
 			}
 		};
+	}
+
+RESOURCE AVKON_SETTING_PAGE r_phedevmenu_res_page
+	{
+	label = "Display resolution";
+	hint_text = "2x: everything at 360x640, enlarged; fastest and most compatible. Native: a shell made for it uses every pixel. After a restart.";
+	type = EAknCtPopupSettingList;
+	editor_resource_id = r_phedevmenu_popup_list;
 	}
 
 RESOURCE AVKON_SETTING_PAGE r_phedevmenu_32bit_page
@@ -119,6 +134,30 @@ RESOURCE AVKON_SETTING_PAGE r_phedevmenu_32bit_page
 	hint_text = "How 32-bit ARM apps run. Native: on the CPU (AArch32). Translate: through the translator. Applies to apps started afterwards.";
 	type = EAknCtPopupSettingList;
 	editor_resource_id = r_phedevmenu_popup_list;
+	}
+
+RESOURCE AVKON_POPUP_SETTING_TEXTS r_phedevmenu_res_texts
+	{
+	setting_texts_resource = r_phedevmenu_res_values;
+	popped_up_texts_resource = r_phedevmenu_res_popup;
+	}
+
+RESOURCE ARRAY r_phedevmenu_res_values
+	{
+	items =
+		{
+		AVKON_ENUMERATED_TEXT { value = 0; text = "2x"; },
+		AVKON_ENUMERATED_TEXT { value = 1; text = "Native"; }
+		};
+	}
+
+RESOURCE ARRAY r_phedevmenu_res_popup
+	{
+	items =
+		{
+		LBUF { txt = "2x (fastest, most compatible)"; },
+		LBUF { txt = "Native"; }
+		};
 	}
 
 RESOURCE AVKON_POPUP_SETTING_TEXTS r_phedevmenu_32bit_texts
