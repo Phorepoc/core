@@ -64,8 +64,9 @@ int tcsetattr(int fd, int act, const struct termios* t)
 		return -1;
 		}
 	const int mode = (!(t->c_lflag & ICANON) ? 2 : (t->c_lflag & ECHO) ? 1 : 0) | ((t->c_oflag & OPOST) ? 0 : 0x10);
-	// the mode belongs to the stdin session (the one that reads keys); stdout/stderr share the terminal
-	setecho(0, (uint8_t)mode);
+	// the mode belongs to the session that reads the keys: that of stdin for the standard streams, unless stdin is a pipe or a file; else that of the
+	// descriptor itself (/dev/tty: a password asked for while stdin is a pipe must not be echoed)
+	setecho(fd > 2 || !is_tty(0) ? fd : 0, (uint8_t)mode);
 	if (fd >= 0 && fd < 3)
 		{
 		g_saved[fd] = *t;
