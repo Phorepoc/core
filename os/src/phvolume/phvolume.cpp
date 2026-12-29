@@ -32,6 +32,30 @@ const TInt KPSVolumeUpReleased = 3;
 _LIT_SECURITY_POLICY_PASS(KReadAnyone);
 _LIT_SECURITY_POLICY_C1(KWriteDeviceData, ECapabilityWriteDeviceData);
 
+// tells that the level has changed: a shell's volume bar sets the property as well, not only the keys
+class CLevelWatcher : public CActive
+	{
+public:
+	CLevelWatcher(RProperty& aLevel, TCallBack aChanged) : CActive(CActive::EPriorityStandard), iLevel(aLevel), iChanged(aChanged)
+		{
+		CActiveScheduler::Add(this);
+		Listen();
+		}
+	~CLevelWatcher()	{ Cancel(); }
+private:
+	void Listen()		{ iLevel.Subscribe(iStatus); SetActive(); }
+	void RunL()
+		{
+		if (iStatus.Int() != KErrNone)
+			return;
+		Listen();
+		iChanged.CallBack();
+		}
+	void DoCancel()		{ iLevel.Cancel(); }
+	RProperty& iLevel;
+	TCallBack iChanged;
+	};
+
 class CVolumeWatcher : public CActive
 	{
 public:
@@ -42,7 +66,7 @@ public:
 		w->ConstructL();
 		return w;
 		}
-	~CVolumeWatcher()	{ Cancel(); iKeys.Close(); iMaster.Close(); }
+	~CVolumeWatcher()	{ Cancel(); delete iLevelWatcher; iKeys.Close(); iMaster.Close(); }
 private:
 	CVolumeWatcher() : CActive(CActive::EPriorityStandard), iStep(KPhVolDefaultStep)
 		{
@@ -68,7 +92,20 @@ private:
 		// the key events (defined by KeyPublisherPlugin when SysAp loads it; Subscribe waits if that is not yet)
 		User::LeaveIfError(iKeys.Attach(KPSUidMediaKeysEventNotifier, KMediaKeysVolumeKeyEvent));
 		Listen();
+		iLevelWatcher = new (ELeave) CLevelWatcher(iMaster, TCallBack(LevelChanged, this));
 		RDebug::Printf("[phvolume] up, step %d", iStep);
+		}
+	static TInt LevelChanged(TAny* aSelf)
+		{
+		CVolumeWatcher* const self = static_cast<CVolumeWatcher*>(aSelf);
+		TInt step = 0;
+		if (self->iMaster.Get(step) == KErrNone && step != self->iStep && step >= 0 && step <= KPhVolMaxStep)
+			{
+			self->iStep = step;
+			self->SaveStep();
+			RDebug::Printf("[phvolume] set from outside -> step %d", step);
+			}
+		return 0;
 		}
 	// the last step lives in this exe's private directory on C:, so the volume survives a reboot as on a phone; the default
 	// (quiet) applies only when nothing valid is saved yet
@@ -157,6 +194,7 @@ private:
 private:
 	RProperty iKeys;
 	RProperty iMaster;
+	CLevelWatcher* iLevelWatcher = NULL;
 	TInt iStep;
 	};
 
