@@ -50,6 +50,35 @@
 #endif
 
 
+// OURS: a program that draws all the time (scrolling, a film, a game) uploads a picture of the same size for every frame. The image it goes into
+// was destroyed and created again each time: its memory (3.5 MB at 720x1280) went back to the kernel and came again, and was cleared, only to
+// be overwritten completely. UploadL puts the texture's old image aside here, and SegmentUploadL takes it when size and format are the same.
+// What is not taken is destroyed when UploadL ends. Only images that SegmentUploadL made itself are kept (KPhImageReusable).
+static const TInt KPhImageReusable = 0x40000000;	// in iInternalFlags
+static VGImage gPhKeptImage = VG_INVALID_HANDLE;
+
+static void PhDropKeptImage(TAny*)
+    {
+    if (gPhKeptImage != VG_INVALID_HANDLE)
+        {
+        vgDestroyImage(gPhKeptImage);
+        gPhKeptImage = VG_INVALID_HANDLE;
+        }
+    }
+
+static VGImage PhTakeKeptImage(VGImageFormat aFormat, const TSize& aSize)
+    {
+    const VGImage image = gPhKeptImage;
+    if (image == VG_INVALID_HANDLE || vgGetParameteri(image, VG_IMAGE_FORMAT) != (VGint)aFormat ||
+        vgGetParameteri(image, VG_IMAGE_WIDTH) != aSize.iWidth || vgGetParameteri(image, VG_IMAGE_HEIGHT) != aSize.iHeight)
+        {
+        PhDropKeptImage(NULL);		// before the new one is created: never two of them
+        return VG_INVALID_HANDLE;
+        }
+    gPhKeptImage = VG_INVALID_HANDLE;
+    return image;
+    }
+
 /**
  *  Bitmap color mode conversion.
  *
@@ -244,6 +273,13 @@ void CHuiVg10Texture::UploadL(const CFbsBitmap& aBitmap,
                               const CFbsBitmap* aMaskBitmap,
                               THuiTextureUploadFlags aTextureFlags)
     {
+    PhDropKeptImage(NULL);
+    if ((iInternalFlags & KPhImageReusable) && SegmentCount() == 1 && (VGImage)SegmentName(0) != VG_INVALID_HANDLE)
+        {
+        gPhKeptImage = (VGImage)SegmentName(0);		// OURS: see KPhImageReusable
+        SetSegmentName(0, (TUint)VG_INVALID_HANDLE);
+        }
+    CleanupStack::PushL(TCleanupItem(PhDropKeptImage, NULL));
     Reset(); // Must delete old content before calling SetupSegmentsL
     
     TBool invalidMaskSize = (aMaskBitmap && (aBitmap.SizeInPixels() != aMaskBitmap->SizeInPixels()));
@@ -257,6 +293,7 @@ void CHuiVg10Texture::UploadL(const CFbsBitmap& aBitmap,
     
     SetupSegmentsL(aBitmap.SizeInPixels(), aBitmap.SizeInPixels(), aTextureFlags);
     SegmentUploadL(0, aBitmap, maskBitmap, aTextureFlags);
+    CleanupStack::PopAndDestroy();		// PhDropKeptImage
     }
 
 void CHuiVg10Texture::UploadL(THuiTextureFormat aTextureFormat,
@@ -418,7 +455,9 @@ void CHuiVg10Texture::SegmentUploadL(TInt aSegment,
         }
 
     // Create the actual image
-    VGImage image = vgCreateImage(imageInternalFormat, textureSize.iWidth, textureSize.iHeight, qualityFlags);
+    VGImage image = PhTakeKeptImage(imageInternalFormat, textureSize);
+    if (image == VG_INVALID_HANDLE)
+        image = vgCreateImage(imageInternalFormat, textureSize.iWidth, textureSize.iHeight, qualityFlags);
 
     if (image == VG_INVALID_HANDLE)
         {
@@ -523,13 +562,13 @@ void CHuiVg10Texture::SegmentUploadL(TInt aSegment,
     SetSegmentName(0, (TUint)image);
     
     // The texture now has content.
-    iInternalFlags |= EFlagHasContent;
+    iInternalFlags |= EFlagHasContent | KPhImageReusable;
 
     if (hasAlpha)
         {
         iInternalFlags |= EFlagHasAlpha;
         }
-    
+
     // Keep the shadow in sync with the image contents
     if (IsShadowEnabled())
         {
@@ -866,7 +905,7 @@ void CHuiVg10Texture::ResetSegment(TInt aSegment)
     SetSegmentOffset(aSegment, TPoint(0, 0));
 
     // There is no content anymore
-    iInternalFlags &= ~(EFlagHasContent | EFlagHasAlpha);
+    iInternalFlags &= ~(EFlagHasContent | EFlagHasAlpha | KPhImageReusable);
     
     HUI_VG_INVARIANT();
     }
