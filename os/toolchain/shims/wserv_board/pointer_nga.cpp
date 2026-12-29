@@ -112,7 +112,7 @@ private:
 static CPhHold* gPhHold = NULL;
 static TBool gPhHoldTried = EFalse;
 
-extern const TRect* PhGroupPlace(const CWsWindowGroup* aGroup);	// GroupWin_nga.cpp
+extern TBool PhGroupIsWindow(const CWsWindowGroup* aGroup);	// GroupWin_nga.cpp
 extern TPoint PhPointInGroup(const CWsWindowGroup* aGroup, const TPoint& aPoint);	// ... too: a position on the display in an enlarged group
 
 // Phorepoc: the pointer filter a render stage may offer (core os/src/phecomp declares the same)
@@ -1215,7 +1215,7 @@ void TWsPointer::ProcessEvent(TWsEvent& aEvent, TBool aNatural)
 	if (aNatural && aEvent.Pointer()->iType == TPointerEvent::EButton1Down)
 		{
 		CWsWindowGroup* const phGroup = iCurrentWindow->WinGroup();
-		if (phGroup && PhGroupPlace(phGroup))
+		if (phGroup && PhGroupIsWindow(phGroup))
 			phGroup->SetOrdinalPosition(0);
 		}
 	if (aNatural)

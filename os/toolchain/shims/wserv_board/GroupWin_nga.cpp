@@ -68,6 +68,7 @@ struct TPhPlace
 	TRect iRect;
 	TRect iShown;
 	TPhZoom iZoom;
+	TBool iFitted;		// not placed by a window manager: a program with a smaller screen than the display, enlarged to it (PhAnnounceGroup)
 	};
 static RArray<TPhPlace>* PhPlaces = NULL;
 
@@ -84,6 +85,13 @@ const TRect* PhGroupPlace(const CWsWindowGroup* aGroup)
 	{
 	const TInt i = PhFindPlace(aGroup);
 	return i >= 0 ? &(*PhPlaces)[i].iRect : NULL;
+	}
+
+// a window manager gave the group its place
+TBool PhGroupIsWindow(const CWsWindowGroup* aGroup)
+	{
+	const TInt i = PhFindPlace(aGroup);
+	return i >= 0 && !(*PhPlaces)[i].iFitted;
 	}
 
 const TRect* PhGroupShown(const CWsWindowGroup* aGroup)
@@ -203,10 +211,10 @@ TInt PhSetClientScreen(CWsWindowGroup& aGroup, const TSize& aSize)
 	}
 
 // an empty rectangle = no place
-TInt PhPlaceGroup(CWsWindowGroup& aGroup, const TRect& aRect, TInt aScale)
+static TInt PhSetPlace(CWsWindowGroup& aGroup, const TRect& aRect, TInt aScale, TBool aFitted)
 	{
 	const TInt i = PhFindPlace(&aGroup);
-	if (i >= 0 ? (*PhPlaces)[i].iShown == aRect && (*PhPlaces)[i].iZoom.iScale == aScale : aRect.IsEmpty())
+	if (i >= 0 ? (*PhPlaces)[i].iShown == aRect && (*PhPlaces)[i].iZoom.iScale == aScale && (*PhPlaces)[i].iFitted == aFitted : aRect.IsEmpty())
 		return KErrNone;
 	MWsWindowTreeObserver* const observer = aGroup.Screen() ? aGroup.Screen()->WindowTreeObserver() : NULL;
 	MPhGroupZoom* const surfaces = observer ? static_cast<MPhGroupZoom*>(observer->ResolveObjectInterface(MPhGroupZoom::ETypeId)) : NULL;
@@ -217,6 +225,7 @@ TInt PhPlaceGroup(CWsWindowGroup& aGroup, const TRect& aRect, TInt aScale)
 	place.iGroup = &aGroup;
 	place.iRect = aRect;
 	place.iShown = aRect;
+	place.iFitted = aFitted;
 	place.iZoom.iAt = aRect.iTl;
 	place.iZoom.iScale = KPhZoomOne;
 	if (enlarge)
@@ -241,7 +250,6 @@ TInt PhPlaceGroup(CWsWindowGroup& aGroup, const TRect& aRect, TInt aScale)
 		if (err)
 			return err;
 		}
-	PhAnnounceGroup(aGroup.Screen(), &aGroup);		// not scaled to the screen while it has a place
 	// the render stage first: it moves the group as a whole, the windows inside keep their places in it
 	if (zoom && observer)
 		PhSendZoom(aGroup, place.iZoom, *observer);
@@ -251,6 +259,19 @@ TInt PhPlaceGroup(CWsWindowGroup& aGroup, const TRect& aRect, TInt aScale)
 		observer->NodeExtentChanged(aGroup, place.iRect);
 	PhMoveGroupWindows(aGroup);
 	return KErrNone;
+	}
+
+// the place a window manager gives a group; without one, the group is enlarged again if its program's screen is smaller than the display
+TInt PhPlaceGroup(CWsWindowGroup& aGroup, const TRect& aRect, TInt aScale)
+	{
+	const TInt err = PhSetPlace(aGroup, aRect, aScale, EFalse);
+	PhAnnounceGroup(aGroup.Screen(), &aGroup);
+	return err;
+	}
+
+TInt PhFitGroup(CWsWindowGroup& aGroup, const TRect& aRect, TInt aScale)
+	{
+	return PhSetPlace(aGroup, aRect, aScale, ETrue);
 	}
 
 CWsWindowGroup::CWsWindowGroup(CWsClient* aOwner, CScreen* aScreen) : CWsWindowBase(aOwner,WS_HANDLE_GROUP_WINDOW,aScreen)

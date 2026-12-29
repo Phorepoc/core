@@ -534,25 +534,14 @@ void TWindowServerEvent::SendScreenDeviceChangedEvents(CScreen* aScreen)
 	{
 	TSglQueIter<TEventRequestItem> iter(iScreenDeviceChangedQueue .Queue());
 	TEventRequestItem *qPtr;
-	TInt phNotified = 0, phSkipped = 0;
+	TInt phNotified = 0;
 	while((qPtr=iter++)!=NULL)
 		{
-		// R1: with per-client modes a window group hears of a mode change only when ITS mode is the one that is now
-		// current (the client that asked for it, and the legacy ones when the server returns to their mode): the others keep the layout they have
+		// (with per-client modes, wsini LEGACY_APPMODE, the display changes between its own modes only: it was turned, and every program is told)
 		if (PhResized)
 			{
 			if (qPtr->iWindow->WsOwner() != PhResized)
 				continue;
-			}
-		else if (PhLegacyAppMode() >= 0)
-			{
-			CWsWindowGroup* grp = const_cast<CWsWindowGroup*>(static_cast<const CWsWindowGroup*>(qPtr->iWindow));
-			DWsScreenDevice* dev = grp ? grp->Device() : NULL;
-			if (dev && dev->AppMode() != aScreen->ScreenSizeMode())
-				{
-				++phSkipped;
-				continue;
-				}
 			}
 		SendScreenDeviceChangedEvent(qPtr->iWindow);
 		++phNotified;
@@ -563,7 +552,7 @@ void TWindowServerEvent::SendScreenDeviceChangedEvents(CScreen* aScreen)
 		return;
 		}
 	if (PhLegacyAppMode() >= 0)
-		RDebug::Printf("PH: [clientmode] screen mode now %d: %d window groups told, %d (in their own mode) not", aScreen->ScreenSizeMode(), phNotified, phSkipped);
+		RDebug::Printf("PH: [clientmode] screen mode now %d: %d window groups told", aScreen->ScreenSizeMode(), phNotified);
 	if(CClick::IsHandler())
 		{
 		TClickMakerData clickMakerData;

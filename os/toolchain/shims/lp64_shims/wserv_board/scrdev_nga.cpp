@@ -48,6 +48,32 @@ TInt PhLegacyAppMode()
 	return legacy;
 	}
 
+// The screen modes from LEGACY_APPMODE on are the sizes that programs with fixed layouts know (360x640, 640x360); those before it are the display's own
+// size. The display always stays in one of its own: when a program sets one of the others, the display takes its own mode with the same rotation, and
+// the program is shown enlarged on it (PhAnnounceGroup).
+static TInt PhModeWithRotation(const CScreen& aScreen, TInt aFrom, TInt aTo, TInt aRotation)
+	{
+	for (TInt i = aFrom; i < aTo; ++i)
+		if (aScreen.IsValidScreenSizeMode(i) && aScreen.ScreenSizeModeData(i).iRotation == aRotation)
+			return i;
+	return aFrom;
+	}
+
+// the mode of the display for a mode that a program sets
+static TInt PhDisplayMode(const CScreen& aScreen, TInt aMode)
+	{
+	const TInt legacy = PhLegacyAppMode();
+	return legacy > 0 && aMode >= legacy ? PhModeWithRotation(aScreen, 0, legacy, aScreen.ScreenSizeModeData(aMode).iRotation) : aMode;
+	}
+
+// the current mode as a program sees it that is in the mode aAppMode
+static TInt PhProgramMode(const CScreen& aScreen, TInt aAppMode)
+	{
+	const TInt legacy = PhLegacyAppMode();
+	return legacy > 0 && aAppMode >= legacy ? PhModeWithRotation(aScreen, legacy, aScreen.NumScreenSizeModes(), aScreen.ScreenSizeModeData().iRotation)
+		: aScreen.ScreenSizeMode();
+	}
+
 // R2 / W3: per-group scale and placement. A group whose screen device (its app screen mode, R1) is smaller than the
 // screen is shown scaled: the integer scale that fits, centred. The window server announces it to the render stage (MPheGroupPlacement), which
 // draws the group that way (W4) and maps the pointer back (W5). With LEGACY_APPMODE unset every group is placed 1:1 and nothing is announced.
@@ -58,7 +84,8 @@ public:
 	virtual void GroupPlacement(TInt aGroupId, const TSize& aAppSize, TInt aScale, const TPoint& aOrigin) = 0;
 	};
 
-const TRect* PhGroupPlace(const CWsWindowGroup* aGroup);		// GroupWin_nga.cpp
+TBool PhGroupIsWindow(const CWsWindowGroup* aGroup);			// GroupWin_nga.cpp
+TInt PhFitGroup(CWsWindowGroup& aGroup, const TRect& aRect, TInt aScale);	// ... too: KErrNotSupported without ALFRED
 const TSize* PhClientScreen(const CWsClient* aClient);			// ... too
 void PhClientModeSet(const CWsClient* aClient);
 
@@ -70,19 +97,21 @@ void PhAnnounceGroup(CScreen* aScreen, CWsWindowGroup* aGroup)
 	if (!stage)
 		return;
 	MPheGroupPlacement* sink = static_cast<MPheGroupPlacement*>(stage->ResolveObjectInterface(MPheGroupPlacement::ETypeId));
-	if (!sink)
-		return;
 	const TSize app = aGroup->Device()->AppScreenSizeInPixels();
 	const TSize screen = aScreen->SizeInPixels();
 	TInt scale = 1;
 	TPoint origin(0, 0);
 	// (a group with a place of its own, phewgplace.h, is a window: it stands there at its own size)
-	if (!PhGroupPlace(aGroup) && app.iWidth > 0 && app.iHeight > 0 && app.iWidth <= screen.iWidth && app.iHeight <= screen.iHeight && app != screen)
+	const TBool window = PhGroupIsWindow(aGroup);
+	if (!window && app.iWidth > 0 && app.iHeight > 0 && app.iWidth <= screen.iWidth && app.iHeight <= screen.iHeight && app != screen)
 		{
 		scale = Min(screen.iWidth / app.iWidth, screen.iHeight / app.iHeight);
 		origin = TPoint((screen.iWidth - app.iWidth * scale) / 2, (screen.iHeight - app.iHeight * scale) / 2);
 		}
-	sink->GroupPlacement(aGroup->Identifier(), app, scale, origin);
+	if (sink)
+		sink->GroupPlacement(aGroup->Identifier(), app, scale, origin);
+	else if (!window)
+		PhFitGroup(*aGroup, scale > 1 ? TRect(origin, TSize(app.iWidth * scale, app.iHeight * scale)) : TRect(), scale << 16);
 	}
 
 void PhAnnounceGroups(CScreen* aScreen)
@@ -251,7 +280,7 @@ void DWsScreenDevice::CommandL(TInt aOpcode, const TAny *aCmdData)
 			SetReply(iScreen->NumScreenSizeModes());
 			break;
 		case EWsSdOpGetScreenMode:
-			SetReply(PhLegacyAppMode() >= 0 ? iAppMode : iScreen->ScreenSizeMode());
+			SetReply(PhProgramMode(*iScreen, iAppMode));
 			break;
 		case EWsSdOpSetScreenMode:
 			{
@@ -291,12 +320,12 @@ void DWsScreenDevice::CommandL(TInt aOpcode, const TAny *aCmdData)
 			break;
 		case EWsSdOpGetDefaultScreenSizeAndRotation:
 			iPhCompatNoShift=ETrue;
-			GetScreenSizeAndRotationCmd(iScreen->ScreenSizeMode());
+			GetScreenSizeAndRotationCmd(PhProgramMode(*iScreen, iAppMode));
 			iPhCompatNoShift=EFalse;
 			break;
 		case EWsSdOpGetDefaultScreenSizeAndRotation2:
 			iPhCompatNoShift=ETrue;
-			GetScreenSizeAndRotationCmd2(iScreen->ScreenSizeMode());
+			GetScreenSizeAndRotationCmd2(PhProgramMode(*iScreen, iAppMode));
 			iPhCompatNoShift=EFalse;
 			break;
 		case EWsSdOpGetScreenModeDisplayMode:
@@ -732,7 +761,7 @@ void DWsScreenDevice::SetScreenMode(TInt aMode)
 	{
 	if (!iScreen->IsValidScreenSizeMode(aMode))
 		OwnerPanic(EWservPanicScreenModeNumber);
-	iScreen->doSetScreenMode(aMode);
+	iScreen->doSetScreenMode(PhDisplayMode(*iScreen, aMode));
 	if (PhLegacyAppMode() >= 0)
 		{
 		SetAppScreenMode(aMode);						// the client that changed the mode sees the mode it asked for
@@ -769,7 +798,7 @@ TSize DWsScreenDevice::AppScreenSizeInTwips() const
 TBool DWsScreenDevice::ScreenDeviceValidState() const
 	{
 	WS_ASSERT_DEBUG(iScreen->IsValidScreenSizeMode(iScreen->ScreenSizeMode()), EWsPanicInvalidScreenSizeMode);
-	const TSizeMode& currentMode=iScreen->ScreenSizeModeData();
+	const TSizeMode& currentMode=iScreen->ScreenSizeModeData(PhProgramMode(*iScreen, iAppMode));
 	TBool state=ETrue;
 	
 	// In all enforcement modes scale should match, so check scale first
@@ -815,7 +844,7 @@ void DWsScreenDevice::ConstructL()
 				}
 		}
 	else if (legacy >= 0 && iScreen->IsValidScreenSizeMode(legacy))
-		modeNumber = legacy;						// a new client starts in the legacy mode, not in whatever mode the server is in now
+		modeNumber = PhProgramMode(*iScreen, legacy);	// a new client starts in the legacy mode, not in whatever mode the server is in now
 	const TSizeMode& mode=iScreen->ScreenSizeModeData(modeNumber);
 	TInt flags = iScreen->ModeFlagsL(modeNumber);
 	if (flags & MWsScreenConfigList::EDynamic)
@@ -865,7 +894,7 @@ void DWsScreenDevice::SetScreenSizeAndRotation(const TPixelsAndRotation &aSar)
 
 void DWsScreenDevice::GetCurrentScreenModeAttributes()
 	{
-	TSizeMode aModeData=iScreen->ScreenSizeModeData();
+	TSizeMode aModeData=iScreen->ScreenSizeModeData(PhProgramMode(*iScreen, iAppMode));
 	CWsClient::ReplyBuf(&aModeData,sizeof(aModeData));
 	}
 
