@@ -811,7 +811,18 @@ namespace
 			{
 			_LIT(KSw, "libEGL_sw.dll");
 			PH_VGT("loading libEGL_sw.dll (thread %d)", (int)RThread().Id().Id());
-			const TInt r = lib.Load(KSw);
+			// a handle of the process: RLibrary::Load gives the loading thread's, and a Lookup through it from another thread (the composer asks for
+			// eglGetError) is KERN-EXEC 0
+			RLibrary own;
+			const TInt r = own.Load(KSw);
+			if (r == KErrNone)
+				{
+				lib = own;
+				if (lib.Duplicate(RThread(), EOwnerProcess) == KErrNone)
+					own.Close();
+				else
+					lib = own;
+				}
 			RDebug::Printf("[libEGL] OpenVG: libEGL_sw.dll %s (r=%d)", r == KErrNone ? "loaded" : "NOT loaded", r);
 			__e32_atomic_store_ord32((TUint32*)&state, r == KErrNone ? 2 : 3);
 			}
