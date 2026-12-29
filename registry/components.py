@@ -561,7 +561,8 @@ COMPONENTS = {
     "sysagt2cli": dict(mmp="oss.FCL.sf.os.ossrv/genericservices/systemagent/group/SysAgt2Cli.mmp"),
     "cenrepnotifhandler": dict(mmp="oss.FCL.sf.os.persistentdata/persistentstorage/centralrepository/cenrepnotifierhandler/group/cenrepnotifhandler.mmp"),
     "akncapserverclient": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.classicui/uifw/AknGlobalUI/AknCapServer/group/AknCapServerClient.mmp"),
-    "aknnotify": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.classicui/uifw/AvKon/notifsrc/aknNotify.mmp"),
+    "aknnotify": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.classicui/uifw/AvKon/notifsrc/aknNotify.mmp",
+                      drop=["AknSignalNotify.cpp"], extra=["src/phorepoc/avkon_lte/aknsignalnotify_ph.cpp"]),   # accepts the LTE states
     # OURS copy of AknIconSrvUtils.cpp: the installed-app icon margin is the system set's ~8%, not 12% (the same change in
     # our SvgtFbsRasterizer.cpp for vector icons) -- installed and built-in app icons draw at one size
     "aknicon": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.uiresources/uigraphics/AknIcon/group/AknIcon.mmp",
@@ -620,11 +621,16 @@ COMPONENTS = {
     # panics 'PhSrvStartUp' -- run the emergency-call detector with a null CPhCltEmergencyCall
     # avkonu_later.def: the exports a later S60 release added after the RCL_3 .def's 4604 (CAknTasHook's performance markers, AknTasTimestamp.cpp)
     "avkon": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.classicui/uifw/AvKon/group/avkon.mmp",
-                  drop=["aknecs.cpp", "AknAppUi.cpp", "AknAdaptiveSearchGrid.cpp", "AknDef.cpp", "akndiscreetpopupcontrol.cpp", "AknSkinnableClockFace.cpp", "AknSmileyUtils.cpp"],
+                  drop=["aknecs.cpp", "AknAppUi.cpp", "AknAdaptiveSearchGrid.cpp", "AknDef.cpp", "akndiscreetpopupcontrol.cpp", "AknSkinnableClockFace.cpp", "AknSmileyUtils.cpp",
+                        "AknSignalIcon.cpp", "aknsignal.cpp", "aknsignaldataobserver.cpp", "aknindicatorpopupcontent.cpp"],
                   extra=["toolchain/shims/stems/AknEcs.cpp", "src/phorepoc/avkon_trace/AknAppUi.cpp", "src/phorepoc/avkon_layout/AknAdaptiveSearchGrid.cpp",
                          "src/phorepoc/avkon_later/AknTasTimestamp.cpp", "toolchain/shims/avkon_idle/AknDef.cpp",
                          "src/phorepoc/avkon_fix/akndiscreetpopupcontrol.cpp", "src/phorepoc/avkon_fix/aknlistsinst.cpp", "src/phorepoc/avkon_fix/AknSkinnableClockFace.cpp",
-                         "src/phorepoc/avkon_fix/AknSmileyUtils.cpp"],
+                         "src/phorepoc/avkon_fix/AknSmileyUtils.cpp",
+                         # the signal pane with a state for LTE (4G)
+                         "src/phorepoc/avkon_lte/AknSignalIcon.cpp", "src/phorepoc/avkon_lte/aknsignal_ph.cpp",
+                         "src/phorepoc/avkon_lte/aknsignaldataobserver_ph.cpp", "src/phorepoc/avkon_lte/aknindicatorpopupcontent_ph.cpp"],
+                  rom_data=["resource\\apps\\phesignal.mif=" + os.path.join(OS_ROOT, "src/phorepoc/avkon_lte/data/phesignal.mif")],
                   **{"def": extended_def("symbian-rcl3/oss.FCL.sf.mw.classicui/uifw/AvKon/EABI/AVKONU.DEF",
                                          "src/phorepoc/avkon_later/eabi/avkonu_later.def", "avkonu.def")},
                   import_typeinfo=True),   # the AppUi typeinfo chain: CEikAppUi's real typeinfo from eikcore (see eikcore)

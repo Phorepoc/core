@@ -25,6 +25,7 @@
 #include <d32comm.h>
 #include <etelmm.h>
 #include "pheltsy_data.h"
+#include "../../../src/phorepoc/inc/ph_radio_access.h"
 
 struct TPheNet
 	{
@@ -35,6 +36,7 @@ struct TPheNet
 	TBuf<4> iMnc;
 	TBuf<32> iName;
 	TBuf<32> iSpn;							// AT+QSPN <spn> (e.g. "giffgaff" on O2-UK)
+	TInt iAct;								// radio access technology, <AcT> of 27.007 or a KPheAccess... value (ph_radio_access.h)
 	TInt iLac, iCellId;
 	TInt iBars;								// 0..7 (the Avkon signal pane's scale, as the fake modem)
 	TInt iRssiDbm;							// 0 = unknown
@@ -241,6 +243,7 @@ private:
 		iNet.iReg = RMobilePhone::ERegistrationUnknown;
 		iNet.iMode = RMobilePhone::ENetworkModeUnknown;
 		iNet.iAccess = RMobilePhone::ENetworkAccessUnknown;
+		iNet.iAct = KPheAccessUnknown;
 		CActiveScheduler::Add(this);
 		TInt r = User::LoadLogicalDevice(_L("ECOMM"));
 		// unit 3 = the modem UART's PDD: opening it powers the EG25-G (and holds the power, the STATUS line and the call
@@ -1048,8 +1051,31 @@ private:
 			{
 			iNet.iReg = reg;
 			RDebug::Printf("[pheltsy] registration -> %d", (TInt)reg);
+			iNextPoll = iTicks;						// operator and technology again now, not at the next round
 			iObs.PheRegChanged();
 			}
+		}
+	// The radio access technology: published as it is (the network sign follows it), and as the nearest value for the telephony
+	// interfaces, which end at 3G. +COPS alone decides: the three registration domains may name different ones during a call.
+	void SetAct(TInt aAct)
+		{
+		if (aAct == iNet.iAct)
+			return;
+		iNet.iAct = aAct;
+		RMobilePhone::TMobilePhoneNetworkMode mode = RMobilePhone::ENetworkModeUnknown;
+		RMobilePhone::TMobilePhoneNetworkAccess acc = RMobilePhone::ENetworkAccessUnknown;
+		switch (PheAccessClass(aAct))
+			{
+			case EPheAccessGsm: case EPheAccessEdge:
+				mode = RMobilePhone::ENetworkModeGsm; acc = RMobilePhone::ENetworkAccessGsm; break;
+			case EPheAccessUmts: case EPheAccessHspa: case EPheAccessLte:
+				mode = RMobilePhone::ENetworkModeWcdma; acc = RMobilePhone::ENetworkAccessUtran; break;
+			default: break;
+			}
+		if (mode != iNet.iMode) { iNet.iMode = mode; iNet.iAccess = acc; iNetDirty = ETrue; }
+		PheDefineRadioAccess();
+		const TInt r = RProperty::Set(TUid::Uid(KPheRadioAccessCategory), KPheRadioAccessKey, aAct);
+		RDebug::Printf("[pheltsy] radio access technology %d: %d", aAct, r);
 		}
 	// +COPS: <mode>[,<format>,<oper>[,<AcT>]]
 	void ParseCops(const TDesC8& aArgs)
@@ -1063,6 +1089,8 @@ private:
 				iNet.iName.Zero(); iNet.iMcc.Zero(); iNet.iMnc.Zero();
 				iNetDirty = ETrue;
 				}
+			if (n >= 1)
+				SetAct(KPheAccessNoService);
 			return;
 			}
 		const TInt fmt = Num(f[1]);
@@ -1080,18 +1108,7 @@ private:
 			if (name != iNet.iName) { iNet.iName = name; iNetDirty = ETrue; }
 			}
 		if (n >= 4)
-			{
-			RMobilePhone::TMobilePhoneNetworkMode mode = RMobilePhone::ENetworkModeUnknown;
-			RMobilePhone::TMobilePhoneNetworkAccess acc = RMobilePhone::ENetworkAccessUnknown;
-			switch (Num(f[3]))
-				{
-				case 0: case 1: case 3: mode = RMobilePhone::ENetworkModeGsm; acc = RMobilePhone::ENetworkAccessGsm; break;
-				case 2: case 4: case 5: case 6: mode = RMobilePhone::ENetworkModeWcdma; acc = RMobilePhone::ENetworkAccessUtran; break;
-				case 7: mode = RMobilePhone::ENetworkModeWcdma; acc = RMobilePhone::ENetworkAccessUtran; break;	// LTE: no 2010 enum; shown as 3G
-				default: break;
-				}
-			if (mode != iNet.iMode) { iNet.iMode = mode; iNet.iAccess = acc; iNetDirty = ETrue; }
-			}
+			SetAct(Num(f[3]));
 		}
 	// +CSQ: <rssi>,<ber>  (rssi 0..31 = -113..-51 dBm, 99 = unknown)
 	void ParseCsq(const TDesC8& aArgs)

@@ -352,6 +352,15 @@ TInt E32Main()
 		TPtrC rest = cmd.Mid(stim + 5);
 		TBool ring = rest.Left(4).Compare(_L("ring")) == 0;
 		TBool sms = rest.Left(3).Compare(_L("sms")) == 0;
+		if (rest.Left(3).Compare(_L("act")) == 0)
+			{
+			// "stim act 7": the simulated modem moves to LTE (<AcT> of 3GPP TS 27.007; -2 = no service)
+			RProperty::Define(KStimCat, 3, RProperty::EText, TSecurityPolicy(TSecurityPolicy::EAlwaysPass), TSecurityPolicy(TSecurityPolicy::EAlwaysPass));
+			const TInt r = RProperty::Set(KStimCat, 3, rest.Mid(4).Left(8));
+			RDebug::Printf("[phetelprobe] radio access technology asked: %d", r);
+			delete cleanup;
+			return KErrNone;
+			}
 		TPtrC arg = rest.Mid(ring ? 5 : 4);
 		RDebug::Print(_L("[phetelprobe] stimulus: %S '%S'"), ring ? &_L("ring") : &_L("sms"), &arg);
 		User::After(35 * 1000000);

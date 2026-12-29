@@ -32,6 +32,7 @@
 #include <ctsy/serviceapi/cmmgsmphonestorageutility.h>   // CStorageInfoData, CPhoneBookStoreEntry
 #include <e32property.h>
 #include <e32debug.h>
+#include "../../../src/phorepoc/inc/ph_radio_access.h"
 #ifdef PHE_LTSY
 #include "pheltsy_at.h"   // modem rung M2: the AT engine (PHELTSY=1 builds only)
 #endif
@@ -67,6 +68,7 @@ const TInt KFmSignalRssi = -67;
 const TUid KFmPropCat = { 0xE7015730 };
 const TUint KFmPropRing = 1;
 const TUint KFmPropSms = 2;
+const TUint KFmPropAct = 3;      // radio access technology, <AcT> of 27.007 as text ("" = nothing asked)
 
 enum TFmEvent
     {
@@ -1002,6 +1004,16 @@ private:
                 }
             else if ( txt.Length() == 0 )
                 iSmsSeen = EFalse;
+            }
+        if ( RProperty::Get( KFmPropCat, KFmPropAct, num ) == KErrNone && num.Length() > 0 )
+            {
+            TInt act = KPheAccessUnknown;
+            if ( TLex( num ).Val( act ) == KErrNone && act != PheRadioAccess() )
+                {
+                PheDefineRadioAccess();
+                const TInt r = RProperty::Set( TUid::Uid( KPheRadioAccessCategory ), KPheRadioAccessKey, act );
+                RDebug::Printf( "[fakemodem] radio access technology %d: %d", act, r );
+                }
             }
         }
     void DoTick()

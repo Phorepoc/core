@@ -125,6 +125,9 @@
 #include <ir_sock.h> // KIrdaPropertyCategory // KIrdaStatus
 
 #include <NetworkHandlingDomainPSKeys.h>
+#include "../../../src/phorepoc/inc/ph_radio_access.h"
+#include "../../../src/phorepoc/avkon_lte/ph_lte_signal.h"
+#include "SysApSubscriber.h"
 
 // POC launching
 #include <AiwServiceHandler.h>
@@ -319,6 +322,32 @@ CSysApAppUi::CSysApAppUi() :
     }
 
 // ----------------------------------------------------------------------------
+// Phorepoc: draws the network sign again when the modem moves to another radio access technology. Between 3G and LTE the network
+// mode of the telephony services stays the same, so nothing else would tell. Owned by the control environment.
+// ----------------------------------------------------------------------------
+class CPheRadioAccessWatcher : public CCoeStatic, public MSysApPropertyResponder
+    {
+public:
+    static void CreateL( CSysApAppUi& aAppUi )
+        {
+        CPheRadioAccessWatcher* self = new ( ELeave ) CPheRadioAccessWatcher( aAppUi );   // CCoeEnv owns it from here on
+        PheDefineRadioAccess();
+        self->iSubscriber = CSysApSubscriber::NewL( *self, TUid::Uid( KPheRadioAccessCategory ), KPheRadioAccessKey );
+        self->iSubscriber->Subscribe();
+        }
+    ~CPheRadioAccessWatcher() { delete iSubscriber; }
+    void HandlePropertyChangedL( const TUid& /*aCategory*/, const TUint /*aKey*/ )
+        {
+        RDebug::Printf( "[sysap] radio access technology %d", PheRadioAccess() );
+        iAppUi.SetSignalIndicatorL();
+        }
+private:
+    CPheRadioAccessWatcher( CSysApAppUi& aAppUi ) : CCoeStatic( TUid::Uid( 0x100058F3 ) ), iAppUi( aAppUi ) {}
+    CSysApAppUi& iAppUi;
+    CSysApSubscriber* iSubscriber;
+    };
+
+// ----------------------------------------------------------------------------
 // CSysApAppUi::ConstructL()
 // ----------------------------------------------------------------------------
 
@@ -382,6 +411,7 @@ void CSysApAppUi::ConstructL()
 
     TRACES( RDebug::Print( _L("CSysApAppUi::ConstructL: trying CSysApPubSubObserver::NewL()") ) );
     iSysApPubSubObserver = CSysApPubSubObserver::NewL( *this );
+    CPheRadioAccessWatcher::CreateL( *this );
     RProperty::Define( KPSUidCoreApplicationUIs, KCoreAppUIsPoCIndicator, RProperty::EInt, KAlwaysPassPolicy, KWriteDeviceDataPolicy );
     RProperty::Set( KPSUidCoreApplicationUIs, KCoreAppUIsPoCIndicator, ECoreAppUIsPocIndicatorUninitialized );
     RProperty::Define( KPSUidCoreApplicationUIs, KCoreAppUIsPoCMissedIndicator, RProperty::EInt, KAlwaysPassPolicy, KWriteDeviceDataPolicy );
@@ -2081,11 +2111,19 @@ void CSysApAppUi::SetSignalIndicatorL()
         networkMode = ESysApGSM;
         }
 
+    // Phorepoc: what the modem itself reports decides, where it reports it
+    const TInt act = PheRadioAccess();
+    const TPheAccessClass access = PheAccessClass( act );
+    if ( access != EPheAccessNone )
+        {
+        networkMode = ( access == EPheAccessGsm || access == EPheAccessEdge ) ? ESysApGSM : ESysApWCDMA;
+        }
+
     TRACES( RDebug::Print( _L("CSysApAppUi::SetSignalIndicatorL: networkMode = %d" ), networkMode ) );
 
-    if( iSysApOfflineModeController->OfflineModeActive() && !iEmergencyCallActive )
+    if( ( iSysApOfflineModeController->OfflineModeActive() && !iEmergencyCallActive ) || act == KPheAccessNoService )
         {
-        // The device is in Offline Mode
+        // The device is in Offline Mode, or without a network
         if ( iSysApFeatureManager->Supported( KSysApFeatureIdGprs_G_Icon ) )
             {
             iSignalNotify->SetGprsStateL( EAknSignalGprsIndicatorOff );
@@ -2130,7 +2168,8 @@ void CSysApAppUi::SetSignalIndicatorGsmL()
 		bearerValue = iSysApConnectionMonitorObserver->GetBearerValue();
 		}
 
-	if(bearerValue == EBearerEdgeGPRS)
+	const TPheAccessClass access = PheAccessClass( PheRadioAccess() );
+	if( access == EPheAccessEdge || ( access == EPheAccessNone && bearerValue == EBearerEdgeGPRS ) )
 		{
 		TInt egprsStatus = StateOfProperty( KUidSystemCategory, KPSUidGprsStatusValue );
 	    TRACES( RDebug::Print( _L("CSysApAppUi::SetSignalIndicatorGsmL gprsStatus: %d" ), egprsStatus ) );
@@ -2346,6 +2385,20 @@ void CSysApAppUi::SetSignalIndicatorWcdmaL()
         }
     
     TBool isHsdpaBearer = iSysApEtelConnector->IsBearerHsdpa();
+
+    // Phorepoc: 4G, 3.5G or 3G as the modem reports it
+    const TPheAccessClass access = PheAccessClass( PheRadioAccess() );
+    if ( access == EPheAccessLte )
+        {
+        iSignalNotify->SetWcdmaStateL( EAknSignalWcdmaIndicatorOff );
+        iSignalNotify->SetHsdpaStateL( signalHsdpaIndicatorState - EAknSignalHsdpaIndicatorOff + EPheSignalLteIndicatorOff );
+        return;
+        }
+    if ( access != EPheAccessNone )
+        {
+        isHsdpaBearer = access == EPheAccessHspa;
+        showHsdpaAvailable = EFalse;
+        }
     
     TRACES( RDebug::Print( _L("CSysApAppUi::SetSignalIndicatorWcdmaL: isHdpaBearer=%d, showHsdpaAvailable=%d" ),
             isHsdpaBearer, showHsdpaAvailable ) );
