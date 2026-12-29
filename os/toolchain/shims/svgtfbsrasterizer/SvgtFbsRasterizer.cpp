@@ -424,6 +424,24 @@ void CSvgtFbsRasterizer::RenderBitmapL(CSvgtRegisteredBitmap& aPixMap, CFbsBitma
 #endif
         CleanupStack::PopAndDestroy( 2 ); // dev, gc
         }
+    // OURS: the unused byte of a pixel in 16 million colours is 255, as BITGDI writes it. The surface leaves 0 there, and a window with
+    // transparency that such an icon is drawn into became transparent at that place
+    if ( aPixMap.DisplayMode() == EColor16MU )
+        {
+        const TSize size = aPixMap.SizeInPixels();
+        const TInt stride = aPixMap.DataStride();
+        aPixMap.BeginDataAccess();
+        TUint8* row = reinterpret_cast<TUint8*>( aPixMap.DataAddress() );
+        for ( TInt y = 0; y < size.iHeight; ++y, row += stride )
+            {
+            TUint32* pixel = reinterpret_cast<TUint32*>( row );
+            for ( TInt x = 0; x < size.iWidth; ++x )
+                {
+                pixel[x] |= 0xFF000000;
+                }
+            }
+        aPixMap.EndDataAccess();
+        }
     }
 
 void CSvgtFbsRasterizer::RenderMaskL(CSvgtRegisteredBitmap& aPixMap, CFbsBitmap * aMask, 
@@ -1010,7 +1028,7 @@ void CSvgtFbsRasterizer::ClearAlphaCache()
 // checksummed (header and payload); a mismatch deletes it. Total bounded at KDiskMaxBytes, oldest (by use) evicted first.
 // C: has FileCacheWrite ON, so the create+write costs a memcpy; the real flush happens in the background.
 static const TUint32 KDiskMagic = 0x43494850u;      // 'PHIC'
-static const TUint32 KDiskVersion = 4;              // bump when the pixel pipeline / file layout changes (4: 16 samples a pixel again; 3: icons drawn in the ALFRED server's context; 2: the LP64 estlib floor fix)
+static const TUint32 KDiskVersion = 5;              // bump when the pixel pipeline / file layout changes (5: the unused byte of a pixel is 255; 4: 16 samples a pixel again; 3: icons drawn in the ALFRED server's context; 2: the LP64 estlib floor fix)
 static const TInt KDiskMaxBytes = 4 * 1024 * 1024;
 static const TInt KDiskMaxFile = 256 * 1024;
 static const TInt KDiskHdrWords = 12;
