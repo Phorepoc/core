@@ -228,6 +228,86 @@ static TInt PhDoRestart( TAny* aAppUi )
     return KErrNone;
     }
 
+// PHOREPOC: a home screen can show the power menu itself. It says so by defining the integer property 'POWR' in its own category (its
+// application UID). SysAp sets it to EAsked; the home screen sets it to EShown and then to its answer. A home screen that never answered
+// the last question gets no second one: the stock menu comes.
+class CPhHomePowerMenu : public CActive
+    {
+public:
+    // ETrue: the home screen shows the menu
+    static TBool Ask( CSysApAppUi& aUi )
+        {
+        TVwsViewId idle;
+        TInt state = ENone;
+        if ( AknDef::GetPhoneIdleViewId( idle ) != KErrNone || RProperty::Get( idle.iAppUid, KKey, state ) != KErrNone || state == EAsked )
+            {
+            return EFalse;
+            }
+        if ( state == EShown )
+            {
+            return ETrue;
+            }
+        if ( !iSelf )
+            {
+            iSelf = new CPhHomePowerMenu( aUi );
+            }
+        return iSelf && iSelf->Listen( idle.iAppUid ) && RProperty::Set( idle.iAppUid, KKey, EAsked ) == KErrNone;
+        }
+
+private:
+    enum { KKey = 0x504F5752 };
+    enum TState { ENone, EAsked, EShown, ESwitchOff, ERestart };
+
+    CPhHomePowerMenu( CSysApAppUi& aUi ) : CActive( EPriorityStandard ), iUi( aUi )
+        {
+        CActiveScheduler::Add( this );
+        }
+    TBool Listen( TUid aHome )
+        {
+        Cancel();
+        iAnswer.Close();
+        if ( iAnswer.Attach( aHome, KKey ) != KErrNone )
+            {
+            return EFalse;
+            }
+        iAnswer.Subscribe( iStatus );
+        SetActive();
+        return ETrue;
+        }
+    void RunL()
+        {
+        TInt state = ENone;
+        if ( iStatus.Int() != KErrNone )
+            {
+            return;
+            }
+        iAnswer.Subscribe( iStatus );
+        SetActive();
+        if ( iAnswer.Get( state ) == KErrNone && ( state == ESwitchOff || state == ERestart ) )
+            {
+            Cancel();
+            iAnswer.Set( ENone );
+            if ( state == ERestart )
+                {
+                PhDoRestart( &iUi );
+                }
+            else
+                {
+                iUi.DoShutdownL( EFalse, 0 );
+                }
+            }
+        }
+    void DoCancel()
+        {
+        iAnswer.Cancel();
+        }
+
+    static CPhHomePowerMenu* iSelf;     // lives as long as SysAp
+    CSysApAppUi& iUi;
+    RProperty iAnswer;
+    };
+CPhHomePowerMenu* CPhHomePowerMenu::iSelf = NULL;
+
 // CONSTANTS
 const TInt KPowerKeyMenuSelectionCancelled( -1 );
 const TInt KPowerKeyMenuSelectionSwitchOff( 0 );
@@ -3921,6 +4001,10 @@ void CSysApAppUi::ShowPowerKeyPopUpMenuL()
     if ( !iPowerKeyPopupMenuActive && !iDisablePowerkeyMenu 
          && iSysApPowerKeyMenuObserver ) // normal state construction has been executed
         {
+        if ( CPhHomePowerMenu::Ask( *this ) )
+            {
+            return;
+            }
         iPowerKeyPopupMenuDismissed = EFalse;
         iPowerkeyMenuPowerOffShown = EFalse;
         CancelGlobalListQuery();
