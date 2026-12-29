@@ -76,6 +76,8 @@ struct tms;				/* not <sys/times.h>: it would declare times() in every file (tou
 #define UTIME_NOW		((1l << 30) - 1l)
 #define UTIME_OMIT		((1l << 30) - 2l)
 #endif
+#undef BUFSIZ
+#define BUFSIZ			16384		/* the piece cp, cat and tee read and write at once; 1024 in P.I.P.S.: 200 KB/s to a memory card */
 #ifndef FNM_NOMATCH
 #define FNM_NOMATCH		1
 #define FNM_NOESCAPE		0x01
