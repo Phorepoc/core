@@ -24,6 +24,14 @@ extern "C" int phe_uname(struct utsname* aBuf)
 	aBuf->release[0] = 0;
 	TVersion v = User::Version();
 	snprintf(aBuf->version, sizeof aBuf->version, "%d:%d:%d", v.iMajor, v.iMinor, v.iBuild);
+#if defined(__aarch64__)
+	strcpy(aBuf->machine, "aarch64");
+#elif defined(__x86_64__)
+	strcpy(aBuf->machine, "x86_64");
+#elif defined(__arm__)
+	strcpy(aBuf->machine, "arm");
+#else
 	aBuf->machine[0] = 0;
+#endif
 	return 0;
 	}

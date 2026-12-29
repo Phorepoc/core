@@ -21,8 +21,14 @@ static const char* EnvHostName(char** aEnvp)
 	return getenv("HOSTNAME");
 	}
 
+// the processor's usual name in scripts. The HAL knows ARM and X86 only, for the 64-bit ones too
 static const char* Machine()
 	{
+#if defined(__aarch64__)
+	return "aarch64";
+#elif defined(__x86_64__)
+	return "x86_64";
+#else
 	TInt cpu = 0;
 	HAL::Get(HALData::ECPU, cpu);
 	switch (cpu)
@@ -31,6 +37,7 @@ static const char* Machine()
 		case HALData::ECPU_X86: return "x86";
 		default: return "unknown";
 		}
+#endif
 	}
 
 int main(int argc, char** argv, char** envp)
