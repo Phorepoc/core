@@ -394,6 +394,41 @@ static void Flags()
 	close(door);
 	}
 
+// fcntl(F_SETFL) on a file: the usual "flags | O_APPEND", and back
+static void FileFlags()
+	{
+	const char* const name = "C:\\libctest.flg";
+	const int f = open(name, O_CREAT | O_TRUNC | O_RDWR, 0600);
+	const int g = open(name, O_RDWR);
+	const int was = fcntl(f, F_GETFL, 0);
+	const int r = fcntl(f, F_SETFL, was | O_APPEND);
+	const int on = fcntl(f, F_GETFL, 0);
+	write(f, "one", 3);
+	fsync(f);
+	lseek(g, 0, SEEK_END);
+	write(g, "two", 3);
+	fsync(g);
+	write(f, "three", 5);
+	fsync(f);
+	char text[16];
+	memset(text, 0, sizeof text);
+	lseek(g, 0, SEEK_SET);
+	const int n = read(g, text, sizeof text - 1);
+	SAY(r == 0 && (on & O_APPEND) && (on & O_ACCMODE) == O_RDWR && n == 11 && !strcmp(text, "onetwothree"), "F_SETFL(flags | O_APPEND): %d, flags %x, %d bytes '%s'", r, on, n, text);
+	fcntl(f, F_SETFL, was);
+	const int off = fcntl(f, F_GETFL, 0);
+	lseek(f, 0, SEEK_SET);
+	write(f, "ONE", 3);
+	fsync(f);
+	lseek(g, 0, SEEK_SET);
+	memset(text, 0, sizeof text);
+	read(g, text, sizeof text - 1);
+	SAY(!(off & O_APPEND) && !strcmp(text, "ONEtwothree"), "F_SETFL without O_APPEND: flags %x, '%s'", off, text);
+	close(f);
+	close(g);
+	unlink(name);
+	}
+
 static void LocalFlags()
 	{
 	sockaddr_un at;
@@ -529,6 +564,7 @@ int main()
 	Stack();
 	LongPaths();
 	Flags();
+	FileFlags();
 	LocalFlags();
 	SystemV();
 	Names("::1", AF_INET6, "::1");

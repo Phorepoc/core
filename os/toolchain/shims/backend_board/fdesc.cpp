@@ -1374,10 +1374,9 @@ TInt CFileDesc::Fcntl(TUint anArg, TUint aCmd)
 		case F_SETFL:
 			{
 			//Set the fcntl Flag
-			if((anArg == O_APPEND) || (anArg == O_NONBLOCK)) 
-				{
-				iFcntlFlag |=  anArg ;	
-				}
+			// OURS: any combination, and what is not given is cleared; "flags | O_APPEND" had no effect, only O_APPEND alone
+			const TUint settable = O_APPEND | O_NONBLOCK;
+			iFcntlFlag = (iFcntlFlag & ~settable) | (anArg & settable);
 		retVal = 0 ;
 		break;
 			}
@@ -1793,10 +1792,7 @@ TInt CSharedMemDesc::Fcntl(TUint anArg, TUint aCmd)
 		case F_SETFL:
 			{
 			//Set the fcntl Flag
-			if(anArg == O_NONBLOCK)
-				{
-				iFcntlFlag |=  anArg ;	
-				}
+			iFcntlFlag = (iFcntlFlag & ~O_NONBLOCK) | (anArg & O_NONBLOCK);	// OURS: as for files
 			retVal = 0 ;
 			break;
 			}
