@@ -339,6 +339,131 @@ static void PhImageToRgba(Image* img, TUint8* out)
 		}
 	}
 
+// One row of a scaled image. Functions of their own: inlined into the drawing below they run out of registers.
+struct TPhScaledRow
+	{
+	const RIuint32* r0;		// the two rows of the image
+	const RIuint32* r1;
+	TInt w, stepX;
+	TUint wy, rs, gs, bs, as, drs, dgs, dbs, das, mr, mg, mb, ma;
+	bool srcAlpha, over, multiply;
+	};
+// a pixel between four neighbours, two channels at a time: bytes 0 and 2, then 1 and 3
+static inline RIuint32 PhBilinear(RIuint32 p00, RIuint32 p01, RIuint32 p10, RIuint32 p11, TUint wx, TUint wy)
+	{
+	const RIuint32 m = 0x00ff00ffu;
+	const TUint ux = 256 - wx, uy = 256 - wy;
+	const RIuint32 t0 = ((p00 & m) * ux + (p01 & m) * wx) >> 8 & m, t1 = ((p10 & m) * ux + (p11 & m) * wx) >> 8 & m;
+	const RIuint32 u0 = ((p00 >> 8 & m) * ux + (p01 >> 8 & m) * wx) >> 8 & m, u1 = ((p10 >> 8 & m) * ux + (p11 >> 8 & m) * wx) >> 8 & m;
+	return ((t0 * uy + t1 * wy) >> 8 & m) | ((u0 * uy + u1 * wy) >> 8 & m) << 8;
+	}
+// opaque beside fully transparent: such a border stays sharp
+static inline bool PhSharpBorder(RIuint32 p00, RIuint32 p01, RIuint32 p10, RIuint32 p11, TUint as)
+	{
+	if (((p00 & p01 & p10 & p11) >> as & 255) == 255)
+		return false;
+	const TUint a00 = (p00 >> as) & 255, a01 = (p01 >> as) & 255, a10 = (p10 >> as) & 255, a11 = (p11 >> as) & 255;
+	return (!a00 || !a01 || !a10 || !a11) && (a00 == 255 || a01 == 255 || a10 == 255 || a11 == 255);
+	}
+// all four channels times n / 255, rounded like PhDiv255(channel * n + 127)
+static inline RIuint32 PhTimes(RIuint32 v, TUint n)
+	{
+	const RIuint32 m = 0x00ff00ffu;
+	RIuint32 lo = (v & m) * n + 0x007f007fu, hi = (v >> 8 & m) * n + 0x007f007fu;
+	lo = (lo + 0x00010001u + (lo >> 8 & m)) >> 8 & m;
+	hi = (hi + 0x00010001u + (hi >> 8 & m)) & ~m;
+	return lo | hi;
+	}
+// Image and surface have the same channel order and all channels are multiplied by the same number (an opacity). Most of a window is flat: four equal
+// neighbours need no weights, and a value that was multiplied for the pixel before is taken again.
+static void __attribute__((noinline)) PhScaledRowSame(const TPhScaledRow& k, RIuint32* drow, TInt x0, TInt x1, TInt fx)
+	{
+	const RIuint32* const r0 = k.r0;
+	const RIuint32* const r1 = k.r1;
+	const RIuint32 m = 0x00ff00ffu, solid = k.srcAlpha ? 0 : 255u << k.as;
+	const TInt right = (k.w - 1) << 16, stepX = k.stepX;
+	const TUint wy = k.wy, as = k.as, mul = k.ma;
+	const bool over = k.over;
+	TInt at = -1;
+	RIuint32 p00 = 0, p01 = 0, p10 = 0, p11 = 0, last = 0, made = 0;
+	bool flat = false, sharp = false, known = false;
+	for (TInt x = x0; x < x1; x++, fx += stepX)
+		{
+		TInt cx = fx < 0 ? 0 : fx;
+		if (cx > right) cx = right;
+		if (cx >> 16 != at)
+			{
+			at = cx >> 16;
+			const TInt i1 = cx < right ? at + 1 : at;
+			p00 = r0[at]; p01 = r0[i1]; p10 = r1[at]; p11 = r1[i1];
+			flat = !((p00 ^ p01) | (p00 ^ p10) | (p00 ^ p11));
+			sharp = !flat && !solid && PhSharpBorder(p00, p01, p10, p11, as);
+			}
+		RIuint32 v = p00;
+		if (!flat)
+			{
+			const TUint wx = (TUint)(cx >> 8) & 255;
+			v = sharp ? (wy < 128 ? (wx < 128 ? p00 : p01) : (wx < 128 ? p10 : p11)) : PhBilinear(p00, p01, p10, p11, wx, wy);
+			}
+		if (v != last || !known)
+			{
+			last = v;
+			known = true;
+			made = mul == 255 ? v | solid : PhTimes(v | solid, mul);
+			}
+		const TUint sa = (made >> as) & 255;
+		if (!over || sa == 255)
+			drow[x] = made;
+		else if (sa)
+			{
+			const RIuint32 b = PhTimes(drow[x], 255 - sa);
+			RIuint32 lo = (made & m) + (b & m), hi = (made >> 8 & m) + (b >> 8 & m);
+			lo |= (lo >> 8 & 0x00010001u) * 255;		// more than 255: 255
+			hi |= (hi >> 8 & 0x00010001u) * 255;
+			drow[x] = (lo & m) | (hi & m) << 8;
+			}
+		}
+	}
+static void __attribute__((noinline)) PhScaledRowAny(const TPhScaledRow& k, RIuint32* drow, TInt x0, TInt x1, TInt fx)
+	{
+	for (TInt x = x0; x < x1; x++, fx += k.stepX)
+		{
+		TInt cx = fx < 0 ? 0 : fx;
+		if (cx > (k.w - 1) << 16) cx = (k.w - 1) << 16;
+		const TInt i0 = cx >> 16, i1 = i0 + 1 < k.w ? i0 + 1 : i0;
+		const TUint wx = (TUint)(cx >> 8) & 255;
+		const RIuint32 p00 = k.r0[i0], p01 = k.r0[i1], p10 = k.r1[i0], p11 = k.r1[i1];
+		const RIuint32 v = k.srcAlpha && PhSharpBorder(p00, p01, p10, p11, k.as) ? (k.wy < 128 ? (wx < 128 ? p00 : p01) : (wx < 128 ? p10 : p11)) :
+			PhBilinear(p00, p01, p10, p11, wx, k.wy);
+		TUint sr = (v >> k.rs) & 255, sg = (v >> k.gs) & 255, sb = (v >> k.bs) & 255, sa = k.srcAlpha ? (v >> k.as) & 255 : 255;
+		if (k.multiply)
+			{
+			sr = PhDiv255(sr * k.mr + 127); sg = PhDiv255(sg * k.mg + 127); sb = PhDiv255(sb * k.mb + 127); sa = PhDiv255(sa * k.ma + 127);
+			}
+		RIuint32& q = drow[x];
+		if (!k.over || sa == 255)
+			q = (sr << k.drs) | (sg << k.dgs) | (sb << k.dbs) | (sa << k.das);
+		else if (sa != 0)
+			{
+			const TUint ia = 255 - sa;
+			TUint orr = sr + PhDiv255(((q >> k.drs) & 255) * ia + 127), og = sg + PhDiv255(((q >> k.dgs) & 255) * ia + 127);
+			TUint ob = sb + PhDiv255(((q >> k.dbs) & 255) * ia + 127), oa = sa + PhDiv255(((q >> k.das) & 255) * ia + 127);
+			if (orr > 255) orr = 255;
+			if (og > 255) og = 255;
+			if (ob > 255) ob = 255;
+			if (oa > 255) oa = 255;
+			q = (orr << k.drs) | (og << k.dgs) | (ob << k.dbs) | (oa << k.das);
+			}
+		}
+	}
+static void PhScaledRow(const TPhScaledRow& k, RIuint32* drow, TInt x0, TInt x1, TInt fx)
+	{
+	if (k.rs == k.drs && k.gs == k.dgs && k.bs == k.dbs && k.as == k.das && (!k.multiply || (k.mr == k.ma && k.mg == k.ma && k.mb == k.ma)))
+		PhScaledRowSame(k, drow, x0, x1, fx);
+	else
+		PhScaledRowAny(k, drow, x0, x1, fx);
+	}
+
 // An axis-aligned scale of a 32-bit 8:8:8(:8) image, bilinear, mirrored or not: transition effects scale whole layers every frame, and the windows of an
 // enlarged group are drawn at the group's scale. OpenVG's images start at the bottom, so a window's image comes with a negative vertical scale. An image
 // takes the pixels whose centres are inside it: pieces that share an edge meet without a gap. The reference pixel pipe is far slower and smooths the
@@ -450,7 +575,11 @@ static bool PhRiScaledDraw(VGContext* c, Surface* s, Image* img, RIfloat a, RIfl
 	const TInt dstOffX = dst->m_storageOffsetX, dstOffY = dst->m_storageOffsetY;
 	const TInt srcOffX = img->m_storageOffsetX, srcOffY = img->m_storageOffsetY;
 	// source coordinates in 16.16 fixed point
-	const TInt stepX = (TInt)(65536.0f / a);
+	TPhScaledRow k;
+	k.stepX = (TInt)(65536.0f / a);
+	k.w = w; k.srcAlpha = srcAlpha; k.over = over; k.multiply = multiply;
+	k.rs = rs; k.gs = gs; k.bs = bs; k.as = as; k.drs = drs; k.dgs = dgs; k.dbs = dbs; k.das = das;
+	k.mr = mr; k.mg = mg; k.mb = mb; k.ma = ma;
 	int sp[KMaxClips][2];
 	for (TInt y = bnd.y; y < bnd.y + bnd.height; y++)
 		{
@@ -465,49 +594,11 @@ static bool PhRiScaledDraw(VGContext* c, Surface* s, Image* img, RIfloat a, RIfl
 		const RIuint32* r0 = (const RIuint32*)(img->m_data + (j0 + srcOffY) * img->m_stride) + srcOffX;
 		const RIuint32* r1 = (const RIuint32*)(img->m_data + (j1 + srcOffY) * img->m_stride) + srcOffX;
 		RIuint32* drow = (RIuint32*)(dst->m_data + (y + dstOffY) * dst->m_stride) + dstOffX;
+		k.r0 = r0; k.r1 = r1; k.wy = wy;
 		for (int si = 0; si < ns; si++)
 			{
-			TInt fx = (TInt)((((RIfloat)sp[si][0] + 0.5f - tx) / a - 0.5f) * 65536.0f);
-			for (TInt x = sp[si][0]; x < sp[si][1]; x++, fx += stepX)
-				{
-				TInt cx = fx < 0 ? 0 : fx;
-				if (cx > (w - 1) << 16) cx = (w - 1) << 16;
-				const TInt i0 = cx >> 16, i1 = i0 + 1 < w ? i0 + 1 : i0;
-				const TUint wx = (TUint)(cx >> 8) & 255;
-				// two channels at a time: bytes 0 and 2, then 1 and 3
-				const RIuint32 p00 = r0[i0], p01 = r0[i1], p10 = r1[i0], p11 = r1[i1];
-				RIuint32 t0 = ((p00 & 0x00ff00ffu) * (256 - wx) + (p01 & 0x00ff00ffu) * wx) >> 8 & 0x00ff00ffu;
-				RIuint32 t1 = ((p10 & 0x00ff00ffu) * (256 - wx) + (p11 & 0x00ff00ffu) * wx) >> 8 & 0x00ff00ffu;
-				const RIuint32 lo = (t0 * (256 - wy) + t1 * wy) >> 8 & 0x00ff00ffu;
-				t0 = (((p00 >> 8) & 0x00ff00ffu) * (256 - wx) + ((p01 >> 8) & 0x00ff00ffu) * wx) >> 8 & 0x00ff00ffu;
-				t1 = (((p10 >> 8) & 0x00ff00ffu) * (256 - wx) + ((p11 >> 8) & 0x00ff00ffu) * wx) >> 8 & 0x00ff00ffu;
-				RIuint32 v = lo | ((t0 * (256 - wy) + t1 * wy) >> 8 & 0x00ff00ffu) << 8;
-				if (srcAlpha && ((p00 & p01 & p10 & p11) >> as & 255) != 255)
-					{
-					const TUint a00 = (p00 >> as) & 255, a01 = (p01 >> as) & 255, a10 = (p10 >> as) & 255, a11 = (p11 >> as) & 255;
-					if ((!a00 || !a01 || !a10 || !a11) && (a00 == 255 || a01 == 255 || a10 == 255 || a11 == 255))
-						v = wy < 128 ? (wx < 128 ? p00 : p01) : (wx < 128 ? p10 : p11);
-					}
-				TUint sr = (v >> rs) & 255, sg = (v >> gs) & 255, sb = (v >> bs) & 255, sa = srcAlpha ? (v >> as) & 255 : 255;
-				if (multiply)
-					{
-					sr = PhDiv255(sr * mr + 127); sg = PhDiv255(sg * mg + 127); sb = PhDiv255(sb * mb + 127); sa = PhDiv255(sa * ma + 127);
-					}
-				RIuint32& q = drow[x];
-				if (!over || sa == 255)
-					q = (sr << drs) | (sg << dgs) | (sb << dbs) | (sa << das);
-				else if (sa != 0)
-					{
-					const TUint ia = 255 - sa;
-					TUint orr = sr + PhDiv255(((q >> drs) & 255) * ia + 127), og = sg + PhDiv255(((q >> dgs) & 255) * ia + 127);
-					TUint ob = sb + PhDiv255(((q >> dbs) & 255) * ia + 127), oa = sa + PhDiv255(((q >> das) & 255) * ia + 127);
-					if (orr > 255) orr = 255;
-					if (og > 255) og = 255;
-					if (ob > 255) ob = 255;
-					if (oa > 255) oa = 255;
-					q = (orr << drs) | (og << dgs) | (ob << dbs) | (oa << das);
-					}
-				}
+			const TInt fx = (TInt)((((RIfloat)sp[si][0] + 0.5f - tx) / a - 0.5f) * 65536.0f);
+			PhScaledRow(k, drow, sp[si][0], sp[si][1], fx);
 			}
 		}
 	if (++gScaledTaken == 1 || (gScaledTaken & 255) == 0)
@@ -646,6 +737,46 @@ static bool PhRiRotatedDraw(VGContext* c, Surface* s, Image* img, RIfloat b, RIf
 	if ((++gRotTaken & 255) == 1)
 		RDebug::Printf("PH: alf: RI rotated drawImage: taken %u (last %dx%d bpp %d)", gRotTaken, w, h, sd.bitsPerPixel);
 	return true;
+	}
+
+// One row of 32-bit premultiplied pixels over the destination, both in the same channel order. A page of a program is mostly
+// clear or solid: four pixels at a time are skipped or copied when they all are, and only the rest is blended one by one.
+static void PhOverRow(RIuint32* d, const RIuint32* s, TInt n, TUint das)
+	{
+	const RIuint32 am = 255u << das;
+	const RIuint32* const end = s + n;
+	while (s < end)
+		{
+		while (end - s >= 4)
+			{
+			const RIuint32 a = s[0], b = s[1], c = s[2], e = s[3];
+			if (((a | b | c | e) & am) == 0)
+				;
+			else if ((a & b & c & e & am) == am)
+				{
+				d[0] = a; d[1] = b; d[2] = c; d[3] = e;
+				}
+			else
+				break;
+			s += 4;
+			d += 4;
+			}
+		for (TInt k = end - s < 4 ? (TInt)(end - s) : 4; k > 0; k--, s++, d++)
+			{
+			const RIuint32 v = *s;
+			const RIuint32 sa = (v >> das) & 255;
+			if (sa == 255)
+				*d = v;
+			else if (sa != 0)
+				{
+				const RIuint32 ia = 255 - sa, q = *d;
+				RIuint32 rb = (q & 0x00ff00ffu) * ia, ag = ((q >> 8) & 0x00ff00ffu) * ia;
+				rb = ((rb + 0x00800080u + ((rb >> 8) & 0x00ff00ffu)) >> 8) & 0x00ff00ffu;	// /255, rounded
+				ag = ((ag + 0x00800080u + ((ag >> 8) & 0x00ff00ffu)) >> 8) & 0x00ff00ffu;
+				*d = v + (rb | (ag << 8));
+				}
+			}
+		}
 	}
 
 static bool PhRiFastDrawImageImpl(VGContext* c, Image* img, const Matrix3x3& m)
@@ -897,21 +1028,7 @@ static bool PhRiFastDrawImageImpl(VGContext* c, Image* img, const Matrix3x3& m)
 				else if (!over)
 					Mem::Copy(drow + xa, srow + xa, (xb - xa) * 4);
 				else
-					for (TInt x = xa; x < xb; x++)
-						{
-						const RIuint32 s = srow[x];
-						const RIuint32 sa = (s >> das) & 255;
-						if (sa == 255)
-							drow[x] = s;
-						else if (sa != 0)
-							{
-							const RIuint32 ia = 255 - sa, d = drow[x];
-							RIuint32 rb = (d & 0x00ff00ffu) * ia, ag = ((d >> 8) & 0x00ff00ffu) * ia;
-							rb = ((rb + 0x00800080u + ((rb >> 8) & 0x00ff00ffu)) >> 8) & 0x00ff00ffu;	// /255, rounded
-							ag = ((ag + 0x00800080u + ((ag >> 8) & 0x00ff00ffu)) >> 8) & 0x00ff00ffu;
-							drow[x] = s + (rb | (ag << 8));
-							}
-						}
+					PhOverRow(drow + xa, srow + xa, xb - xa, das);
 				}
 			}
 		}
