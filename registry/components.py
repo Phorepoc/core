@@ -622,11 +622,11 @@ COMPONENTS = {
     # avkonu_later.def: the exports a later S60 release added after the RCL_3 .def's 4604 (CAknTasHook's performance markers, AknTasTimestamp.cpp)
     "avkon": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.classicui/uifw/AvKon/group/avkon.mmp",
                   drop=["aknecs.cpp", "AknAppUi.cpp", "AknAdaptiveSearchGrid.cpp", "AknDef.cpp", "akndiscreetpopupcontrol.cpp", "AknSkinnableClockFace.cpp", "AknSmileyUtils.cpp",
-                        "AknSignalIcon.cpp", "aknsignal.cpp", "aknsignaldataobserver.cpp", "aknindicatorpopupcontent.cpp"],
+                        "AknSkinnableClock.cpp", "AknSignalIcon.cpp", "aknsignal.cpp", "aknsignaldataobserver.cpp", "aknindicatorpopupcontent.cpp"],
                   extra=["toolchain/shims/stems/AknEcs.cpp", "src/phorepoc/avkon_trace/AknAppUi.cpp", "src/phorepoc/avkon_layout/AknAdaptiveSearchGrid.cpp",
                          "src/phorepoc/avkon_later/AknTasTimestamp.cpp", "toolchain/shims/avkon_idle/AknDef.cpp",
                          "src/phorepoc/avkon_fix/akndiscreetpopupcontrol.cpp", "src/phorepoc/avkon_fix/aknlistsinst.cpp", "src/phorepoc/avkon_fix/AknSkinnableClockFace.cpp",
-                         "src/phorepoc/avkon_fix/AknSmileyUtils.cpp",
+                         "src/phorepoc/avkon_fix/AknSmileyUtils.cpp", "src/phorepoc/avkon_fix/aknskinnableclock_ph.cpp",
                          # the signal pane with a state for LTE (4G)
                          "src/phorepoc/avkon_lte/AknSignalIcon.cpp", "src/phorepoc/avkon_lte/aknsignal_ph.cpp",
                          "src/phorepoc/avkon_lte/aknsignaldataobserver_ph.cpp", "src/phorepoc/avkon_lte/aknindicatorpopupcontent_ph.cpp"],
