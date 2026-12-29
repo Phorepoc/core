@@ -110,7 +110,7 @@ EXPORT_C void AlfServerStarter::StartL(TRequestStatus& aStatus, TBool aCreatePro
 #ifdef __WINSCW__
             const TInt KAlfServerMaxHeapSize = 10*1024*1024;
 #else
-            const TInt KAlfServerMaxHeapSize = 16*1024*1024;
+            const TInt KAlfServerMaxHeapSize = 256*1024*1024; // OURS: was 16 MB; every full-screen layer is in this heap, 3.7 MB at 1280x720
 #endif
 
     	    RThread serverThread;

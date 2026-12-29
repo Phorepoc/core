@@ -1366,8 +1366,8 @@ COMPONENTS = {
                      defs=["__int64=long long", "__declspec(x)="]),
     # the software OpenVG = the Khronos reference implementation (sfopenvg). It wants P.I.P.S.
     # libc/libm/libstdcpp but only uses math + mem/str -> estlib provides them (`libs`). Its
-    # try/catch(std::bad_alloc) OOM paths are compiled out: we build -fno-exceptions and
-    # USE_NEW_ELEAVE makes allocation failure a (setjmp) leave anyway.
+    # try/catch(std::bad_alloc): we build -fno-exceptions and USE_NEW_ELEAVE makes an allocation failure a (setjmp)
+    # leave, so ri_try.h maps them to a trap for it.
     # riEGLOS.cpp = OURS two-hunk fix of the snapshot's file (toolchain/shims/stems): it mapped
     # EColor16MA/MU to sRGBA/sRGBX -- Symbian's pixel words are sARGB/sXRGB.
     "sflibopenvgrefimpl": dict(mmp=_SFVG + "sfopenvg.mmp", libs=["estlib.lib", "centralrepository.lib"], allow_wsd=True, vfp=True,
@@ -1377,11 +1377,10 @@ COMPONENTS = {
                                # riPath.cpp = curves flattened for their size on the surface (the reference: 256 lines each)
                                drop=["rieglos.cpp", "rirasterizer.cpp", "riimage.cpp", "ripixelpipe.cpp", "ripath.cpp"], extra=["toolchain/shims/stems/riEGLOS.cpp", "toolchain/shims/sfopenvg_board/riRasterizer.cpp", "toolchain/shims/sfopenvg_board/riImage.cpp", "toolchain/shims/sfopenvg_board/riPixelPipe.cpp", "toolchain/shims/sfopenvg_board/riPhvg.cpp", "toolchain/shims/sfopenvg_board/riPath.cpp"],
                                noinc=["stdapis"], flags=["-iquote", os.path.join(SYMBIAN, "symbian-2010/oss.FCL.sf.os.graphics/openvg/openvgrefimplementation/sfopenvg/sfopenvg"),
-                                                         "-I" + os.path.join(OS_ROOT, "toolchain/shims/sfopenvg_inc"),
+                                                         "-I" + os.path.join(OS_ROOT, "toolchain/shims/sfopenvg_inc"), "-include", "ri_try.h",
                                                          "-I" + os.path.join(OS_ROOT, "src/phvg"),
                                                          "-I" + os.path.join(EPOC32_ROOT, "include/libc")],
-                               defs=["try=if(1)", "catch(x)=else if(0)", "throw=for(User::Leave(-4);;)",
-                                     "__declspec(x)="]),
+                               defs=["__declspec(x)="]),
     # O1: the real Symbian^3 names, still software (the same facades over sflibopenvgrefimpl)
     "libopenvg": dict(mmp=os.path.join(OS_ROOT, "src/openvg/libopenvg.mmp"), rom="libOpenVG.dll", defs=["__declspec(x)="],
                       **{"def": "oss.FCL.sf.os.graphics/openvg/openvginterface/eabi/libopenvg11u.def"}),
