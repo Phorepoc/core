@@ -874,6 +874,7 @@ void DWsScreenDevice::SetScreenSizeAndRotation(const TPixelsTwipsAndRotation &aS
 		iAppScreenSizeInPixels = TSize(-1,-1);
 		iAppScreenSizeInTwips = TSize(-1,-1);
 		}
+	PhAnnounceGroups(iScreen);		// R2: as in SetAppScreenMode; a dialog takes the size of a turned display this way
 	}
 
 void DWsScreenDevice::SetScreenSizeAndRotation(const TPixelsAndRotation &aSar)
@@ -890,6 +891,7 @@ void DWsScreenDevice::SetScreenSizeAndRotation(const TPixelsAndRotation &aSar)
 		iAppScreenSizeInPixels = TSize(-1,-1);
 		iAppScreenSizeInTwips = TSize(-1,-1);
 		}
+	PhAnnounceGroups(iScreen);		// R2: as in SetAppScreenMode; a dialog takes the size of a turned display this way
 	}
 
 void DWsScreenDevice::GetCurrentScreenModeAttributes()
