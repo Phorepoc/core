@@ -42,6 +42,7 @@
 #undef private
 #undef protected
 #include "riRasterizer.h"
+#include "../../sfopenvg_board/ph_colormatrix.h"
 #include <string.h>
 #include <e32debug.h>
 //==============================================================================================
@@ -1705,6 +1706,26 @@ void Image::colorMatrix(const Image& src, const RIfloat* matrix, bool filterForm
 	int w = RI_INT_MIN(m_width, src.m_width);
 	int h = RI_INT_MIN(m_height, src.m_height);
 	RI_ASSERT(w > 0 && h > 0);
+
+	const Color::Descriptor& sd = src.m_desc;
+	const Color::Descriptor& dd = m_desc;
+	if(!filterFormatLinear && !filterFormatPremultiplied && (channelMask & (VG_RED | VG_GREEN | VG_BLUE | VG_ALPHA)) == (VG_RED | VG_GREEN | VG_BLUE | VG_ALPHA) &&
+	   sd.bitsPerPixel == 32 && dd.bitsPerPixel == 32 && sd.isNonlinear() && dd.isNonlinear() && !sd.isLuminance() && !dd.isLuminance() &&
+	   sd.redBits == 8 && sd.greenBits == 8 && sd.blueBits == 8 && (sd.alphaBits == 8 || sd.alphaBits == 0) &&
+	   dd.redBits == 8 && dd.greenBits == 8 && dd.blueBits == 8 && dd.alphaBits == 8)
+	{	//OURS: the format every window has, without a colour object per pixel (ph_colormatrix.h)
+		PhvgImgWritten(this);
+		const TPhPixelFormat sf = { sd.redShift, sd.greenShift, sd.blueShift, sd.alphaShift, sd.alphaBits == 8, sd.isPremultiplied() };
+		const TPhPixelFormat df = { dd.redShift, dd.greenShift, dd.blueShift, dd.alphaShift, true, dd.isPremultiplied() };
+		TPhColorMatrix* const cm = RI_NEW(TPhColorMatrix, ());
+		cm->Set(matrix, sf, df);
+		for(int j=0;j<h;j++)
+			cm->Row((unsigned int*)(m_data + (j + m_storageOffsetY) * m_stride) + m_storageOffsetX,
+				(const unsigned int*)(src.m_data + (j + src.m_storageOffsetY) * src.m_stride) + src.m_storageOffsetX, w);
+		RI_DELETE(cm);
+		m_mipmapsValid = false;
+		return;
+	}
 
 	Color::InternalFormat srcFormat = src.m_desc.internalFormat;
 	Color::InternalFormat procFormat = (Color::InternalFormat)(srcFormat & ~Color::LUMINANCE);	//process in RGB, not luminance
