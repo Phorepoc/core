@@ -1,0 +1,36 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
+
+// scp.mmp -- written by gen_mmp.sh: dropbear's scp (from OpenSSH, BSD, unmodified) as scp.exe; it starts ssh.exe.
+TARGET			scp.exe
+TARGETTYPE			exe
+UID			0x1000007a 0xE7017124
+CAPABILITY			NetworkServices LocalServices ReadUserData WriteUserData UserEnvironment
+VENDORID			0
+EPOCHEAPSIZE			0x10000 0x1000000
+EPOCSTACKSIZE			0x14000
+
+OS_LAYER_SYSTEMINCLUDE_SYMBIAN
+OS_LAYER_LIBC_SYSTEMINCLUDE
+USERINCLUDE			port dropbear/src dropbear/libtomcrypt/src/headers dropbear/libtommath ../phetermios
+MACRO			LOCALOPTIONS_H_EXISTS DROPBEAR_CLIENT=1 DROPBEAR_SERVER=0 PROGRESS_METER main=phe_tool_main
+
+SOURCEPATH			port
+SOURCE			phe_dropbear.c phe_scp.c
+SOURCEPATH			dropbear/src
+SOURCE			scp.c
+SOURCE			progressmeter.c
+SOURCE			atomicio.c
+SOURCE			compat.c
+SOURCE			dbctype.c
+SOURCEPATH			../phezsh/port
+SOURCE			phe_spawn.c phe_paths.c phe_tty.cpp phe_debug.cpp
+SOURCEPATH			../phesbase/port
+SOURCE			phe_fnmatch.c
+SOURCEPATH			../phetty
+SOURCE			pheclient.cpp
+
+STATICLIBRARY			phetermios.lib libcrt0.lib
+LIBRARY			libc.lib euser.lib
+
+SMPSAFE

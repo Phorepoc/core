@@ -17,6 +17,8 @@
 #define DROPBEAR_SVR_MULTIUSER 0
 #define DROPBEAR_SVR_PASSWORD_AUTH 0
 #define DROPBEAR_CLI_ASKPASS_HELPER 0
+/* what scp starts */
+#define DROPBEAR_PATH_SSH_PROGRAM "ssh"
 #define DROPBEAR_USE_PASSWORD_ENV 1
 #define DSS_PRIV_FILENAME "/data/.ssh/dropbear_dss_host_key"
 #define RSA_PRIV_FILENAME "/data/.ssh/dropbear_rsa_host_key"

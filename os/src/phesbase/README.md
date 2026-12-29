@@ -18,6 +18,7 @@ the mmps, `gen_tools.sh`) is Phorepoc's, EPL-2.0 OR GPL-2.0-or-later. Nothing un
 | `sbase/` | the upstream files the build uses: each tool's `.c`, `libutil/`, `libutf/`, the headers, `LICENSE` |
 | `port/phe_sbase.h` | force-included (`-include`, registry `flags`) into every file: what sbase expects of a POSIX 2008 libc that P.I.P.S. lacks |
 | `port/phe_sbase.c` | those calls; `main()` (the parent's environment and directory) |
+| `port/phe_fnmatch.c` | `fnmatch` (scp uses it as well) |
 | `port/phe_strftime.c` | `strftime` in the POSIX locale |
 | `port/phe_tz.cpp` | is there a time zone server (else local time = UTC) |
 | `port/head.c` | `head` with `-c` (sbase has only lines); `gen_tools.sh` takes a tool from `port/` when it is there |

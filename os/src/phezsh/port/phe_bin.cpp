@@ -104,7 +104,7 @@ static const char* const KBinNames[] = {
 	"gunzip", "gzip", "head", "hexdump", "hostname", "ifconfig", "join", "kill", "less", "ln", "logname",
 	"ls", "md5sum", "mkdir", "mktemp", "more", "mount", "mv", "nl", "nproc", "nslookup", "od", "paste",
 	"ping", "printenv", "printf", "ps", "pwd", "readlink", "reboot", "rev", "rm", "rmdir", "sed",
-	"seq", "settime", "sha1sum", "sha256sum", "sha512sum", "sleep", "sort", "split", "sponge", "ssh",
+	"scp", "seq", "settime", "sha1sum", "sha256sum", "sha512sum", "sleep", "sort", "split", "sponge", "ssh",
 	"stat", "strings", "sync", "tail", "tar", "tee", "telnet", "test", "time", "top", "touch",
 	"tr", "true", "tsort", "tty", "uname", "unexpand", "uniq", "unlink", "uptime", "uudecode",
 	"uuencode", "vi", "vim", "wc", "wget", "which", "whoami", "xargs", "yes", "zcat", "zsh"

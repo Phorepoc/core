@@ -8,8 +8,12 @@
 #undef signal
 #undef select
 #undef getgroups
+#undef vfork		// phe_scp.h
+#undef close
+#undef read
 #include "../../pheproc/phe_start.h"
 #include <errno.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <sys/resource.h>
 #include "../../phetermios/termios.h"
@@ -96,23 +100,25 @@ int setrlimit(int which, const struct rlimit *l)
 	return 0;
 }
 
-// A line from the terminal without echo. NULL = cancelled (Ctrl-C) or no input at all.
+// A line from the terminal without echo, also when stdin is something else (scp, "ssh host command < file"). NULL = cancelled (Ctrl-C) or no
+// input at all.
 char *getpass(const char *prompt)
 {
 	static char pw[256];
 	struct termios old, raw;
-	int tty = tcgetattr(0, &old) == 0, n = 0, cancelled = 0;
+	const int own = isatty(0) ? -1 : open("/dev/tty", O_RDWR), in = own < 0 ? 0 : own;
+	int tty = tcgetattr(in, &old) == 0, n = 0, cancelled = 0;
 
 	fputs(prompt, stderr);
 	fflush(stderr);
 	if (tty) {
 		raw = old;
 		cfmakeraw(&raw);
-		tcsetattr(0, TCSANOW, &raw);
+		tcsetattr(in, TCSANOW, &raw);
 	}
 	for (;;) {
 		unsigned char c;
-		int r = read(0, &c, 1);
+		int r = read(in, &c, 1);
 		if (r <= 0) {
 			cancelled = r < 0 || n == 0;
 			break;
@@ -133,7 +139,9 @@ char *getpass(const char *prompt)
 	}
 	pw[n] = 0;
 	if (tty)
-		tcsetattr(0, TCSANOW, &old);
+		tcsetattr(in, TCSANOW, &old);
+	if (own >= 0)
+		close(own);
 	fputs("\n", stderr);
 	return cancelled ? 0 : pw;
 }
