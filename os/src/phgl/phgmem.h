@@ -9,7 +9,7 @@
 //   bytes     graphics memory this process holds now (RI image/surface pixels: riImage.cpp)
 //   peak      the most it ever held
 //   allocs    allocations made (with bytes falling back, a growing count is churn, not a leak)
-//   headroom  how much more the heap those pixels come from can still give (max length - allocated)
+//   headroom  how much more the pool those pixels come from can still give (its limit - what the process holds)
 // A slot whose process has died is taken back (its memory went with it).
 #ifndef PHGMEM_H
 #define PHGMEM_H
@@ -111,45 +111,132 @@ namespace PhGMem
 
 	// The pixel pool: this process's graphics memory, apart from its ordinary heap -- what the GPU driver's own memory was
 	// on Nokia's hardware. Without it the RI's pixels landed in the caller's heap, and for Alf that is the alfredserver
-	// thread's, which Nokia capped at 16 MB (alfdecoderserverclient.cpp) for bookkeeping only. A chunk heap reserved at the
-	// size of physical RAM (halved until the address space gives it), committed as used.
-	inline RHeap* Pool()
+	// thread's, which Nokia capped at 16 MB (alfdecoderserverclient.cpp) for bookkeeping only.
+	//
+	// The pool is a list of chunk heaps, each made when the ones before it cannot give a buffer. One heap reserved at the
+	// size of physical RAM took every address the process had left (512 MB in the window server), and the GPU's own arena,
+	// asked for later, was refused: the CPU then composed every frame. The bound is physical RAM, over all the heaps.
+	//
+	// Each heap is on a NORMAL chunk, not the disconnected one UserHeap::ChunkHeap(name, ...) makes: the hybrid heap then
+	// runs Doug Lea only (heap_hybrid.cpp: Commit fails -> dlOnly). Its page allocator mapped and unmapped (zero-filled)
+	// fresh pages for every cell of 64 KB or more -- every pixel buffer, every frame -- in kernel time the sampler never saw.
+	// It also keeps every cell inside its chunk, so the address tells which heap a buffer belongs to.
+	const TInt KPoolHeaps = 32;
+	const TInt KPoolStep = 64 << 20;		// address space of one heap (more for a buffer that would not fit); committed as used
+	const TInt KPoolMargin = 0x100000;		// the heap's own data, and its first commit
+
+	struct TPoolHeap
 		{
-		// tried once, on the first pixel allocation: either every pixel buffer of the process comes from the pool or none
-		// does, so FreePixels needs no ownership test (the hybrid heap's big cells sit outside Base()..MaxLength() anyway)
-		static RHeap* volatile pool;
-		static volatile TUint32 state;		// 0 not tried, 1 being made (another thread waits), 2 settled
-		TUint32 expect = 0;
-		if (!__e32_atomic_cas_ord32(&state, &expect, 1))
-			{
-			while (state == 1)
-				User::AfterHighRes(100);
-			return pool;
-			}
-		TMemoryInfoV1Buf info;
-		UserHal::MemoryInfo(info);
-		RHeap* h = NULL;
-		// iTotalRamInBytes is 2 GB+ here: as a TInt that is negative; and the hybrid heap reserves TWICE the size asked
-		// (heap_hybrid.cpp ChunkHeap) -- over 1 GB that overflows too. Either way RChunk::Create panics USER 99, not an error
-		const TInt64 ram = (TInt64)(TUint)info().iTotalRamInBytes;
-		// (perf 2026-10-26) on a NORMAL chunk, not the disconnected one UserHeap::ChunkHeap(name, ...) makes: the hybrid heap
-		// then runs Doug Lea only (heap_hybrid.cpp: Commit fails -> dlOnly). Its page allocator mapped and unmapped (zero-filled)
-		// fresh pages for every cell of 64 KB or more -- every pixel buffer, every frame -- in kernel time the sampler never saw
-		for (TInt max = ram > 0x3ff00000 ? 0x3ff00000 : (TInt)(ram & ~0xfffff); !h && max >= 0x1000000; max /= 2)
-			{
-			RChunk c;
-			if (c.CreateLocal(0x100000, max) != KErrNone)
-				continue;
-			h = UserHeap::ChunkHeap(c, 0x100000, 0x100000, max);
-			if (!h)
-				c.Close();
-			}
-		pool = h;
-		__e32_atomic_store_ord32(&state, 2);
+		RHeap* iHeap;
+		TUint8* iBase;
+		TInt iSize;
+		};
+	struct TPool
+		{
+		TPoolHeap iHeaps[KPoolHeaps];
+		volatile TUint32 iCount;	// heaps in use (written last)
+		volatile TUint32 iLock;
+		volatile TInt32 iReserved;	// address space of all of them
+		volatile TInt32 iFull;		// no further heap could be made
+		};
+	inline TPool& Pool()
+		{
+		static TPool pool;
 		return pool;
 		}
 
-	const TInt KHeadroomBig = 256 * 1024;	// a pixel buffer this big refreshes the headroom at once
+	// the most the pool may reserve: physical RAM (2 GB and more is negative as a TInt)
+	inline TInt PoolLimit()
+		{
+		static volatile TInt32 limit;
+		if (!limit)
+			{
+			TMemoryInfoV1Buf info;
+			UserHal::MemoryInfo(info);
+			const TInt64 ram = (TInt64)(TUint)info().iTotalRamInBytes;
+			limit = ram > 0x7ff00000 ? 0x7ff00000 : (TInt32)ram;
+			}
+		return limit;
+		}
+
+	// one more heap with room for aBytes; EFalse if there is none to be had. Called with the lock held
+	inline TBool GrowPool(TPool& aPool, TInt aBytes)
+		{
+		const TUint32 n = aPool.iCount;
+		const TInt left = PoolLimit() - aPool.iReserved;
+		if (n >= (TUint32)KPoolHeaps || aBytes > left - 2 * KPoolMargin)
+			return EFalse;
+		const TInt least = (aBytes + 2 * KPoolMargin - 1) & ~(KPoolMargin - 1);
+		TInt size = Max(KPoolStep, least);
+		if (size > left)
+			size = left & ~(KPoolMargin - 1);
+		for (;;)
+			{
+			RChunk c;
+			if (c.CreateLocal(KPoolMargin, size) == KErrNone)
+				{
+				TPoolHeap& p = aPool.iHeaps[n];
+				p.iBase = c.Base();
+				p.iSize = c.MaxSize();
+				p.iHeap = UserHeap::ChunkHeap(c, KPoolMargin, KPoolMargin, size);
+				if (p.iHeap)
+					{
+					aPool.iReserved += p.iSize;
+					__e32_atomic_store_rel32(&aPool.iCount, n + 1);
+					return ETrue;
+					}
+				c.Close();
+				}
+			if (size == least)
+				return EFalse;
+			size = Max(least, (size / 2) & ~(KPoolMargin - 1));
+			}
+		}
+
+	inline TAny* PoolAlloc(TInt aBytes)
+		{
+		if (aBytes < 0)
+			return NULL;
+		TPool& pool = Pool();
+		TUint32 seen = 0;
+		for (;;)
+			{
+			const TUint32 n = __e32_atomic_load_acq32(&pool.iCount);
+			for (TUint32 i = n; i-- > seen; )
+				{
+				TAny* p = pool.iHeaps[i].iHeap->Alloc(aBytes);
+				if (p)
+					return p;
+				}
+			seen = n;
+			while (__e32_atomic_swp_ord32(&pool.iLock, 1))
+				User::AfterHighRes(100);
+			// another thread may have made a heap meanwhile: that one is tried first
+			const TBool more = pool.iCount != n || GrowPool(pool, aBytes);
+			if (!more)
+				pool.iFull = 1;
+			__e32_atomic_store_rel32(&pool.iLock, 0);
+			if (!more)
+				return NULL;
+			}
+		}
+
+	// EFalse if the buffer is not the pool's
+	inline TBool PoolFree(TAny* aPtr)
+		{
+		TPool& pool = Pool();
+		const TUint32 n = __e32_atomic_load_acq32(&pool.iCount);
+		for (TUint32 i = 0; i < n; ++i)
+			{
+			const TPoolHeap& p = pool.iHeaps[i];
+			if ((TUint8*)aPtr >= p.iBase && (TUint8*)aPtr < p.iBase + p.iSize)
+				{
+				p.iHeap->Free(aPtr);
+				return ETrue;
+				}
+			}
+		return EFalse;
+		}
 
 	// aBytes > 0: allocated; < 0: freed
 	inline void Add(TInt aBytes)
@@ -164,24 +251,16 @@ namespace PhGMem
 			if (now > s->iPeak)
 				s->iPeak = now;
 			}
-		// the headroom needs AllocSize, a walk of the whole heap: every 64th change or a big one only (perf 2026-10-26:
-		// once per pixel buffer, it was ~6% of the compositor while scrolling)
-		static TUint changes;
-		if ((++changes & 63) && aBytes < KHeadroomBig && aBytes > -KHeadroomBig)
-			return;
-		RHeap* h = Pool();
-		if (!h)
-			h = &User::Heap();
-		TInt alloc = 0;
-		h->AllocSize(alloc);
-		s->iHeadroom = h->MaxLength() - alloc;
+		const TPool& pool = Pool();
+		s->iHeadroom = (pool.iFull ? (TInt)pool.iReserved : PoolLimit()) - now;
 		}
 
-	// pixel storage for the RI (riImage.cpp): from the pool (the process heap if there is none), counted
+	// pixel storage for the RI (riImage.cpp): from the pool (the process heap if it cannot give any), counted
 	inline TAny* AllocPixels(TInt aBytes)
 		{
-		RHeap* h = Pool();
-		TAny* p = h ? h->Alloc(aBytes) : User::Alloc(aBytes);
+		TAny* p = PoolAlloc(aBytes);
+		if (!p)
+			p = User::Alloc(aBytes);
 		if (p)
 			Add(aBytes);
 		return p;
@@ -191,10 +270,7 @@ namespace PhGMem
 		{
 		if (!aPtr)
 			return;
-		RHeap* h = Pool();
-		if (h)
-			h->Free(aPtr);
-		else
+		if (!PoolFree(aPtr))
 			User::Free(aPtr);
 		Add(-aBytes);
 		}
