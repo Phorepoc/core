@@ -11,7 +11,7 @@ epoc/up_*.cpp
 ../common/alloc.cpp
 ../common/heap_hybrid.cpp
 ../common/debugfunction.cpp
-../common/mem.cpp
+@toolchain/user64/mem_user.cpp
 ../common/secure.cpp
 unicode/collate.cpp
 unicode/unicode.cpp

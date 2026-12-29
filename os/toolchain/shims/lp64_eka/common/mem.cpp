@@ -26,6 +26,13 @@ EXPORT_D extern const TInt KHeapShrinkHysRatio = RHeap::EShrinkRatioDflt;
 
 extern "C" {
 
+#if defined(__SYMBIAN_LP64__)
+static inline TBool Ph64Aligned(const TAny* aA, const TAny* aB)
+	{
+	return (((TUintPtr)aA | (TUintPtr)aB) & 7) == 0;
+	}
+#endif
+
 #ifndef __MEMMOVE_MACHINE_CODED__
 
 #if defined(__SYMBIAN_LP64__)
@@ -33,10 +40,6 @@ extern "C" {
 // LDM/STM copies instead. On the arm64 phone that made the window server's CPU composer (4 MB per 720x1440 frame into
 // the write-buffered screen memory) about 6x slower than on 32-bit. Both pointers 8-byte aligned: four 64-bit words per
 // iteration in general registers (paired 16-byte loads/stores; no FP/SIMD -- the kernel builds this file too).
-static inline TBool Ph64Aligned(const TAny* aA, const TAny* aB)
-	{
-	return (((TUintPtr)aA | (TUintPtr)aB) & 7) == 0;
-	}
 static void Ph64CopyFwd(TUint64* aD, const TUint64* aS, TSizeT aN)
 	{
 	for (; aN >= 4; aN -= 4, aD += 4, aS += 4)

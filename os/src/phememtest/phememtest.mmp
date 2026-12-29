@@ -1,0 +1,13 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
+
+// phememtest.mmp -- OURS: copying and filling memory, right and how fast (see phememtest.cpp)
+TARGET			phememtest.exe
+TARGETTYPE		exe
+UID				0x1000007a 0xE70157AF
+VENDORID		0
+
+OS_LAYER_SYSTEMINCLUDE
+SOURCEPATH		.
+SOURCE			phememtest.cpp
+LIBRARY			euser.lib hal.lib
