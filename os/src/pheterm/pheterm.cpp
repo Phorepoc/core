@@ -112,10 +112,10 @@ public:
 			if (in.iCols != iCols || in.iRows != iRows)
 				{
 				// a tty created with another size (the boot-time tty is 80x24): resizing restarts its shell at the new size
-				// (eshell reads the console size once); show only what the new shell writes
-				iTty.Resize(aId, iCols, iRows);
-				iTty.Info(aId, in);
+				// (eshell reads the console size once); show only what the new shell writes. The place is the one from before the
+				// resize: a quick shell has written its first lines by the time an answer from after it arrives
 				v.iSeq = in.iEndSeq;
+				iTty.Resize(aId, iCols, iRows);
 				}
 			iViews.Append(v);
 			at = iViews.Count() - 1;
