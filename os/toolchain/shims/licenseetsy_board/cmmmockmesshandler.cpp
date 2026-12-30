@@ -26,6 +26,8 @@
 #include "cmmmessagerouter.h"
 #include "cmmcustomstubext.h"
 #include <pcktcs.h>
+#include <exterror.h>
+#include <ctsy/serviceapi/gsmerror.h>
 #include <ctsy/rmmcustomapi.h>
 #include <ctsy/serviceapi/cmmsmsutility.h>
 #include <ctsy/serviceapi/CMmUtility.h>
@@ -302,27 +304,35 @@ public:
     // the call ended: our hang-up, a failed dial, or the far end
     void CallGone( TInt aErr )
         {
+        const TBool byUser = iHangPending;
+        const TInt cause = iAt->TakeEndCause();         // "BUSY" / "NO ANSWER", KErrNone = not said
         if ( iCallStatus == RMobileCall::EStatusIdle )
+            {
+            iHangPending = EFalse;
             return;
+            }
         iAt->VoiceRoute( EFalse );
         CCallDataPackage pkg;
         pkg.SetCallIdAndMode( iCallId, RMobilePhone::EVoiceService );
         if ( iDialPending )
             {
-            iDialPending = EFalse;
-            CallStatus( RMobileCall::EStatusIdle );
-            Complete( EEtelCallDial, &pkg, aErr ? aErr : KErrEtelNoAnswer );
+            // given up here, or failed: the state reports complete the dial (or its cancellation) with the reason
+            iDialPending = iHangPending = EFalse;
+            const TInt failed = cause ? cause : aErr ? aErr : KErrEtelNoCarrier;
+            EndCall( byUser ? KErrGsmReleaseByUser : failed );
+            if ( !byUser )
+                Complete( EEtelCallDial, &pkg, failed );
+            RDebug::Printf( "[pheltsy] call %d not connected: %d", iCallId, byUser ? KErrGsmReleaseByUser : failed );
             return;
             }
         if ( iAnswerPending )
             {
-            iAnswerPending = EFalse;
-            CallStatus( RMobileCall::EStatusIdle );
+            iAnswerPending = iHangPending = EFalse;
+            CallStatus( RMobileCall::EStatusIdle, KErrGsmReleaseByUser );
             Complete( EEtelCallAnswer, &pkg, KErrGeneral );
             return;
             }
-        CallStatus( RMobileCall::EStatusDisconnecting );
-        CallStatus( RMobileCall::EStatusIdle );
+        EndCall( byUser ? UserEndReason() : KErrGsmReleaseByUser );
         if ( iHangPending )
             {
             iHangPending = EFalse;
@@ -335,7 +345,7 @@ public:
         if ( aErr == KErrNone )
             return;                                 // progress comes from AT+CLCC
         if ( aKind == CPheAt::ECmdDial )
-            CallGone( KErrEtelNoAnswer );
+            CallGone( KErrEtelNoCarrier );
         else if ( aKind == CPheAt::ECmdAnswer )
             CallGone( KErrGeneral );
         else if ( aKind == CPheAt::ECmdHangUp && iHangPending )
@@ -483,13 +493,26 @@ private:
         if ( Mgr() )
             Mgr()->Complete( aIpc, aPackage, aResult );
         }
-    void CallStatus( RMobileCall::TMobileCallStatus aStatus )
+    // aReason: why the call ends (Disconnecting and Idle). The Common TSY takes an Idle without a reason for a fault: it completes a
+    // pending dial or hang-up with KErrNotReady and leaves KErrGeneral as the call's exit code, which the Phone application shows as
+    // "Not allowed".
+    void CallStatus( RMobileCall::TMobileCallStatus aStatus, TInt aReason = KErrNone )
         {
         iCallStatus = aStatus;
         CCallDataPackage pkg;
         pkg.SetCallIdAndMode( iCallId, RMobilePhone::EVoiceService );
         pkg.PackData( &aStatus );
-        Complete( EMobileCallNotifyMobileCallStatusChange, &pkg );
+        Complete( EMobileCallNotifyMobileCallStatusChange, &pkg, aReason );
+        }
+    // the reason of an end asked for on this side: a ringing call is rejected, any other one released
+    TInt UserEndReason() const
+        {
+        return iCallStatus == RMobileCall::EStatusRinging ? KErrGsmBusyUserRequest : KErrGsmReleaseByUser;
+        }
+    void EndCall( TInt aReason )
+        {
+        CallStatus( RMobileCall::EStatusDisconnecting, aReason );
+        CallStatus( RMobileCall::EStatusIdle, aReason );
         }
     void CallInfo( TInt aIpc, TBool aMt )
         {
@@ -696,6 +719,13 @@ private:
             CallStatus( RMobileCall::EStatusConnecting );
             Post( EFmDialProgress, 15, 1 );     // answered after 1.5 s
             }
+        else if ( iNumber.Right( 4 ) == _L( "0017" ) || iNumber.Right( 4 ) == _L( "0018" ) )
+            {
+            // two numbers that never answer: cause 17 (busy) and 19 (no answer) of 3GPP TS 24.008
+            const TInt cause = iNumber.Right( 1 ) == _L( "7" ) ? KErrGsmCCUserBusy : KErrGsmCCUserAlertingNoAnswer;
+            RDebug::Printf( "[fakemodem] call %d not answered: %d", iCallId, cause );
+            EndCall( cause );
+            }
         else
             {
             CallStatus( RMobileCall::EStatusConnected );
@@ -716,8 +746,7 @@ private:
             return;
             }
 #endif
-        CallStatus( RMobileCall::EStatusDisconnecting );
-        CallStatus( RMobileCall::EStatusIdle );
+        EndCall( UserEndReason() );
         CCallDataPackage pkg;
         pkg.SetCallIdAndMode( iCallId, RMobilePhone::EVoiceService );
         Complete( EEtelCallHangUp, &pkg );
@@ -1020,10 +1049,16 @@ private:
         TBuf<32> num;
         if ( RProperty::Get( KFmPropCat, KFmPropRing, num ) == KErrNone )
             {
-            if ( num.Length() > 0 && !iRingSeen && iBooted && iCallStatus == RMobileCall::EStatusIdle )
+            if ( num.Length() > 0 && num != _L( "end" ) && !iRingSeen && iBooted && iCallStatus == RMobileCall::EStatusIdle )
                 {
                 iRingSeen = ETrue;
                 DoRing( num );
+                }
+            else if ( num == _L( "end" ) && !iRingSeen && iCallStatus != RMobileCall::EStatusIdle )
+                {
+                iRingSeen = ETrue;
+                EndCall( KErrGsmReleaseByUser );
+                RDebug::Printf( "[fakemodem] call %d ended by the other side", iCallId );
                 }
             else if ( num.Length() == 0 )
                 iRingSeen = EFalse;

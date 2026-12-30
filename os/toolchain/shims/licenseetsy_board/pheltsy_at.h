@@ -142,11 +142,14 @@ public:
 			}
 		c.Append(';');
 		iInCall = ETrue;
+		iEndCause = KErrNone;
 		RDebug::Printf("[pheltsy] dial %S", &c);
 		return Queue(ECmdDial, c);
 		}
 	TInt Answer()	{ return Queue(ECmdAnswer, _L8("ATA")); }
 	TInt HangUp()	{ return Queue(ECmdHangUp, _L8("AT+CHUP")); }
+	// what the modem said when the call ended ("BUSY", "NO ANSWER"); KErrNone = nothing. Reading it clears it.
+	TInt TakeEndCause()	{ const TInt cause = iEndCause; iEndCause = KErrNone; return cause; }
 	// M4 SMS: AT+CMGS=<TPDU length>, "> " prompt, "00" (the SIM's SMSC) + the TPDU in hex + Ctrl-Z
 	TInt SendSms(const TDesC8& aTpdu)
 		{
@@ -758,6 +761,10 @@ private:
 			{
 			if (aLine.Find(_L8("ERROR")) != 0)	// a call ended / failed: re-read the call list now
 				{
+				if (aLine == _L8("BUSY"))
+					iEndCause = KErrGsmCCUserBusy;
+				else if (aLine == _L8("NO ANSWER"))
+					iEndCause = KErrGsmCCUserAlertingNoAnswer;
 				iInCall = ETrue;
 				iLastClcc = iTicks - 10;
 				iWantCeer = ETrue;				// and ask why (AT+CEER: the release cause)
@@ -1188,6 +1195,7 @@ private:
 	TQueued iQ[KQ];
 	TInt iQn;
 	TCmdKind iKind;
+	TInt iEndCause;					// see TakeEndCause
 	TBool iInCall, iClccMt, iPduSent, iPduNext, iAudioReady, iCdsNext, iWantCeer;
 	TInt iDiag;
 	TInt iData, iDataRounds, iUsbnet, iRxErrors;	// mobile data setup (DataStep)

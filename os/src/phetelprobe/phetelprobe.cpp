@@ -363,6 +363,20 @@ TInt E32Main()
 			delete cleanup;
 			return KErrNone;
 			}
+		if (rest.Left(3).Compare(_L("end")) == 0)
+			{
+			// "stim end 20": after 20 seconds the other side ends the call
+			TInt seconds = 0;
+			TLex lex(rest.Mid(3));
+			lex.SkipSpace();
+			lex.Val(seconds);
+			RProperty::Define(KStimCat, 1, RProperty::EText, TSecurityPolicy(TSecurityPolicy::EAlwaysPass), TSecurityPolicy(TSecurityPolicy::EAlwaysPass));
+			RProperty::Set(KStimCat, 1, KNullDesC);
+			User::After(Max(3, seconds) * 1000000);
+			RProperty::Set(KStimCat, 1, _L("end"));
+			delete cleanup;
+			return KErrNone;
+			}
 		TPtrC arg = rest.Mid(ring ? 5 : 4);
 		RDebug::Print(_L("[phetelprobe] stimulus: %S '%S'"), ring ? &_L("ring") : &_L("sms"), &arg);
 		User::After(35 * 1000000);
