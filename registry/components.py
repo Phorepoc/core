@@ -2903,7 +2903,8 @@ COMPONENTS = {
     # the common TSY's system-state plug-in (ECOM 0x102859CD): CTSY creates it at phone construction
     "ctsysystemstateplugin": dict(mmp="oss.FCL.sf.os.cellularsrv/telephonyserverplugins/common_tsy/systemstateplugin/group/ctsysystemstateplugin.mmp", flags=API_REF_LAST),
     "etelmm": dict(mmp="oss.FCL.sf.os.cellularsrv/telephonyserver/etelmultimode/group/etelmm.mmp"),
-    "logcli": dict(mmp=f"{PDATA}/loggingservices/eventlogger/group/LOGCLI.MMP"),
+    "logcli": dict(mmp=f"{PDATA}/loggingservices/eventlogger/group/LOGCLI.MMP",
+                   drop=["logtype.cpp"], extra=["toolchain/shims/eventlogger_board/logtype.cpp"]),   # an event type's description ends at its column
     # the log engine server (CLogClient connects at construction: Logs exited -1 without it) +
     # its contacts-matching plug-in
     "logserv": dict(mmp=f"{PDATA}/loggingservices/eventlogger/group/logserv.mmp",
