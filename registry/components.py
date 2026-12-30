@@ -3327,6 +3327,8 @@ COMPONENTS = {
                          # return, the handler dead code -- the same release behaviour
                          defs=["try=if(1)", "catch(x)=if(0)", "throw="]),   # <- phoneuiview; ALSO: oss.FCL.sf.app.phone/phoneapp/phoneuiutils/group/phoneuiutils.mmp
     "cauiengine": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.phonesrv/phoneclientserver/CallUI/Group/CaUiEngine.mmp"),   # <- phoneuiutils
+    # the provider of the application interworking service "call" (KAiwCmdCall): "Voice call" in Contacts, the log and tel: links do nothing without it
+    "cauiplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.phonesrv/phoneclientserver/CallUI/Group/CaUiPlugin.mmp"),
     "mmscli": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/mmsengine/clientmtm/bld/mmsclient.mmp"),   # <- cauiengine; ALSO: oss.FCL.sf.app.messaging/mmsengine/clientmtm/bld/mmsclient.mmp
     # the Converged Connection Handler client (iptelephony, RCL_3 only: master is empty) -- serviceselector's
     "cch": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.iptelephony/convergedconnectionhandler/cchclientapi/group/cch.mmp"),
