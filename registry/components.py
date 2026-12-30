@@ -1367,6 +1367,8 @@ COMPONENTS = {
     # the TLV renderer of vgrenderer (ESVGRendererTLV): AknIcon (_NGATESTING) sends every SVG/SVG-T icon to
     # CAknNGAFormatHandler, whose engine loads PseudoVG.dll -- without it every 3rd-party app icon and theme
     "pseudovg": dict(mmp="oss.FCL.sf.mw.svgt/svgtopt/VGRenderer/PseudoVG/group/PseudoVG.mmp",
+                     # the numbers in a recorded picture start again with each one (the icon cache goes by the data)
+                     drop=["pseodovgrendererimpl.cpp"], extra=["toolchain/shims/pseudovg/PseodoVGRendererImpl.cpp"],
                      defs=["__int64=long long", "__declspec(x)="]),
     # the software OpenVG = the Khronos reference implementation (sfopenvg). It wants P.I.P.S.
     # libc/libm/libstdcpp but only uses math + mem/str -> estlib provides them (`libs`). Its

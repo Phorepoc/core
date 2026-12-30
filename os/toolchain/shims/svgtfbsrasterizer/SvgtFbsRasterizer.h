@@ -204,6 +204,7 @@ private: //Data members
     TBool iDiskScanned;
     RArray<TDiskEnt> iDiskIdx;  // oldest first
     TInt iDiskBytes;
+    TInt iDiskLimit;
     TInt iDiskHits;
     TInt iDiskMiss;
     TInt iDiskStores;

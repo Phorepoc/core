@@ -1025,11 +1025,14 @@ void CSvgtFbsRasterizer::ClearAlphaCache()
 // One file per icon in C:\private\<sid>\iconcache\<hi><lo>.ic : 12 words of header, then the bitmap rows, then (colour
 // icons) the EGray256 alpha plane that answers the mask request. The key (RenderL) hashes the NVG payload, size, scale
 // mode, rotation, margin flag, display mode, mask flag and fill colour, so a new skin/theme simply misses. Every file is
-// checksummed (header and payload); a mismatch deletes it. Total bounded at KDiskMaxBytes, oldest (by use) evicted first.
+// checksummed (header and payload); a mismatch deletes it. The total is bounded by iDiskLimit, oldest (by use) evicted first.
 // C: has FileCacheWrite ON, so the create+write costs a memcpy; the real flush happens in the background.
 static const TUint32 KDiskMagic = 0x43494850u;      // 'PHIC'
 static const TUint32 KDiskVersion = 5;              // bump when the pixel pipeline / file layout changes (5: the unused byte of a pixel is 255; 4: 16 samples a pixel again; 3: icons drawn in the ALFRED server's context; 2: the LP64 estlib floor fix)
-static const TInt KDiskMaxBytes = 4 * 1024 * 1024;
+// a shell draws the icon of every application in turn, always in the same order: where they do not all fit, the oldest that goes is the next one asked for, and not
+// one is found again. A hundred icons take 4 MB at 360x640 and 16 MB at 720x1280, so the limit is a share of what is free on the drive, between these two
+static const TInt KDiskMinBytes = 4 * 1024 * 1024;
+static const TInt KDiskMaxBytes = 64 * 1024 * 1024;
 static const TInt KDiskMaxFile = 256 * 1024;
 static const TInt KDiskHdrWords = 12;
 _LIT(KDiskDirFmt, "C:\\private\\%08x\\iconcache\\");
@@ -1082,6 +1085,7 @@ TBool CSvgtFbsRasterizer::DiskEnsure()
 void CSvgtFbsRasterizer::DiskScan()
     {
     iDiskScanned = ETrue;
+    iDiskLimit = KDiskMinBytes;
     TBuf<64> dir;
     dir.Format(KDiskDirFmt, (TUint)RProcess().SecureId().iId);
     CDir* list = NULL;
@@ -1112,8 +1116,13 @@ void CSvgtFbsRasterizer::DiskScan()
         iDiskBytes += e.iSize;
         }
     delete list;
+    TVolumeInfo volume;
+    if (iFs.Volume(volume, EDriveC) == KErrNone)
+        {
+        iDiskLimit = (TInt)Max((TInt64)KDiskMinBytes, Min((TInt64)KDiskMaxBytes, (volume.iFree + iDiskBytes) / 8));
+        }
     RDebug::Printf("PH: [raster] disk cache: sid=%08x %d files, %d bytes (limit %d), strays deleted %d, scan %u ms", (TUint)RProcess().SecureId().iId, iDiskIdx.Count(), iDiskBytes,
-                   KDiskMaxBytes, strays, (TUint)(User::NTickCount() - t0));
+                   iDiskLimit, strays, (TUint)(User::NTickCount() - t0));
     }
 
 TInt CSvgtFbsRasterizer::DiskFind(TUint32 aLo, TUint32 aHi) const
@@ -1399,7 +1408,7 @@ void CSvgtFbsRasterizer::DiskMaintain()
             }
         }
     iDiskPend.Reset();
-    while (iDiskIdx.Count() > 1 && iDiskBytes > KDiskMaxBytes)
+    while (iDiskIdx.Count() > 1 && iDiskBytes > iDiskLimit)
         {
         DiskDrop(0, ETrue);
         iDiskEvict++;
