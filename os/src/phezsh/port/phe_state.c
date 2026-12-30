@@ -803,6 +803,7 @@ char *phe_state_make(Eprog prog, Wordcode beg, const char *context, int pipes, i
 			put_str((char *)getdata(n));
 	put_int((int)mask);
 	put_num(mypid);
+	put_num(ppid);
 	put_num(lastpid);
 	put_num(zsh_subshell + 1);
 	put_num(lineno);
@@ -973,6 +974,7 @@ static void take_over(void)
 		zaddlinknode(dirstack, get_str());
 	umask((mode_t)get_int());
 	mypid = get_num();
+	ppid = get_num();
 	lastpid = get_num();
 	zsh_subshell = get_num();
 	lineno = get_num();

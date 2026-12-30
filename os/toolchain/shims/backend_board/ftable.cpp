@@ -37,6 +37,7 @@
 #include "systemspecialfilercg.h"
 #include "link.h"
 #include "spawn_r.h"
+#include "phe_parent.h"
 #include "fdtransfer_srv.h"
 #include "fdtransfer_cli.h"
 #include <sys/socket.h>
@@ -76,10 +77,33 @@ enum
 	ESlotEnv = 0xc,
 	// for popen3
 	ESlotStdPipe2 = 0xd,
+	// Phorepoc: for all but popen3
+	ESlotUmask = 0xd,
 	ESlotStdPipe3,
 	ESlotSignalMask
 
 	};
+
+// Phorepoc: getppid() and umask() (handlepms_ph.cpp)
+static TUint gParentPid = 0;
+static TInt gUmask = 022;
+
+int PheParentPid()
+	{
+	RProcess parent;
+	if (gParentPid == 0 || parent.Open(TProcessId(gParentPid)) != KErrNone)
+		return 1;
+	const TBool lives = parent.ExitType() == EExitPending;
+	parent.Close();
+	return lives ? (int)gParentPid : 1;
+	}
+
+int PheSetUmask(int aMask)
+	{
+	const TInt before = gUmask;
+	gUmask = aMask;
+	return before;
+	}
 
 CFileTable::CFileTable() : iFids(KMinFds),
 						   iRConnectionList(KMinConnections)
@@ -832,6 +856,7 @@ int CFileTable::popen(const wchar_t* aFile, const wchar_t* aCmd,
    	childproc.SetParameter(ESlotParentId, RProcess().Id());
    	// Pass in the child type
    	childproc.SetParameter(ESlotChildType, EPopenChild);
+	childproc.SetParameter(ESlotUmask, gUmask);
 
 	// Pass in the appropriate pipe handle to the child.
 	if (aMode[0] == 'r')
@@ -1233,6 +1258,7 @@ int CFileTable::system(const wchar_t* aCmd, const wchar_t* aCmdArg, int& anErrno
 		childproc.SetParameter(ESlotParentId, RProcess().Id());
    		// Pass in the child type
    		childproc.SetParameter(ESlotChildType, ESystemChild);
+		childproc.SetParameter(ESlotUmask, gUmask);
 
 
 		// begin critical section
@@ -1324,6 +1350,7 @@ int CFileTable::posix_spawn(int* aPid, const wchar_t* aFile,
 	childproc.SetParameter(ESlotParentId, RProcess().Id());
    	// Pass in the child type
    	childproc.SetParameter(ESlotChildType, ESpawnChild);
+	childproc.SetParameter(ESlotUmask, gUmask);
 
 	if (aEnvp && aEnvp[0])
 		{
@@ -1598,6 +1625,11 @@ void CFileTable::CheckOrigins(wchar_t**& aEnvp, int& aCount)
 		// Some error. I will never know how I was conceived.
 		return;
 		}
+
+	gParentPid = (TUint)parentId;
+	TInt mask;
+	if (how != EPopen3Child && User::GetTIntParameter(ESlotUmask, mask) == KErrNone)
+		gUmask = mask;
 
 #ifdef SYMBIAN_OE_POSIX_SIGNALS
 	TBuf<16> sigmask;

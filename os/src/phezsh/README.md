@@ -58,7 +58,7 @@ What zsh does in a forked child (5.9.2 `Src/exec.c`), and how it is done here:
 | `execpline()` | keeps a stopped pipeline going (job control) | not done |
 
 The state (`port/phe_state.c`) is one block: parameters with their attributes and levels, functions, aliases, options, positional
-parameters, `$?` `$$` `$!`, traps that a subshell keeps, modules and what they provide, math functions, the job list, open descriptors,
+parameters, `$?` `$$` `$PPID` `$!`, traps that a subshell keeps, modules and what they provide, math functions, the job list, open descriptors,
 the function stack, directories, umask. Both ends are the same program, so numbers and compiled code go over as they are in memory.
 
 A script (a text file, with or without `#!`) is started by its interpreter (`port/phe_script.c`): the loader knows only its own images.
