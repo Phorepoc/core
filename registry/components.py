@@ -2247,6 +2247,11 @@ COMPONENTS = {
     "pcsserver": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.contacts/predictivesearch/PcsServer/group/PcsServer.mmp"),
     "pcsalgorithm1": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.contacts/predictivesearch/PcsAlgorithm/Algorithm1/group/PcsAlgorithm1.mmp"),
     "pcsalgorithm2": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.contacts/predictivesearch/PcsAlgorithm/Algorithm2/group/PcsAlgorithm2.mmp"),
+    # what the search server searches: the contacts (without it the search field of Contacts finds nothing)
+    "pscontactdatastore": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.contacts/predictivesearch/adapters/contacts/group/pscontactdatastore.mmp"),
+    # Contacts' order by the rules of the language, and the matching of name parts
+    "cntsortplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.contacts/phonebookengines/CntSortPlugin/group/CntSortPlugin.mmp"),
+    "cntfindplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.contacts/phonebookengines/CntFindPlugin/group/CntFindPlugin.mmp"),
     "ccappcommlauncherplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.contacts/phonebookui/Phonebook2/ccapplication/ccacommlauncherplugin/group/ccappcommlauncherplugin.mmp"),
     "ccappdetailsviewplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.contacts/phonebookui/Phonebook2/ccapplication/ccadetailsviewplugin/group/ccappdetailsviewplugin.mmp"),   # the root
     "ccacontactorservice": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.contacts/phonebookui/Phonebook2/ccapplication/ccacontactorservice/group/ccacontactorservice.mmp"),   # the root
@@ -2262,6 +2267,7 @@ COMPONENTS = {
                       extra=["toolchain/shims/ccapputil_fix/ccappimagedecoding.cpp", "toolchain/shims/picture_turn/pictureturn.cpp"]),   # <- ccaapp.mmp
     "vcard": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.organizer/pimappsupport/vcardandvcal/group/VCard.MMP"),   # <- vpbkvcardeng; ALSO: oss.FCL.sf.app.organizer/pimappsupport/vcardandvcal/group/VCard.MMP
     "sortutil": dict(mmp="oss.FCL.sf.os.textandloc/textandlocutils/sortutil/group/SortUtil.mmp"),   # <- pbk2uipolicy
+    "sortutilimpl": dict(mmp="oss.FCL.sf.os.textandloc/textandlocutils/sortutil/group/SortUtilImpl.mmp"),   # sortutil.dll loads it by name; cntsortplugin fails without it
     "pbk2rclsetting": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.contacts/phonebookui/Phonebook2/remotecontactlookup/settingplugin/group/pbk2rclsetting.mmp"),   # its .rsg <- pbk2rclengine
     "pbk2rclengine": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.contacts/phonebookui/Phonebook2/remotecontactlookup/engine/group/pbk2rclengine.mmp", flags=UNRELEASED_INC),   # <- pbk2exnameslistplugin
     "pbkview": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.contacts/phonebookui/Phonebook/group/PbkView.mmp", flags=UNRELEASED_INC),   # <- pbk2rclengine
