@@ -853,7 +853,11 @@ TBool CDbReorderWindowStage::DoEvaluateL(TInt& aWork)
 		if (iRows.Count())
 			{
 			iRows.Sort();
-			iRecords.AppendL((const TDbRecordId*)&iRows[0],iRows.Count());
+			for (TInt ii=0;ii<iRows.Count();++ii)	// LP64: RArray<TUint> keeps one number per 8 bytes, a record id is 4 bytes
+				{
+				TDbRecordId id=iRows[ii];
+				iRecords.AppendL(id);
+				}
 			iRows.Reset();
 			}
 	case EComplete:

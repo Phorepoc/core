@@ -1587,7 +1587,12 @@ TInt CScreen::GetScreenSizeModeListL()
 	CleanupClosePushL(list);
 	TInt count=GetScreenSizeModeList(list);
 		User::LeaveIfError(count);
-	CWsClient::ReplyBuf(&list[0], count*sizeof(TInt));
+	// the reply is an array of TInt; on 64 bit RArray<TInt> keeps one number per 8 bytes
+	TInt* const modes=static_cast<TInt*>(User::AllocLC(Max(count,1)*sizeof(TInt)));
+	for (TInt ii=0; ii<count; ++ii)
+		modes[ii]=list[ii];
+	CWsClient::ReplyBuf(modes, count*sizeof(TInt));
+	CleanupStack::PopAndDestroy(modes);
 	CleanupStack::PopAndDestroy(&list);
 	return count;
 	}

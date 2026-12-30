@@ -2756,8 +2756,32 @@ void E32Image::SortCurrentImportList()
 	{
 	if (!iCurrentImportListSorted)
 		{
-		RArray<TUint> array((TUint*)iCurrentImportList, iCurrentImportCount);
-		array.Sort();
+		// LP64: RArray<TUint> takes 8 bytes for a number; laid over this list of TUint32 it sorted pairs and wrote behind the
+		// list. Sorted in place here (heap sort)
+		TUint32* const a = iCurrentImportList;
+		TInt n = iCurrentImportCount;
+		for (TInt start = n / 2; n > 1; )
+			{
+			TUint32 v;
+			if (start > 0)
+				v = a[--start];
+			else
+				{
+				v = a[--n];
+				a[n] = a[0];
+				}
+			TInt i = start;
+			for (TInt child = 2 * i + 1; child < n; child = 2 * i + 1)
+				{
+				if (child + 1 < n && a[child + 1] > a[child])
+					++child;
+				if (a[child] <= v)
+					break;
+				a[i] = a[child];
+				i = child;
+				}
+			a[i] = v;
+			}
 		iCurrentImportListSorted = (TUint8)ETrue;
 		}
 	}
