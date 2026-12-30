@@ -342,6 +342,8 @@ TAny* RHybridHeap::operator new(TSizeT aSize, TAny* aBase) __NO_THROW
 void RHybridHeap::Construct(TBool aSingleThread, TBool aDLOnly, TBool aUseAdjust, TInt aAlign)
 {
 	iAlign = aAlign ? aAlign : RHybridHeap::ECellAlignment;
+	if (iAlign == (TInt)sizeof(TInt32))		// legal for a caller (cells are aligned to 8 in any case); on 64 bit a cell holds pointers
+		iAlign = Max(iAlign, (TInt)sizeof(TAny*));
 	__ASSERT_ALWAYS((TUint32)iAlign>=sizeof(TAny*) && __POWER_OF_2(iAlign), HEAP_PANIC(ETHeapNewBadAlignment));
 
 	// This initialisation cannot be done in RHeap() for compatibility reasons
