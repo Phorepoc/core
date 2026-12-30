@@ -155,12 +155,12 @@
  */
 /* Limits of ptrdiff_t. */
 #if defined(__LP64__)	/* LP64 */
-#define	PTRDIFF_MIN	INT64_MIN
+#define	PTRDIFF_MIN	(-__PTRDIFF_MAX__ - 1)
 #else
 #define	PTRDIFF_MIN	INT32_MIN
 #endif
 #if defined(__LP64__)	/* LP64 */
-#define	PTRDIFF_MAX	INT64_MAX
+#define	PTRDIFF_MAX	__PTRDIFF_MAX__
 #else
 #define	PTRDIFF_MAX	INT32_MAX
 #endif
@@ -171,7 +171,7 @@
 
 /* Limit of size_t. */
 #if defined(__LP64__)	/* LP64 */
-#define	SIZE_MAX	UINT64_MAX
+#define	SIZE_MAX	__SIZE_MAX__		/* of the type size_t itself: std::min( SIZE_MAX / n, size ) */
 #else
 #define	SIZE_MAX	UINT32_MAX
 #endif
