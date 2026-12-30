@@ -709,20 +709,21 @@ COMPONENTS = {
                  # getaddrinfo.c: whole IPv6 addresses when any family is asked for, and "localhost" in both
                  # getnameinfo.c: takes the short IPv4 address that getsockname() and accept() return (ssh -L, libdbus)
                  # clock_funcs.cpp: clock_gettime() gave microseconds since the year 0 as nanoseconds; CLOCK_MONOTONIC
+                 # refill.c: a line on standard input longer than stdio's buffer overwrote the memory behind it
                  # sendmsg.c, recvmsg.c: no control data is said to have come; a descriptor to pass is an error; empty datagrams
-                 drop=["getenv.c", "getaddrinfo.c", "getnameinfo.c", "ualloc.cpp", "ucrt0.cpp", "clock_funcs.cpp", "sendmsg.c", "recvmsg.c"],
+                 drop=["getenv.c", "getaddrinfo.c", "getnameinfo.c", "ualloc.cpp", "ucrt0.cpp", "clock_funcs.cpp", "sendmsg.c", "recvmsg.c", "refill.c"],
                  extra=["toolchain/shims/libc_findenv/getenv.c", "toolchain/shims/libc_getaddrinfo/getaddrinfo.c", "toolchain/shims/libc_getnameinfo/getnameinfo.c", "toolchain/shims/libc_alloc8/ualloc.cpp",
                         "toolchain/shims/libc_cmdline/ucrt0.cpp", "toolchain/shims/libc_clock/clock_funcs.cpp",
-                        "toolchain/shims/libc_msg/sendmsg.c", "toolchain/shims/libc_msg/recvmsg.c"],
+                        "toolchain/shims/libc_msg/sendmsg.c", "toolchain/shims/libc_msg/recvmsg.c", "toolchain/shims/libc_stdin/refill.c"],
                  x32_drop=["jmp_marm.cia", "vfscanf.c", "getenv.c", "getaddrinfo.c", "getnameinfo.c", "ualloc.cpp", "ucrt0.cpp", "clock_funcs.cpp",
-                           "sendmsg.c", "recvmsg.c"],
+                           "sendmsg.c", "recvmsg.c", "refill.c"],
                  x32_extra=["toolchain/x32/x64user/xu_setjmp.cpp",
                             "toolchain/x32/x64user/libc_vfscanf_x32.c",
                             "toolchain/shims/libc_findenv/getenv.c",
                             "toolchain/shims/libc_getaddrinfo/getaddrinfo.c", "toolchain/shims/libc_getnameinfo/getnameinfo.c",
                             "toolchain/shims/libc_alloc8/ualloc.cpp",
                             "toolchain/shims/libc_cmdline/ucrt0.cpp", "toolchain/shims/libc_clock/clock_funcs.cpp",
-                            "toolchain/shims/libc_msg/sendmsg.c", "toolchain/shims/libc_msg/recvmsg.c"]),
+                            "toolchain/shims/libc_msg/sendmsg.c", "toolchain/shims/libc_msg/recvmsg.c", "toolchain/shims/libc_stdin/refill.c"]),
     # the comms/time client DLLs backend + libc import (thin RSessionBase clients: their servers
     # are absent, so Connect() fails cleanly instead of hitting a loud unimpl stub)
     "rpipe": dict(mmp="oss.FCL.sf.os.kernelhwsrv/kernel/eka/euser/rpipe.mmp"),
