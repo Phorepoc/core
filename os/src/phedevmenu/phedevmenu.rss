@@ -196,7 +196,7 @@ RESOURCE AVKON_SETTING_PAGE r_phedevmenu_shell_page
 RESOURCE AVKON_SETTING_PAGE r_phedevmenu_render_page
 	{
 	label = "UI renderer";
-	hint_text = "Takes effect after reboot. Alfred needs GPU acceleration; without it Classic is faster.";
+	hint_text = "Takes effect after reboot. With ALFRED the open applications show themselves live.";
 	type = EAknCtPopupSettingList;
 	editor_resource_id = r_phedevmenu_popup_list;
 	}
@@ -212,13 +212,13 @@ RESOURCE ARRAY r_phedevmenu_render_values
 	items =
 		{
 		AVKON_ENUMERATED_TEXT { value = 0; text = "Classic"; },
-		AVKON_ENUMERATED_TEXT { value = 1; text = "Alfred (GPU)"; }
+		AVKON_ENUMERATED_TEXT { value = 1; text = "ALFRED"; }
 		};
 	}
 
 RESOURCE ARRAY r_phedevmenu_render_popup
 	{
-	items = { LBUF { txt = "Classic"; }, LBUF { txt = "Alfred (GPU)"; } };
+	items = { LBUF { txt = "Classic"; }, LBUF { txt = "ALFRED"; } };
 	}
 
 RESOURCE AVKON_SETTING_PAGE r_phedevmenu_aa_page
@@ -253,7 +253,7 @@ RESOURCE ARRAY r_phedevmenu_aa_popup
 RESOURCE AVKON_SETTING_PAGE r_phedevmenu_gpu_page
 	{
 	label = "UI GPU acceleration";
-	hint_text = "Takes effect after reboot. Alfred draws fills and strokes on the GPU.";
+	hint_text = "Takes effect after reboot. ALFRED draws fills and strokes on the GPU.";
 	type = EAknCtPopupSettingList;
 	editor_resource_id = r_phedevmenu_popup_list;
 	}
