@@ -228,7 +228,7 @@ void CPheBootAnim::TurnL()
 		iScreen->GetScreenModeSizeAndRotation(modes[i] - 1, m);
 		if (choice && (m.iPixelSize.iWidth > m.iPixelSize.iHeight) != (choice == 2))
 			continue;
-		if (modes[i] - 1 != iScreen->CurrentScreenMode())
+		if (native == 1 || modes[i] - 1 != iScreen->CurrentScreenMode())				// at the display's own size this is the program's mode, not the screen's
 			iScreen->SetScreenMode(modes[i] - 1);
 		iScreen->SetAppScreenMode(modes[i] - 1);										// what SizeInPixels() follows
 		return;
