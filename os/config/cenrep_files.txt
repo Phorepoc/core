@@ -27,6 +27,8 @@
 ../../config/cenrep/E7015830.txt
 # OURS: the start-up animation (src/phebootanim): animation, word
 ../../config/cenrep/E7015840.txt
+# OURS: the status LED (src/pheled/pheled.h): on, the colour of each event
+../../config/cenrep/E7015850.txt
 # OURS copy of the generated file (menucontentsrv s60mcs confml): About (10005a22) left out of KMenuHideCPApplication (key 0xA),
 # so the launcher lists it in Applications as well as Control Panel
 ../../config/cenrep/101F8847.txt

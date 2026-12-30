@@ -1004,6 +1004,9 @@ COMPONENTS = {
                             drop=["PowerStatePlugin.cpp", "LightPlugin.cpp", "VibraPlugin.cpp"],
                             extra=["src/hwrm/PowerStatePlugin.cpp", "src/hwrm/LightPlugin.cpp", "src/hwrm/VibraPlugin.cpp"],
                             libs=["hal.lib", "centralrepository.lib", "efsrv.lib"]),   # (the boot guard timeout, developer menu key 3; efsrv: the installed shells, pheshells.h)
+    # OURS: the status LED (src/pheled): off after a finished start, then battery, missed calls, messages and programs' lights
+    # (CHWRMLight, ECustomTarget1). Ends at once on a board without an LED (phhal.h EPhHalPowerLed)
+    "pheled": dict(mmp=os.path.join(OS_ROOT, "src/pheled/pheled.mmp")),
     # key-sound anim plug-in deps: tactile click plug-in + HWRM light client (client side only)
     "tactilearearegistry": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.hapticsservices/tactilefeedback/tactilearearegistry/group/tactilearearegistry.mmp"),
     "tactileclickplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.hapticsservices/tactilefeedback/tactileclickplugin/group/tactileclickplugin.mmp"),

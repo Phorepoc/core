@@ -107,6 +107,8 @@ RESOURCE SSM_COMMAND_LIST r_cmds
 	,r_cmd_phesop64inst
 	// prio 0x7E09 -- PHOREPOC OTA (the board's pheupdagent): reports a finished update to fotaserver (update.resp)
 	,r_cmd_pheupdagent
+	// prio 0x7E0A -- PHOREPOC status LED (src/pheled): what it shows after the start; exits at once on a device without one
+	,r_cmd_pheled
         };
     }
 
@@ -218,6 +220,18 @@ RESOURCE SSM_START_PROCESS_INFO r_cmd_phemenuwarm
     {
     priority = 0x7E03;
     name = "z:\\sys\\bin\\phemenuwarm.exe";
+    execution_behaviour = ESsmFireAndForget;
+    }
+
+// ---------------------------------------------------------------------------
+// r_cmd_pheled -- src/pheled: takes over the status LED when the home screen is up and shows battery, calls, messages and programs'
+// lights with it. Non-critical: a ROM without pheled.exe skips it.
+// ---------------------------------------------------------------------------
+//
+RESOURCE SSM_START_PROCESS_INFO r_cmd_pheled
+    {
+    priority = 0x7E0A;
+    name = "z:\\sys\\bin\\pheled.exe";
     execution_behaviour = ESsmFireAndForget;
     }
 
