@@ -898,7 +898,8 @@ static TBool Enabled(TInt& aTtys)
 static void RunL()
 	{
 	TBuf<32> cmd;
-	User::CommandLine(cmd);
+	if (User::CommandLineLength() <= cmd.MaxLength())
+		User::CommandLine(cmd);
 	TInt ttys;
 	TBool on = Enabled(ttys);
 	if (!on && cmd.FindF(_L("force")) < 0)

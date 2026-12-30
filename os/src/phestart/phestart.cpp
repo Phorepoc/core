@@ -30,6 +30,8 @@ static TPtrC Token(TLex& aLex)
 static TInt Run()
 	{
 	TBuf<256> cmdline;
+	if (User::CommandLineLength() > cmdline.MaxLength())
+		return KErrTooBig;
 	User::CommandLine(cmdline);
 	TLex lex(cmdline);
 	// a name or document with spaces comes quoted: phestart "Cut the rope.exe"

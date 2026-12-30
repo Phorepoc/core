@@ -33,6 +33,8 @@ static TInt KeepAwake(TAny*)
 static TInt Run()
 	{
 	TBuf<512> cmd;
+	if (User::CommandLineLength() > cmd.MaxLength())
+		return KErrTooBig;
 	User::CommandLine(cmd);
 	TLex lex(cmd);
 	// a path with spaces comes quoted: "e:\data\some package.sis" e

@@ -61,7 +61,8 @@ private:
 static TInt RunL()
 	{
 	TBuf<32> cmd;
-	User::CommandLine(cmd);
+	if (User::CommandLineLength() <= cmd.MaxLength())
+		User::CommandLine(cmd);
 	TLex lex(cmd);
 	TInt hz = 440, ms = 1000;
 	lex.SkipSpace();

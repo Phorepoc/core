@@ -119,6 +119,8 @@ static void RunL()
 	{
 	DumpThreads();
 	TBuf<128> cmd;
+	if (User::CommandLineLength() > cmd.MaxLength())
+		return KErrTooBig;
 	User::CommandLine(cmd);
 	TLex lex(cmd);
 	TPtrC host = lex.NextToken();

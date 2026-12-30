@@ -76,6 +76,8 @@ TInt E32Main()
 	RFs fs;
 	TInt r = fs.Connect();
 	TBuf<512> cmd;
+	if (User::CommandLineLength() > cmd.MaxLength())
+		return KErrTooBig;
 	User::CommandLine(cmd);
 	TLex lex(cmd);
 	for (TPtrC f = lex.NextToken(); r == KErrNone && f.Length(); f.Set(lex.NextToken()))

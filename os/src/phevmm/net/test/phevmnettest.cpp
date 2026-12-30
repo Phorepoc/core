@@ -282,7 +282,8 @@ static TInt Plain(TUint32 aTo, TUint aPort, const TDesC8& aHost, const TDesC8& a
 static TInt Run()
 	{
 	TBuf<256> line;
-	User::CommandLine(line);
+	if (User::CommandLineLength() <= line.MaxLength())
+		User::CommandLine(line);
 	TBuf8<256> line8;
 	line8.Copy(line);
 	TLex8 lex(line8);

@@ -102,7 +102,8 @@ static void MainL()
 	User::LeaveIfError(fs.Connect());
 	CleanupClosePushL(fs);
 	TBuf<256> cmd;
-	User::CommandLine(cmd);
+	if (User::CommandLineLength() <= cmd.MaxLength())
+		User::CommandLine(cmd);
 	if (cmd.Length() == 0)
 		{
 		// no arguments (SSM_TEST=svgtest on the phone): the installed apps' icons, c:\resource\apps\*.mif, once C: is up

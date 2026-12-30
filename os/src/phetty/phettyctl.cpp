@@ -170,6 +170,8 @@ static void Run()
 		return;
 		}
 	TBuf<64> cmd;
+	if (User::CommandLineLength() > cmd.MaxLength())
+		return KErrTooBig;
 	User::CommandLine(cmd);
 	TUint8 ids[KPheTtyMax];
 	const TInt churn = cmd.FindF(_L("churn "));

@@ -277,7 +277,8 @@ static void RunL()
 	{
 	TInt seconds = 40;
 	TBuf<256> line;
-	User::CommandLine(line);
+	if (User::CommandLineLength() <= line.MaxLength())
+		User::CommandLine(line);
 	TLex lex(line);
 	TPtrC word = lex.NextToken();
 	if (word.CompareF(_L("switch")) == 0)

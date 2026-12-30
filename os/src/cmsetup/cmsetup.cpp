@@ -57,7 +57,8 @@ static void PurgeStaleDestinationsL()
 static TUint32 IapFromCommandLine()
 	{
 	TBuf<16> arg;
-	User::CommandLine(arg);
+	if (User::CommandLineLength() <= arg.MaxLength())
+		User::CommandLine(arg);
 	TLex lex(arg);
 	TUint32 iap = 2;
 	if (lex.Val(iap, EDecimal) != KErrNone || iap == 0)

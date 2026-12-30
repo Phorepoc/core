@@ -137,7 +137,8 @@ TInt E32Main()
 	{
 	CTrapCleanup* cleanup = CTrapCleanup::New();
 	TBuf<64> cmd;
-	User::CommandLine(cmd);
+	if (User::CommandLineLength() <= cmd.MaxLength())
+		User::CommandLine(cmd);
 	RDebug::Printf("[phesmsprobe] start");
 	if (cmd.Find(_L("fast")) < 0)
 		User::After(45 * 1000000);			// started as ssmtest.exe early: let ETel + the modem come up first

@@ -184,7 +184,8 @@ static void ParseArgs(TArgs& aArgs)
 	aArgs.iScans = 0;
 	aArgs.iGap = 20;
 	TBuf<256> cmd;
-	User::CommandLine(cmd);
+	if (User::CommandLineLength() <= cmd.MaxLength())
+		User::CommandLine(cmd);
 	TLex lex(cmd);
 	while (!lex.Eos())
 		{

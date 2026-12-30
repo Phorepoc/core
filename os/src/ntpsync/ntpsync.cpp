@@ -203,6 +203,8 @@ static TInt SyncOverAny(RSocketServ& aSs, const TDesC& aServer)
 static void RunL()
 	{
 	TBuf<128> cmd;
+	if (User::CommandLineLength() > cmd.MaxLength())
+		return KErrTooBig;
 	User::CommandLine(cmd);
 	TLex lex(cmd);
 	TPtrC server = lex.NextToken();

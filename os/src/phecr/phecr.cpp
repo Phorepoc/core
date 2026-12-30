@@ -15,6 +15,8 @@
 static TInt Run(CConsoleBase& aCon)
 	{
 	TBuf<160> cmd;
+	if (User::CommandLineLength() > cmd.MaxLength())
+		return KErrTooBig;
 	User::CommandLine(cmd);
 	TLex lex(cmd);
 	const TPtrC op = lex.NextToken();

@@ -343,6 +343,8 @@ TInt E32Main()
 	{
 	CTrapCleanup* cleanup = CTrapCleanup::New();
 	TBuf<160> cmd;
+	if (User::CommandLineLength() > cmd.MaxLength())
+		return KErrTooBig;
 	User::CommandLine(cmd);
 	// "stim sms <text>" / "stim ring <number>": only set the fake modem's stimulus (an SMS arrives / the phone rings), then exit --
 	// for watching the real UI (Messaging, the Phone app): BOOTLIST="!phetelprobe|stim|sms|Hello"

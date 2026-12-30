@@ -28,6 +28,8 @@ static void Log(TRefByValue<const TDesC8> aFmt, ...)
 static void MainL()
 	{
 	TBuf<256> cmd;
+	if (User::CommandLineLength() > cmd.MaxLength())
+		return KErrTooBig;
 	User::CommandLine(cmd);
 	TLex lex(cmd);
 	TPtrC tok = lex.NextToken();

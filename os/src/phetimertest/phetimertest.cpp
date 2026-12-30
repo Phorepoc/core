@@ -115,7 +115,8 @@ static TPtrC8 Verdict(TInt aFailed)
 GLDEF_C TInt E32Main()
 	{
 	TBuf<256> arg;
-	User::CommandLine(arg);
+	if (User::CommandLineLength() <= arg.MaxLength())
+		User::CommandLine(arg);
 	arg.Trim();
 	TInt n;
 	if (TLex(arg).Val(n) == KErrNone && n > 0)

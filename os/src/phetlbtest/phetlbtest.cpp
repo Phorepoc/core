@@ -357,7 +357,8 @@ static void Cost(RChunk& aChunk, TInt aPages)
 GLDEF_C TInt E32Main()
 	{
 	TBuf<32> cmd;
-	User::CommandLine(cmd);
+	if (User::CommandLineLength() <= cmd.MaxLength())
+		User::CommandLine(cmd);
 	if (cmd.Compare(_L("server")) == 0)
 		{
 		CTrapCleanup* cleanup = CTrapCleanup::New();

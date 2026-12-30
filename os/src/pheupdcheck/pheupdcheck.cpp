@@ -109,6 +109,8 @@ static TSmlProfileId ProfileL(RSyncMLSession& aSml)
 static TInt MainL()
 	{
 	TBuf<512> cmd;
+	if (User::CommandLineLength() > cmd.MaxLength())
+		return KErrTooBig;
 	User::CommandLine(cmd);
 	cmd.TrimAll();
 	const TInt sp = cmd.Locate(' ');

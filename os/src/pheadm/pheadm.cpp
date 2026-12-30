@@ -88,6 +88,8 @@ static TInt Run()
 	// the bootstrap names the package it was installed with last: "<flags> <iap> <wrapper uid> <0> <ctrl> <path>".
 	// Install just that one; a package that failed earlier (a missing Qt component) waits for its own wrapper again.
 	TBuf<512> cmd;
+	if (User::CommandLineLength() > cmd.MaxLength())
+		return KErrTooBig;
 	User::CommandLine(cmd);
 	cmd.TrimRight();
 	TInt space = cmd.LocateReverse(' ');

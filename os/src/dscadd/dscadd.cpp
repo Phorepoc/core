@@ -38,6 +38,8 @@ TInt E32Main()
 	{
 	CTrapCleanup* cleanup = CTrapCleanup::New();
 	TBuf<256> cmd;
+	if (User::CommandLineLength() > cmd.MaxLength())
+		return KErrTooBig;
 	User::CommandLine(cmd);
 	cmd.Trim();
 	TInt sp = cmd.Locate(' ');
