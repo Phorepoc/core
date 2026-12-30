@@ -23,6 +23,7 @@ the mmps, `gen_tools.sh`) is Phorepoc's, EPL-2.0 OR GPL-2.0-or-later. Nothing un
 | `port/phe_strftime.c` | `strftime` in the POSIX locale |
 | `port/phe_tz.cpp` | is there a time zone server (else local time = UTC) |
 | `port/head.c` | `head` with `-c` (sbase has only lines); `gen_tools.sh` takes a tool from `port/` when it is there |
+| `port/od.c` | `od` whose types take a size (`-tx1`, an error in sbase), with `-c`, `-w`, the text column (`-tx1z`), `*` for repeated lines, and the columns of POSIX and GNU |
 | `port/fnmatch.h`, `libgen.h`, `search.h` | the headers P.I.P.S. has none of |
 | `phesbase.mmp` | `phesbase.lib`: libutil + libutf + the port + zsh's `phe_spawn` |
 | `tools/<tool>.mmp` | one exe per tool, written by `gen_tools.sh` (UID3 `0xE7017000` + the tool's index: append new tools at the end) |
