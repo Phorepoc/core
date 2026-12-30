@@ -119,6 +119,7 @@ public:
 		for (TInt i = 0; id && i < iShells.Count(); i++)
 			if (iShells[i]->Id().CompareF(*id) == 0)
 				iShell = i;
+		iShellWas = iShell;
 		delete id;
 		iCp = Get(KPheDevKeyCpShortcut, 0);
 		iGuard = Get(KPheDevKeyGuardTimeout, KPheGuardDefault);
@@ -172,7 +173,7 @@ private:
 	void Save()
 		{
 		TInt e1 = KErrNone;
-		if (iShell >= 0 && iShell < iShells.Count())
+		if (iShell != iShellWas && iShell >= 0 && iShell < iShells.Count())		// only a choice: the shell in use can be missing in the list (its package is just being installed)
 			{
 			HBufC* was = NULL;
 			TRAP_IGNORE(was = PheSelectedShellIdL(&iRepo));
@@ -183,6 +184,7 @@ private:
 				PheThemeForShell(iShells[iShell]->Id());
 				}
 			delete was;
+			iShellWas = iShell;
 			}
 		TInt e2 = iRepo.Set(KPheDevKeyCpShortcut, iCp);
 		TInt e3 = iRepo.Set(KPheDevKeyGuardTimeout, iGuard);
@@ -203,7 +205,7 @@ private:
 		}
 	CRepository& iRepo;
 	RPheShells iShells;
-	TInt iShell, iCp, iGuard, iRender, iAa, iGpu, iCompose, i32, iRes;
+	TInt iShell, iShellWas, iCp, iGuard, iRender, iAa, iGpu, iCompose, i32, iRes;
 	};
 
 // the window-owning container; the list is a component control
