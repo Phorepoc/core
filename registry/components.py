@@ -210,7 +210,8 @@ COMPONENTS = {
     "scdv": dict(mmp=f"{G}/graphicsdeviceinterface/screendriver/group/generic.mmp",
                  rom="scdv.dll",
                  # OURS: Cdsb.cpp with the flipped-surface HAL queries (a rotated DSA surface: pitch 2560, not the portrait 1472)
-                 drop=["Cdsb.cpp"], extra=["toolchain/shims/scdv_cdsb/Cdsb.cpp"],
+                 # + FastBlend.cpp: an EColor16MU bitmap is opaque whatever its fourth byte says
+                 drop=["Cdsb.cpp", "FastBlend.cpp"], extra=["toolchain/shims/scdv_cdsb/Cdsb.cpp", "toolchain/shims/scdv_fastblend/FastBlend.cpp"],
                  flags=["-iquote", _resolve_src(f"baseline/symbian-2010/{G}/graphicsdeviceinterface/screendriver/sgeneric"), "-iquote", _resolve_src(f"baseline/symbian-2010/{G}/graphicsdeviceinterface/screendriver/inc"), "-iquote", _resolve_src(f"baseline/symbian-2010/{G}/graphicsdeviceinterface/screendriver/sbit")]),
     # OURS (bitgdi, bitgdi_nga, directgdi + their twins): a context's font used without a copy is not closed by the
     # context's destructor (toolchain/shims/gdi_font)
