@@ -165,7 +165,11 @@ TInt CPowerStatePlugin::Callback( TAny* aPtr )
     TPckg<TInt[4]> pk( b );
     const TInt r = UserSvr::HalFunction( EHalGroupPower, EPhHalPowerBattery, &pk, 0 );
     if ( r == KErrNotSupported )
-        self->iPeriodic->Cancel();          // no such board function: stay silent, as the stub
+        {
+        // no battery on this board: the level is unknown (the server created it as 0, which reads as empty), and nobody has to ask again
+        self->iPeriodic->Cancel();
+        Report( self->iNotificationCallback, KHWRMBatteryLevel, EBatteryLevelUnknown, self->iKeyValue );
+        }
     if ( r != KErrNone )
         return KErrNone;                    // (KErrNotReady = no reading yet: ask again next time)
     const TInt pct = b[0];
