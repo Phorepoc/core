@@ -2936,7 +2936,9 @@ COMPONENTS = {
                               drop=["sisregistrycache.cpp"], extra=["src/phorepoc/swi/oss.FCL.sf.mw.appinstall-group/sisregistrycache.cpp"]),   # mkswi.py: a firmware update drops ROM entries without a stub
     "sisregistryhelperserver": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.appinstall/installationservices/swi/group/sisregistryhelperserver.mmp"),
     "installserver": dict(mmp=os.path.join(OS_ROOT, "src/phorepoc/swi/oss.FCL.sf.mw.appinstall-group/installserver.mmp")),
-    "sislauncherserver": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.appinstall/installationservices/swi/group/sislauncherserver.mmp"),
+    "sislauncherserver": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.appinstall/installationservices/swi/group/sislauncherserver.mmp",
+                              drop=["sislauncherserver.cpp", "sislaunchersession.cpp"],   # mkswi.py: a program that starts at the same moment ends no installation
+                              extra=["src/phorepoc/swi/oss.FCL.sf.mw.appinstall-group/sislauncherserver.cpp", "src/phorepoc/swi/oss.FCL.sf.mw.appinstall-group/sislaunchersession.cpp"]),
     "sislauncherclient": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.appinstall/installationservices/swi/group/sislauncherclient.mmp"),
     "sishelper": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.appinstall/installationservices/swi/group/sishelper.mmp"),
     "uiss": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.appinstall/installationservices/swi/group/uiss.mmp"),
