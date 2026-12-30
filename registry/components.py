@@ -211,7 +211,7 @@ COMPONENTS = {
                  rom="scdv.dll",
                  # OURS: Cdsb.cpp with the flipped-surface HAL queries (a rotated DSA surface: pitch 2560, not the portrait 1472)
                  # + FastBlend.cpp: an EColor16MU bitmap is opaque whatever its fourth byte says
-                 drop=["Cdsb.cpp", "FastBlend.cpp"], extra=["toolchain/shims/scdv_cdsb/Cdsb.cpp", "toolchain/shims/scdv_fastblend/FastBlend.cpp"],
+                 drop=["Cdsb.cpp", "FastBlend.cpp", "BMDRAW1.CPP"], extra=["toolchain/shims/scdv_cdsb/Cdsb.cpp", "toolchain/shims/scdv_fastblend/FastBlend.cpp", "toolchain/shims/scdv_onebpp/BMDRAW1.CPP"],
                  flags=["-iquote", _resolve_src(f"baseline/symbian-2010/{G}/graphicsdeviceinterface/screendriver/sgeneric"), "-iquote", _resolve_src(f"baseline/symbian-2010/{G}/graphicsdeviceinterface/screendriver/inc"), "-iquote", _resolve_src(f"baseline/symbian-2010/{G}/graphicsdeviceinterface/screendriver/sbit")]),
     # OURS (bitgdi, bitgdi_nga, directgdi + their twins): a context's font used without a copy is not closed by the
     # context's destructor (toolchain/shims/gdi_font)
@@ -291,7 +291,7 @@ COMPONENTS = {
                    defs=["__SOFTFP=", "wfcSetContextAttribi=ph_real_wfcSetContextAttribi", "wfcSetElementAttribiv=ph_real_wfcSetElementAttribiv", "wfcSetElementAttribfv=ph_real_wfcSetElementAttribfv", "wfcInsertElement=ph_real_wfcInsertElement", "wfcRemoveElement=ph_real_wfcRemoveElement", "wfcSetElementAttribi=ph_real_wfcSetElementAttribi", "wfcSetElementAttribf=ph_real_wfcSetElementAttribf"],
                    vfp=True,
                    # OURS owfnotifications.cpp: a source update wakes the composer thread (the 2010 one polled every
-                   drop=["owfnotifications.cpp", "wfcscene.c", "wfccontext.c", "owfthread.c", "owfnativestreamstub.cpp"], extra=["src/nga/libwfc/owfnotifications.cpp", "src/nga/libwfc/owfnativestreamstub.cpp", "src/nga/libwfc/phtrace_wfc.cpp", "src/nga/libwfc/wfcscene.c",
+                   drop=["owfnotifications.cpp", "wfcscene.c", "wfccontext.c", "owfthread.c", "owfnativestreamstub.cpp", "owfimage.c"], extra=["toolchain/shims/libwfc_board/owfimage.c", "src/nga/libwfc/owfnotifications.cpp", "src/nga/libwfc/owfnativestreamstub.cpp", "src/nga/libwfc/phtrace_wfc.cpp", "src/nga/libwfc/wfcscene.c",
                          # G8: the scene composed on the GPU (phgpucompose.cpp; our wfccontext.c tries it first)
                          "src/nga/libwfc/wfccontext.c", "src/nga/libwfc/phgpucompose.cpp", "src/nga/libwfc/owfthread.c",
                          # the scratch buffers' memory on demand (wfccontext.c reserves, the CPU pipeline commits)
@@ -1266,7 +1266,9 @@ COMPONENTS = {
                               drop=["peninputimefinder.cpp"],
                               extra=["toolchain/shims/peninputlayouteng_keyfix/peninputimefinder.cpp"]),   # <- peninputserver.mmp
     "peninputlayoutinterface": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.inputmethods/textinput/peninputarc/src/peninputlayoutinterface/peninputlayoutinterface.mmp"),   # <- peninputlayouteng
-    "peninputlayoutcontrol": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.inputmethods/textinput/peninputarc/src/peninputlayoutcontrol/peninputlayoutcontrol.mmp", defs=UNRELEASED_FEATURES),   # <- peninputgenericvkb.mmp
+    "peninputlayoutcontrol": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.inputmethods/textinput/peninputarc/src/peninputlayoutcontrol/peninputlayoutcontrol.mmp", defs=UNRELEASED_FEATURES,
+                                  # a text cursor in a nested group no longer stops the keyboard
+                                  drop=["peninputlayoutcontrolgroup.cpp"], extra=["toolchain/shims/peninputlayoutcontrol_board/peninputlayoutcontrolgroup.cpp"]),   # <- peninputgenericvkb.mmp
     "peninputpluginutils": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.inputmethods/textinput/peninputarc/utils/group/peninputpluginutils.mmp"),   # <- peninputlayoutcontrol
     "peninputcommonctrls": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.inputmethods/textinput/peninputcommonctrls/group/peninputcommonctrls.mmp"),   # <- peninputgenericvkb.mmp
     "peninputcommonlayout": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.inputmethods/textinput/peninputcommonlayout/group/peninputcommonlayout.mmp"),   # <- peninputgenericvkb.mmp
