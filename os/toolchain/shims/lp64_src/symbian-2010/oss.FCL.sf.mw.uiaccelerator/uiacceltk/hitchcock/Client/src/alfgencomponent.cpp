@@ -290,7 +290,7 @@ EXPORT_C void CAlfGenComponent::CancelAsynchCmd(TInt aCmdId)
     {
     if (iData)
         {
-        const TInt index = iData->iObservers.Find(reinterpret_cast<CAlfMessageObserver*>(aCmdId));
+        const TInt index = iData->iObservers.Find((CAlfMessageObserver*)PHE_WSP(aCmdId));
         if (index != KErrNotFound)
             {
             CAlfMessageObserver* item = iData->iObservers[index];

@@ -1960,8 +1960,8 @@ void CAlfAppSrvSession::TextureBlurL(const RMessage2& aMessage)
     CHuiEnv* env = SharedHuiEnv();
     if (params.iServerSideSrcHandle && params.iServerSideDstHandle)
         {
-        CHuiTexture* srcTexture = CastTexture(reinterpret_cast<MHuiTexture*>(params.iServerSideSrcHandle));
-        CHuiTexture* dstTexture = CastTexture(reinterpret_cast<MHuiTexture*>(params.iServerSideDstHandle));
+        CHuiTexture* srcTexture = CastTexture((MHuiTexture*)PHE_WSP(params.iServerSideSrcHandle));
+        CHuiTexture* dstTexture = CastTexture((MHuiTexture*)PHE_WSP(params.iServerSideDstHandle));
         
         if (srcTexture && dstTexture)
             {

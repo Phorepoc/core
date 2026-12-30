@@ -1614,7 +1614,7 @@ EXPORT_C void CAlfLineVisualHandler::HandleCmdL(
         	
             // Todo: is is safe enough to handle textures as direct casts..
         	TInt handle = params->iTextureHandle;
-        	MHuiTexture* texture = reinterpret_cast<MHuiTexture*>(handle);
+        	MHuiTexture* texture = (MHuiTexture*)PHE_WSP(handle);
    	        THuiImage huiImage;
    	        if (texture)
    	            {
@@ -1899,7 +1899,7 @@ EXPORT_C void CAlfMeshVisualHandler::HandleCmdL(
         	
             // Todo: is is safe enough to handle textures as direct casts..
         	TInt handle = params->iTextureHandle;
-        	MHuiTexture* texture = reinterpret_cast<MHuiTexture*>(handle);
+        	MHuiTexture* texture = (MHuiTexture*)PHE_WSP(handle);
    	        THuiImage huiImage;
    	        if (texture)
    	            {
@@ -2135,7 +2135,7 @@ EXPORT_C void CAlfMeshVisualHandler::HandleCmdL(
             huiMaterial.iColor = params->iColor;
             // Texture image
             TInt handleImage = params->iTextureImage.iTextureHandle;
-        	MHuiTexture* textureImage = reinterpret_cast<MHuiTexture*>(handleImage);
+        	MHuiTexture* textureImage = (MHuiTexture*)PHE_WSP(handleImage);
    	        if (textureImage)
    	            {
    	            huiMaterial.iTextureImage = THuiImage(*textureImage, 
@@ -2155,7 +2155,7 @@ EXPORT_C void CAlfMeshVisualHandler::HandleCmdL(
    	            
    	        // Specular image
             TInt handleSpecular = params->iSpecularImage.iTextureHandle;
-        	MHuiTexture* textureSpecular = reinterpret_cast<MHuiTexture*>(handleSpecular);
+        	MHuiTexture* textureSpecular = (MHuiTexture*)PHE_WSP(handleSpecular);
    	        if (textureSpecular)
    	            {
    	            huiMaterial.iSpecularImage = THuiImage(*textureSpecular, 

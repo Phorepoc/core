@@ -351,7 +351,7 @@ void CWsGraphic::CManager::RunL()
  		else // try to see if the destination CWsGraphic can allocate for us
  			{
 			const TInt handle = GraphicFetchHeaderMessage();
-			CWsGraphic* dest = reinterpret_cast<CWsGraphic*>(handle & ~0x03);
+			CWsGraphic* dest = (CWsGraphic*)PHE_WSP(handle & ~0x03);
  			// check if it's valid
  			if(KErrNotFound != iArray.Find(dest) && dest->iPimpl && dest->iPimpl->iExt)
  				{

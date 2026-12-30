@@ -244,7 +244,7 @@ EXPORT_C void CAlfAppServer::HandleClientExit(TInt aClientId)
   
     SyncEcomImplementations(aClientId);  
     
-    CAlfAppSrvSessionBase* session = reinterpret_cast<CAlfAppSrvSessionBase*>(aClientId);
+    CAlfAppSrvSessionBase* session = (CAlfAppSrvSessionBase*)PHE_WSP(aClientId);
     
     ScreenBufferManager().RemoveScreenBufferObservers(session);
     
@@ -288,7 +288,7 @@ EXPORT_C void CAlfAppServer::HandleClientExit(TInt aClientId)
 
     // Set wg position based in the topmost client app
     TInt parentWg = KErrNotFound;    
-    CAlfAppSrvSessionBase* dying = reinterpret_cast<CAlfAppSrvSessionBase*>(aClientId);
+    CAlfAppSrvSessionBase* dying = (CAlfAppSrvSessionBase*)PHE_WSP(aClientId);
 
     if ( dying->ClientWindowGroup() == KErrNotFound )
         {

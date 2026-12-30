@@ -398,7 +398,7 @@ EXPORT_C CEikServAppUiBase* CEikServAppUiBase::NewLC()
     User::LeaveIfError(lib.Load(KEiksrvUiDllName, path, uidType));
     CleanupClosePushL(lib);
     TLibraryFunction appui = lib.Lookup(1);
-    CEikServAppUiBase* self = REINTERPRET_CAST(CEikServAppUiBase*, (*appui)());
+    CEikServAppUiBase* self = ((CEikServAppUiBase* (*)())appui)();
     User::LeaveIfNull(self);
     STATIC_CAST(CEikServEnv*, CEikonEnv::Static())->SetUiDll(lib);
     CleanupStack::Pop(); // lib

@@ -1772,7 +1772,7 @@ TInt CBitwiseBitmap::PaletteCompress()
 		default:
 			::Panic(EFbsNotSupportedForCompression);
 		}
-	*(REINTERPRET_CAST(TDecodeFunction*, compressedBase))  = decodeFunction ;
+	*(REINTERPRET_CAST(TUint32*, compressedBase))  = PHE_WSH(decodeFunction) ;	// LP64: the field has 4 bytes
 	compressedBase += 4 ;
 
 	//Select the appropriate assignment function based on the bits-per-pixel of the target
@@ -1791,7 +1791,7 @@ TInt CBitwiseBitmap::PaletteCompress()
 		default:
 			::Panic(EFbsNotSupportedForCompression);
 		}
-	*(REINTERPRET_CAST(TAssignFunction*, compressedBase)) = assignFunction ;
+	*(REINTERPRET_CAST(TUint32*, compressedBase)) = PHE_WSH(assignFunction) ;
 	compressedBase += 4 ;
 		
  	//...and finally the data
@@ -1909,10 +1909,10 @@ void CBitwiseBitmap::GenerateLineFromPaletteCompressedData(
 
 	//Extract the function pointers for decoding functions. Set up decode & assign functions.
 	TDecodeFunction decodeFunction = NULL ;
-	decodeFunction = reinterpret_cast<TDecodeFunction>(*((TUint32*)srcData )) ;
+	decodeFunction = (TDecodeFunction)PHE_WSP(*((TUint32*)srcData )) ;
 	srcData += 4 ;
 	TAssignFunction assignFunction = NULL;
-	assignFunction = reinterpret_cast<TAssignFunction>(*((TUint32*)srcData )) ;
+	assignFunction = (TAssignFunction)PHE_WSP(*((TUint32*)srcData )) ;
 	srcData += 4 ;
 
 	//Note: The following lines have been optimised to avoid divisions.

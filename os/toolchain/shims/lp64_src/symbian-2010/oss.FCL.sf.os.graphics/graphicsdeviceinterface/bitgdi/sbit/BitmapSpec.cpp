@@ -74,7 +74,7 @@ EXPORT_C TInt TAcceleratedBitmapSpec::GetInfo(TAcceleratedBitmapInfo& aInfo) con
 		{
 		case EFbsBitmap:
 			{
-			CFbsBitmap* bmp = REINTERPRET_CAST(CFbsBitmap*,iHandle);
+			CFbsBitmap* bmp = ((CFbsBitmap*)PHE_WSP(iHandle));
 			aInfo.iDisplayMode = bmp->DisplayMode();
 			aInfo.iAddress = REINTERPRET_CAST(TUint8*,bmp->DataAddress());
 			aInfo.iSize = bmp->SizeInPixels();
@@ -153,7 +153,7 @@ EXPORT_C void TAcceleratedBitmapSpec::DoLock(TBitmapLockCount& aCount)
 		{
 		case EFbsBitmap:
 			if(aCount.Inc()==0)
-				REINTERPRET_CAST(CFbsBitmap*,iHandle)->BeginDataAccess();
+				((CFbsBitmap*)PHE_WSP(iHandle))->BeginDataAccess();
 			break;
 
 		case ENoBitmap:
@@ -176,9 +176,9 @@ EXPORT_C void TAcceleratedBitmapSpec::DoLock(TBitmapLockCount& aCount,TAccelerat
 		case EFbsBitmap:
 			{
 			if(aCount.Inc()==0)
-				REINTERPRET_CAST(CFbsBitmap*,iHandle)->BeginDataAccess();
+				((CFbsBitmap*)PHE_WSP(iHandle))->BeginDataAccess();
 
-			CFbsBitmap* bmp = REINTERPRET_CAST(CFbsBitmap*,iHandle);
+			CFbsBitmap* bmp = ((CFbsBitmap*)PHE_WSP(iHandle));
 			aInfo.iAddress = REINTERPRET_CAST(TUint8*,bmp->DataAddress());
 			}
 			break;
@@ -200,7 +200,7 @@ EXPORT_C void TAcceleratedBitmapSpec::DoUnlock(TBitmapLockCount& aCount)
 		{
 		case EFbsBitmap:
 			if(aCount.Dec()==0)
-				REINTERPRET_CAST(CFbsBitmap*,iHandle)->EndDataAccess();
+				((CFbsBitmap*)PHE_WSP(iHandle))->EndDataAccess();
 			break;
 
 		case ENoBitmap:

@@ -614,7 +614,11 @@ void CAlfStreamerServer::HandleCompositionEventL(CAlfStreamerServerSession* aSes
     aMessage.ReadL(0,clientBuf);
 
     TInt* ptr = (TInt*) clientBuf.Ptr();
+#ifdef __LP64__	// the token carries the lower half of the address
+    CAlfStreamerServerSession* target =  (CAlfStreamerServerSession*)PHE_WSP(*ptr);
+#else
     CAlfStreamerServerSession* target =  reinterpret_cast<CAlfStreamerServerSession*>(*ptr);
+#endif
 
     switch(aOp)
         {
