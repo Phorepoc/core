@@ -75,8 +75,12 @@ int main(int argc, char *argv[], char *envp[])
 	cwd = getenv("PHE_CWD");
 	if (!cwd || !*cwd)
 		cwd = getenv("PWD");
-	if (cwd && *cwd)
-		chdir(cwd);
+	if (!cwd || !*cwd || chdir(cwd) < 0) {
+		/* started by another program than the shell: the private folder need not exist, and ls goes back to where it began */
+		char here[PATH_MAX];
+		if (!getcwd(here, sizeof(here)) || chdir(here) < 0)
+			chdir("C:\\");
+	}
 	/* argv[0] is the exe's full Symbian name (Z:\sys\bin\ls.exe): messages name the tool as Unix does ("ls: ...") */
 	if (argc > 0 && argv[0]) {
 		char *b = argv[0], *p, *dot;
