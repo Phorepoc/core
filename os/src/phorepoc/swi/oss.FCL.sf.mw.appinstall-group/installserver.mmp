@@ -56,7 +56,7 @@ MW_LAYER_SYSTEMINCLUDE_SYMBIAN
 SOURCEPATH ../../../../baseline/symbian-rcl3/oss.FCL.sf.mw.appinstall/installationservices/swi/group/../source/swis/server
 
 SOURCE e32main.cpp
-SOURCE installserver.cpp
+// SOURCE installserver.cpp  -- OURS copy below (replaced code is given up)
 SOURCE statemachine.cpp
 // SOURCE installmachine.cpp  -- OURS copy below (Phorepoc developer mode)
 SOURCE uninstallmachine.cpp
@@ -156,3 +156,4 @@ SOURCE installmachine.cpp
 SOURCE securityinfo.cpp
 SOURCE installationprocessor.cpp
 SOURCE sidcache.cpp
+SOURCE installserver.cpp
