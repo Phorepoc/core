@@ -33,6 +33,8 @@
 #include "Trace.h"
 #include <hal.h>
 #include <e32debug.h>
+#include <e32property.h>
+#include "../pheled/pheled.h"
 
 const TInt KDisplayTarget = 0x1;	// CHWRMLight::EPrimaryDisplay
 
@@ -41,6 +43,37 @@ static void DisplayLight(TBool aOn, TInt aIntensity)
 	if (aOn && aIntensity > 0 && aIntensity <= 100)
 		HAL::Set(HAL::EDisplayBrightness, aIntensity);
 	HAL::Set(HAL::EDisplayState, aOn ? 1 : 0);
+	}
+
+// The status LED (KPheLedTarget): what programs ask for goes to its service (src/pheled), which shows it when nothing more
+// important waits. HWRM ends a light with its time and with its program: both arrive here as "off".
+class TLedLight
+	{
+public:
+	TLedLight(TInt aTarget) : iTarget(aTarget) { TPckg<TPheLedRequest> p(iReq); Mem::FillZ(&iReq, sizeof(iReq));
+		if (aTarget & KPheLedTarget) RProperty::Get(KPheLedCategory, KPheLedKeyRequest, p); }
+	// the result of the command: a device without the service has no such light
+	TInt Set()
+		{
+		if (!(iTarget & KPheLedTarget))
+			return KErrNone;
+		const TInt r = RProperty::Set(KPheLedCategory, KPheLedKeyRequest, TPckgC<TPheLedRequest>(iReq));
+		return r == KErrNone || iTarget != KPheLedTarget ? KErrNone : KErrNotSupported;
+		}
+	TPheLedRequest iReq;
+private:
+	const TInt iTarget;
+	};
+
+static TInt LedLight(TInt aTarget, TInt aState, TInt aOnMs = 0, TInt aOffMs = 0)
+	{
+	TLedLight led(aTarget);
+	led.iReq.iState = aState;
+	led.iReq.iOnMs = aOnMs;
+	led.iReq.iOffMs = aOffMs;
+	if (aState == TPheLedRequest::EOff)
+		led.iReq.iColour = 0;			// a colour belongs to the light it was set for
+	return led.Set();
 	}
 
 
@@ -77,6 +110,7 @@ CLightPlugin::CLightPlugin()
 
 void CLightPlugin::ConstructL()
     {
+    LedLight(KPheLedTarget, TPheLedRequest::EOff);
 #ifdef PUBLISH_STATE_INFO
     TInt currentTarget(0x00010000);
     for ( TInt i=0; i< KHWRMLightMaxTargets; i++ )
@@ -114,6 +148,7 @@ void CLightPlugin::ProcessCommandL( const TInt aCommandId,
 #ifdef PUBLISH_STATE_INFO
     TInt targetMask(0);
 #endif // PUBLISH_STATE_INFO            
+    TInt retval(KErrNone);
     switch ( aCommandId )
         {
         case HWRMLightCommand::ELightsOnCmdId:
@@ -125,6 +160,7 @@ void CLightPlugin::ProcessCommandL( const TInt aCommandId,
             const HWRMLightCommand::TLightsOnData& on = onPckg();
             if (on.iTarget & KDisplayTarget)
                 DisplayLight(ETrue, on.iIntensity);
+            retval = LedLight(on.iTarget, TPheLedRequest::EOn);
             }
 #ifdef PUBLISH_STATE_INFO
             HWRMLightCommand::TLightsOnCmdPackage pckg;
@@ -150,6 +186,7 @@ void CLightPlugin::ProcessCommandL( const TInt aCommandId,
             senPckg.Copy(aData);
             if (senPckg().iTarget & KDisplayTarget)
                 DisplayLight(ETrue, 0);	// no ambient light sensor: the current (Brightness setting) level	// the "Light sensor" slider IS the brightness
+            retval = LedLight(senPckg().iTarget, TPheLedRequest::EOn);
             }
 #ifdef PUBLISH_STATE_INFO
             HWRMLightCommand::TLightsOnSensorCmdPackage pckg;
@@ -164,6 +201,12 @@ void CLightPlugin::ProcessCommandL( const TInt aCommandId,
         case HWRMLightCommand::ELightsBlinkCmdId:
             {
             COMPONENT_TRACE(_L("HWRM LightPlugin: Processed ELightsBlinkCmdId"));
+            {
+            HWRMLightCommand::TLightsBlinkCmdPackage blinkPckg;
+            blinkPckg.Copy(aData);
+            const HWRMLightCommand::TLightsBlinkData& blink = blinkPckg();
+            retval = LedLight(blink.iTarget, TPheLedRequest::EFlash, blink.iOnCycleDuration, blink.iOffCycleDuration);
+            }
 #ifdef PUBLISH_STATE_INFO
             HWRMLightCommand::TLightsBlinkCmdPackage pckg;
             pckg.Copy(aData);
@@ -187,6 +230,7 @@ void CLightPlugin::ProcessCommandL( const TInt aCommandId,
             offPckg.Copy(aData);
             if (offPckg().iTarget & KDisplayTarget)
                 DisplayLight(EFalse, 0);
+            retval = LedLight(offPckg().iTarget, TPheLedRequest::EOff);
             }
 #ifdef PUBLISH_STATE_INFO
             HWRMLightCommand::TLightsOffCmdPackage pckg;
@@ -223,6 +267,17 @@ void CLightPlugin::ProcessCommandL( const TInt aCommandId,
 #endif // PUBLISH_STATE_INFO
             }
             break;
+        case HWRMLightCommand::ELightsSetColorCmdId:
+            {
+            // the colour of the light that follows (or that is on)
+            HWRMLightCommand::TLightsColorCmdPackage colourPckg;
+            colourPckg.Copy(aData);
+            const HWRMLightCommand::TLightsColorData& c = colourPckg();
+            TLedLight led(c.iTarget);
+            led.iReq.iColour = c.iDefaultColor ? 0 : 0x01000000 | (c.iRed << 16) | (c.iGreen << 8) | c.iBlue;
+            retval = led.Set();
+            }
+            break;
         case HWRMLightCommand::ESetLightsSensorSensitivityCmdId:
             {
             COMPONENT_TRACE(_L("HWRM LightPlugin: Processed ESetLightsSensorSensitivityCmdId"));
@@ -241,7 +296,6 @@ void CLightPlugin::ProcessCommandL( const TInt aCommandId,
             }
             break;
         }
-    TInt retval(KErrNone);
     TInt timeout(500); // microseconds
 
     // create new timer
