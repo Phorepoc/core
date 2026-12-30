@@ -70,6 +70,8 @@ int main(int argc, char **argv, char **envp)
 		free(name);
 	}
 	cwd = getenv("PHE_CWD");
+	phe_parent(envp);			/* $PPID, which zsh asks for with getppid() (unistd.h) */
+	unsetenv("PHE_PPID");
 
 	phe_debug("[zsh] start, %d arg(s), pid %d", argc, (int)getpid());
 	mount_points();

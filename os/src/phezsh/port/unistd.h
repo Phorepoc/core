@@ -34,9 +34,11 @@ extern "C" {
 int phe_stat(const char *, struct stat *);
 int phe_lstat(const char *, struct stat *);
 int phe_access(const char *, int);
+pid_t phe_parent(char *const envp[]);	/* getppid, through an exec: port/phe_spawn.c */
 #ifdef __cplusplus
 }
 #endif
 #define stat(p, b) phe_stat(p, b)
 #define lstat(p, b) phe_lstat(p, b)
 #define access(p, m) phe_access(p, m)
+#define getppid() phe_parent(0)

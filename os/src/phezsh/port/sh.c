@@ -29,6 +29,7 @@ int main(int argc, char **argv, char **envp)
 	for (i = 1; i < argc; i++)
 		a[i + 2] = argv[i];
 	a[argc + 2] = 0;
+	phe_parent(envp);
 	execve("zsh", a, envp);
 	fprintf(stderr, "sh: %s\n", strerror(errno));
 	return 127;

@@ -28,6 +28,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <spawn.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
@@ -230,12 +231,46 @@ int phe_spawn(pid_t *pid, const char *path, char *const argv[], char *const envp
 	return 0;
 }
 
+/* The parent of this process. A program that took another's place with execve() is a child of that one here, and the other says in
+ * PHE_PPID=<its parent>:<itself> whose child it was. The first call, with the environment, decides; later ones may give 0. */
+pid_t phe_parent(char *const envp[])
+{
+	static pid_t parent;
+	int i;
+
+	if (parent)
+		return parent;
+	parent = (getppid)();
+	for (i = 0; envp && envp[i]; i++)
+		if (!strncmp(envp[i], "PHE_PPID=", 9)) {
+			char *who;
+			long p = strtol(envp[i] + 9, &who, 10);
+			if (*who == ':' && strtol(who + 1, 0, 10) == (long)parent && p > 0) {
+				parent = (pid_t)p;
+				break;
+			}
+		}
+	return parent;
+}
+
 int execve(const char *path, char *const argv[], char *const envp[])
 {
 	pid_t pid;
-	int st, r;
+	int st, r, i, n = 0;
+	char mine[40], **e;
 
-	r = phe_spawn(&pid, path, argv, envp, 0, 0, 0);
+	for (i = 0; envp && envp[i]; i++)
+		;
+	if ((e = malloc((i + 2) * sizeof *e))) {
+		for (i = 0; envp && envp[i]; i++)
+			if (strncmp(envp[i], "PHE_PPID=", 9))
+				e[n++] = envp[i];
+		sprintf(mine, "PHE_PPID=%ld:%ld", (long)phe_parent(envp), (long)getpid());
+		e[n++] = mine;
+		e[n] = 0;
+	}
+	r = phe_spawn(&pid, path, argv, e ? e : envp, 0, 0, 0);
+	free(e);
 	if (r) {
 		errno = r;
 		return -1;
