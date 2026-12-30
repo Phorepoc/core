@@ -2258,6 +2258,8 @@ COMPONENTS = {
     # Contacts' order by the rules of the language, and the matching of name parts
     "cntsortplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.contacts/phonebookengines/CntSortPlugin/group/CntSortPlugin.mmp"),
     "cntfindplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.contacts/phonebookengines/CntFindPlugin/group/CntFindPlugin.mmp"),
+    # business cards (vCard): reading them into Contacts and writing them
+    "cntvcard": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.contacts/phonebookengines/contactsmodel/cntvcard/CNTVCARD.MMP"),
     "ccappcommlauncherplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.contacts/phonebookui/Phonebook2/ccapplication/ccacommlauncherplugin/group/ccappcommlauncherplugin.mmp"),
     "ccappdetailsviewplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.contacts/phonebookui/Phonebook2/ccapplication/ccadetailsviewplugin/group/ccappdetailsviewplugin.mmp"),   # the root
     "ccacontactorservice": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.contacts/phonebookui/Phonebook2/ccapplication/ccacontactorservice/group/ccacontactorservice.mmp"),   # the root
@@ -3341,6 +3343,9 @@ COMPONENTS = {
     "cauiengine": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.phonesrv/phoneclientserver/CallUI/Group/CaUiEngine.mmp"),   # <- phoneuiutils
     # the provider of the application interworking service "call" (KAiwCmdCall): "Voice call" in Contacts, the log and tel: links do nothing without it
     "cauiplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.phonesrv/phoneclientserver/CallUI/Group/CaUiPlugin.mmp"),
+    # more providers: a sound as ringing tone; a picture as call image
+    "profileaiwprovider": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.profile/profilesapplication/Profiles/ProfileAiwProvider/group/ProfileAiwProvider.mmp"),
+    "aiwcallimageplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.phone/phonesettings/aiwcallimageplugin/group/aiwcallimageplugin.mmp"),
     "mmscli": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/mmsengine/clientmtm/bld/mmsclient.mmp"),   # <- cauiengine; ALSO: oss.FCL.sf.app.messaging/mmsengine/clientmtm/bld/mmsclient.mmp
     # the Converged Connection Handler client (iptelephony, RCL_3 only: master is empty) -- serviceselector's
     "cch": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.iptelephony/convergedconnectionhandler/cchclientapi/group/cch.mmp"),
