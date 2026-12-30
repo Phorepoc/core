@@ -1,0 +1,28 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
+
+// E70157BC.rss -- ECOM registration of the Notification light Control Panel page
+#include <ecom/registryinfo.rh>
+
+RESOURCE REGISTRY_INFO theInfo
+    {
+    dll_uid     = 0xE70157BC;
+    interfaces  =
+        {
+        INTERFACE_INFO
+            {
+            interface_uid   = 0x10207236;   // the GS plug-in interface (CGSPluginInterface)
+            implementations =
+                {
+                IMPLEMENTATION_INFO
+                    {
+                    implementation_uid  = 0xE7015851;
+                    version_no          = 1;
+                    display_name        = "Notification light";
+                    default_data        = "0x10207237";   // parent: KGSGenPluginUid = the Device (General) folder
+                    opaque_data         = "61";           // order number: after the power key
+                    }
+                };
+            }
+        };
+    }

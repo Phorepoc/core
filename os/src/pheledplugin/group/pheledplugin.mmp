@@ -1,0 +1,47 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
+
+// pheledplugin.mmp -- the Control Panel (GS) page "Notification light": which events the status LED shows, and in which colour
+// (the repository of src/pheled/pheled.h; the service follows every change)
+#include <platform_paths.hrh>
+#include <data_caging_paths.hrh>
+
+CAPABILITY          CAP_ECOM_PLUGIN
+TARGET              pheledplugin.dll
+TARGETTYPE          PLUGIN
+UID                 0x10009D8D 0xE70157BC
+VENDORID            VID_DEFAULT
+
+SOURCEPATH          ../src
+SOURCE              pheledplugin.cpp
+SOURCE              pheledplugincontainer.cpp
+
+USERINCLUDE         ../inc
+USERINCLUDE         ../data
+APP_LAYER_SYSTEMINCLUDE
+
+START RESOURCE      ../data/E70157BC.rss
+TARGET              pheledplugin.rsc
+END
+
+START RESOURCE      ../data/pheledpluginrsc.rss
+HEADER
+TARGETPATH          RESOURCE_FILES_DIR
+LANGUAGE_IDS
+END
+
+LIBRARY   euser.lib
+LIBRARY   ecom.lib
+LIBRARY   efsrv.lib
+LIBRARY   avkon.lib
+LIBRARY   bafl.lib
+LIBRARY   cone.lib
+LIBRARY   eikcoctl.lib
+LIBRARY   eikcore.lib
+LIBRARY   egul.lib
+LIBRARY   eikdlg.lib            // CEikDialog::PrepareLC (the setting page)
+LIBRARY   commonengine.lib      // RConeResourceLoader
+LIBRARY   centralrepository.lib
+LIBRARY   gsframework.lib       // CGSBaseView / CGSBaseContainer
+LIBRARY   gslistbox.lib         // CGSListBoxItemTextArray
+LIBRARY   gsecomplugin.lib      // CGSPluginInterface

@@ -1008,6 +1008,8 @@ COMPONENTS = {
     # (CHWRMLight, ECustomTarget1). Ends at once on a board without an LED (phhal.h EPhHalPowerLed)
     "pheled": dict(mmp=os.path.join(OS_ROOT, "src/pheled/pheled.mmp")),
     "pheledtest": dict(mmp=os.path.join(OS_ROOT, "src/pheled/tests/pheledtest.mmp"), test=True),   # a light, missed calls and the settings, by hand
+    # OURS: its Control Panel page (Device > "Notification light"), not shown on a board without an LED
+    "pheledplugin": dict(mmp=os.path.join(OS_ROOT, "src/pheledplugin/group/pheledplugin.mmp")),
     # key-sound anim plug-in deps: tactile click plug-in + HWRM light client (client side only)
     "tactilearearegistry": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.hapticsservices/tactilefeedback/tactilearearegistry/group/tactilearearegistry.mmp"),
     "tactileclickplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.hapticsservices/tactilefeedback/tactileclickplugin/group/tactileclickplugin.mmp"),

@@ -1,0 +1,20 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
+
+// pheledplugin.hrh -- the list items (GS feature ids): the switch, then the events (TPheLedEvent + 1)
+#ifndef PHELEDPLUGIN_HRH
+#define PHELEDPLUGIN_HRH
+
+enum
+    {
+    EPheLedSwitchItem = 0,
+    EPheLedBatteryItem,
+    EPheLedCallItem,
+    EPheLedMessageItem,
+    EPheLedProgramItem,
+    EPheLedChargingItem,
+    EPheLedChargedItem,
+    EPheLedItems
+    };
+
+#endif
