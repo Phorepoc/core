@@ -888,9 +888,10 @@ CFbsBitmap* CTsFastSwapArea::CopyBitmapL( TInt aFbsHandle, TSize aSize )
     CleanupStack::PushL( bmp );
     User::LeaveIfError( bmp->Duplicate( aFbsHandle ) );
 
-    if ( bmp->DisplayMode() == EColor16MU )
+    if ( bmp->DisplayMode() == EColor16MU && aSize == iCardArea && !bmp->IsCompressedInRAM() )
         {
-        // a snapshot of the server (tsfswengine.cpp), better scaled than by the stretching of AknIcon
+        // a snapshot of the server (tsfswengine.cpp), better scaled than by the stretching of AknIcon; an icon can have the same colours, the
+        // icon server keeps it compressed
         CFbsBitmap* card = LiveCardL( *bmp );
         CleanupStack::PopAndDestroy( 2, ret );
         return card;
