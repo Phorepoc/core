@@ -53,14 +53,8 @@ EXPORT_C void RFastLock::Signal()
 	if ((TInt)__e32_atomic_add_ord32(&iCount, 1) < -1)				// OLD < -1: somebody is waiting
 		Exec::SemaphoreSignal1(iHandle);
 	}
-// ---- uc_i64: the 64 x 64 -> 128-bit multiply
-#include <e32math.h>
-EXPORT_C void Math::UMul64(TUint64 aX, TUint64 aY, TUint64& aHigh, TUint64& aLow)
-	{
-	const unsigned __int128 p = (unsigned __int128)aX * aY;
-	aHigh = (TUint64)(p >> 64);
-	aLow = (TUint64)p;
-	}
+// ---- uc_i64: the 64-bit multiplies and divisions
+#include "../user64/math64_impl.h"
 // ---- the default hashes (uc_utl.cia): the x86 port's C++ transcription (x64user/xu_utl.cpp, ours), as is
 const TUint32 KGolden = 0x9E3779B9u;
 TUint32 DefaultStringHash(const TUint8* aPtr, TInt aLen)

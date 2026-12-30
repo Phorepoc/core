@@ -139,12 +139,7 @@ EXPORT_C TUint32 DefaultHash::Integer(const TInt& aInt)
 /******************************************************************************
  * 64-bit helpers (uc_i64.cia): amd64 has the instruction.
  ******************************************************************************/
-EXPORT_C void Math::UMul64(Uint64 aX, Uint64 aY, Uint64& aOutH, Uint64& aOutL)
-	{
-	unsigned __int128 p = (unsigned __int128)aX * aY;
-	aOutH = (Uint64)(p >> 64);
-	aOutL = (Uint64)p;
-	}
+#include "../../user64/math64_impl.h"
 
 // __e32_atomic_tas_ord32 used to live here: the shared x64s_atomics.cpp now carries the whole
 // tas/xor family (X4.9b -- euseru.def exports all 32 of them), so this private copy is gone.
