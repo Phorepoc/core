@@ -10,11 +10,16 @@
 // A UI shell from a package may bring its own animation, and a program that goes with the end of it (phedevmenu/pheshells.h: bootanim, bootend).
 #include "bootanim_app.h"
 #include "../phedevmenu/pheshells.h"
+#include "../../toolchain/shims/wserv_board/ph_renderer.h"
 
 _LIT(KFolder, "z:\\resource\\phebootanim\\");
 _LIT(KData, "bootanim.dat");
 _LIT(KGroupName, "S60SplashScreenGroup");
 _LIT(KWsIni, "z:\\system\\data\\wsini.ini");
+_LIT(KNativeLine, "NATIVE:");
+_LIT(KScaledLine, "SCALED:");
+_LIT(KHwMode, "S60_HWSTATE_SCREENMODE0");
+_LIT(KHwAltMode, "S60_HWSTATE_ALT_SCREENMODE0");
 const TUid KSettings = { TInt(0xE7015840) };
 const TUint32 KOrientation = 13;									// pheorient.h, KPheDevKeyOrientation
 const TInt KLongest = 120;											// seconds: the picture never stays longer (as in the release)
@@ -161,6 +166,34 @@ void CPheBootAnim::ConstructL()
 	After(1000);
 	}
 
+// The number behind a keyword of wsini.ini. A line that starts "NATIVE:" or "SCALED:" counts only when the display shows its own size, or the enlarged
+// small screen (the window server's inifile_board.cpp); of the lines that count, the first one does, as there.
+static TInt IniNumber(const TDesC& aIni, const TDesC& aKey, TBool aNative)
+	{
+	for (TInt at = 0; at < aIni.Length();)
+		{
+		TPtrC line(aIni.Mid(at));
+		const TInt end = line.Locate('\n');
+		if (end >= 0)
+			line.Set(line.Left(end));
+		at += line.Length() + 1;
+		if (line.Length() && line[0] == 0xFEFF)
+			line.Set(line.Mid(1));
+		const TBool native = line.Left(7).CompareF(KNativeLine) == 0;
+		if (native || line.Left(7).CompareF(KScaledLine) == 0)
+			{
+			if (native != aNative)
+				continue;
+			line.Set(line.Mid(7));
+			}
+		TLex16 lex(line);
+		TInt value = 0;
+		if (lex.NextToken().CompareF(aKey) == 0)
+			{ lex.SkipSpace(); return lex.Val(value) == KErrNone ? value : 0; }
+		}
+	return 0;
+	}
+
 // The window server starts in its first screen mode, which is portrait; the status pane server turns the screen some seconds later when the device's
 // normal state (Avkon's hardware state 0 in wsini.ini) or the user's choice is landscape. The animation begins the way the screen ends up.
 void CPheBootAnim::TurnL()
@@ -177,14 +210,9 @@ void CPheBootAnim::TurnL()
 	TPtr8 raw(text->Des());
 	User::LeaveIfError(file.Read(raw));
 	const TPtrC16 ini((const TUint16*)raw.Ptr(), raw.Length() / 2);						// UTF-16
-	TInt modes[2] = { 0, 0 };															// 1 .. n: of state 0, and its alternate
-	for (TInt i = 0; i < 2; i++)
-		{
-		TPtrC16 name(i ? _S16("S60_HWSTATE_ALT_SCREENMODE0 ") : _S16("S60_HWSTATE_SCREENMODE0 "));
-		const TInt at = ini.Find(name);
-		if (at >= 0)
-			TLex16(ini.Mid(at + name.Length())).Val(modes[i]);
-		}
+	TInt native = 0;
+	RProperty::Get(TUid::Uid(PH_RENDERER_PS_CATEGORY), PH_RESOLUTION_PS_KEY, native);
+	const TInt modes[2] = { IniNumber(ini, KHwMode, native == 1), IniNumber(ini, KHwAltMode, native == 1) };	// 1 .. n: of state 0, and its alternate
 	CleanupStack::PopAndDestroy(3);
 	TInt choice = 0;																	// pheorient.h: 0 automatic, 1 portrait, 2 landscape
 	CRepository* repo = NULL;
