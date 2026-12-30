@@ -1101,6 +1101,18 @@ void CFileTable::PassEnvToChild(RProcess& child, wchar_t** aEnvp)
 		}
 	}
 
+// Phorepoc: does an action before aClose use its descriptor? Then the child has to get it, and closes it when its turn comes. The 2010
+// code never handed over a descriptor with a close action, so "dup2(10, 1), close(10)" left the child without its output.
+static TBool ClosedAfterUse(const posix_spawn_file_actions_t* aFileActions, const TFileAction* aClose)
+	{
+	TSglQueIter<TFileAction> i(aFileActions->_fa->iActions);
+	for (TFileAction* fa = i++; fa && fa != aClose; fa = i++)
+		if ((fa->iOp == EDup && (fa->iFid1 == aClose->iFid1 || fa->iFid2 == aClose->iFid1)) ||
+			(fa->iOp == EOpen && fa->iFid1 == aClose->iFid1))
+			return ETrue;
+	return EFalse;
+	}
+
 // -----------------------------------------------------------------------------
 // CFileTable::PassFileActionsToChild
 // -----------------------------------------------------------------------------
@@ -1116,10 +1128,12 @@ void CFileTable::PassFileActionsToChild(RProcess& child,
 		switch (fa->iOp)
 			{
 		case EOpen:
-			totlen += fa->iPath->Length() + 16;
+			totlen += fa->iPath->Length() + 48;
 			break;
 		case EClose:
-			if (At(fa->iFid1, fdesc) == KErrNone)
+			if (ClosedAfterUse(aFileActions, fa))
+				totlen += 16;
+			else if (At(fa->iFid1, fdesc) == KErrNone)
 				{
 				fdesc->SetAttributes(KSpawnCloseInChild, ETrue);
 				}
@@ -1156,6 +1170,8 @@ void CFileTable::PassFileActionsToChild(RProcess& child,
 					ptr.Append(' ');
 					ptr.AppendNum(fa->iMode);
 					ptr.Append(' ');
+					ptr.AppendNum(fa->iPath->Length());	// Phorepoc: a path may have spaces in it
+					ptr.Append(' ');
 					ptr.Append(*(fa->iPath));
 					ptr.Append(' ');
 					break;
@@ -1166,6 +1182,15 @@ void CFileTable::PassFileActionsToChild(RProcess& child,
 					ptr.Append(' ');
 					ptr.AppendNum(fa->iFid2);
 					ptr.Append(' ');
+					break;
+				case EClose:
+					if (ClosedAfterUse(aFileActions, fa))
+						{
+						ptr.AppendNum(fa->iOp);
+						ptr.Append(' ');
+						ptr.AppendNum(fa->iFid1);
+						ptr.Append(' ');
+						}
 					break;
 				default:
 					break;
@@ -1754,11 +1779,24 @@ void CFileTable::CheckOrigins(wchar_t**& aEnvp, int& aCount)
 										lexr.Inc();
 										err = lexr.Val(mode);
 										lexr.Inc();
-										TFileName fname(lexr.NextToken());
-										TInt fid = open((wchar_t*)fname.PtrZ(), oflag, mode, err);
-										if (fid > 0)
+										TInt length = 0;
+										if (err == KErrNone)
+											err = lexr.Val(length);
+										lexr.Inc();
+										TPtrC path(lexr.Remainder().Left(length));
+										for (TInt i = 0; i < path.Length(); ++i)
+											lexr.Inc();
+										TInt fid = -1;
+										int e = 0;
+										if (err == KErrNone && path.Length() < KMaxFileName)
 											{
-											dup2(fid, fd, err);
+											TFileName fname(path);
+											fid = open((wchar_t*)fname.PtrZ(), oflag, mode, e);
+											}
+										if (fid >= 0 && fid != fd)
+											{
+											dup2(fid, fd, e);
+											close(fid, e);
 											}
 										}
 									}
@@ -1778,6 +1816,16 @@ void CFileTable::CheckOrigins(wchar_t**& aEnvp, int& aCount)
 										if (dup2(fd1, fd2, e) < 0)	// Phorepoc: say so (it failed silently)
 											RDebug::Printf("PH: [spawn] child: dup2(%d, %d) failed, errno %d", fd1, fd2, e);
 										}
+									}
+								break;
+							case EClose:
+								TInt fdc;
+								lexr.Inc();
+								err = lexr.Val(fdc);
+								if (err == KErrNone)
+									{
+									int e = 0;
+									close(fdc, e);
 									}
 								break;
 								}
