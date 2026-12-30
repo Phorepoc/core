@@ -168,6 +168,7 @@ int phe_libc_stat(const char *, struct stat *) __asm__("stat");
 #define getdelim	phe_getdelim
 #define getline		phe_getline
 #define fnmatch		phe_fnmatch
+#define regcomp		phe_regcomp		/* knows \| \+ \? \w \< \> as on Linux (phe_regcomp.c) */
 #define execvp		phe_execvp
 #define fmemopen	phe_fmemopen		/* a stub in P.I.P.S. (grep, sed read their patterns with it) */
 #undef isblank

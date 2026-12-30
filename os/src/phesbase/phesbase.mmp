@@ -21,7 +21,7 @@ SOURCE			fgetrune.c fputrune.c isalnumrune.c isalpharune.c isblankrune.c iscntrl
 SOURCE			isgraphrune.c isprintrune.c ispunctrune.c isspacerune.c istitlerune.c isxdigitrune.c lowerrune.c
 SOURCE			rune.c runetype.c upperrune.c utf.c utftorunestr.c
 SOURCEPATH		port
-SOURCE			phe_sbase.c phe_fnmatch.c phe_strftime.c phe_tz.cpp
+SOURCE			phe_sbase.c phe_fnmatch.c phe_regcomp.c phe_strftime.c phe_tz.cpp
 SOURCEPATH		../phezsh/port
 SOURCE			phe_spawn.c phe_paths.c phe_tty.cpp phe_debug.cpp
 SOURCEPATH		../phetty
