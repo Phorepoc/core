@@ -445,7 +445,9 @@ COMPONENTS = {
         mmp=f"{OSSRV}/lowlevellibsandfws/pluginfw/Framework/MMPFiles/EComServer.mmp",
         **(dict(defs=["ECOM_TRACE"]) if os.environ.get("ECOM_TRACE") == "1" else {})),
     # minigui: the text console implemented ON the graphical window server
-    "econswserv": dict(mmp=f"{G}/windowing/windowserver/minigui/group/econswserv.mmp"),
+    "econswserv": dict(mmp=f"{G}/windowing/windowserver/minigui/group/econswserv.mmp",
+                       # one copy for every width; starts also in a program that has no cleanup stack yet
+                       drop=["econswserv.cpp"], extra=["toolchain/shims/econswserv_board/econswserv.cpp"]),
     # --- central repository server + its leaves ------------------------------------
     "abclient": dict(mmp=f"{OSSRV}/genericservices/activebackupclient/group/abclient.mmp"),
     "bsulinifile": dict(mmp=f"{OSSRV}/lowlevellibsandfws/apputils/bsul/group/bsulinifile.mmp"),

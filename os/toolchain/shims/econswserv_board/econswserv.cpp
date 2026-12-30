@@ -407,9 +407,11 @@ CWsConsole::~CWsConsole()
 	delete iBitDev;
 	delete iBitmap;	
 	iWin.Close();
-	iMux->Session().Flush();
-
-	CWsConsoleMux::Close();
+	if (iMux)		// none when the construction failed at its first step
+		{
+		iMux->Session().Flush();
+		CWsConsoleMux::Close();
+		}
 	}
 
 TInt CWsConsole::Create(const TDesC& /*aTitle*/, TSize /*aSize*/)
@@ -417,7 +419,17 @@ TInt CWsConsole::Create(const TDesC& /*aTitle*/, TSize /*aSize*/)
 	// we must not push this object to cleanup stack during construction because
 	// caller will explicitly call delete on this object when Create() returns error
 	//
+	// a program may open its console before it makes a cleanup stack (RTest::Title() as the first line of many test programs):
+	// the console brings its own for the time of the construction then
+	CTrapCleanup* cleanup = NULL;
+	if (!User::TrapHandler())
+		{
+		cleanup = CTrapCleanup::New();
+		if (!cleanup)
+			return KErrNoMemory;
+		}
 	TRAPD(err, ConstructL());
+	delete cleanup;
 	return err;
 	}
 	
@@ -471,7 +483,7 @@ void CWsConsole::ConstructL()
 
 
 	iWin = RWindow(iMux->Session());
-	err = iWin.Construct(iMux->Group(), (TInt)(TIntPtr)this);	// LP64: a key, never read back
+	err = iWin.Construct(iMux->Group(), (TInt)(TUintPtr)this);	// a key, never read back
 	User::LeaveIfError(err);
 		
 	iWin.Activate();
