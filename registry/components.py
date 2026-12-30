@@ -802,7 +802,9 @@ COMPONENTS = {
     "disknotifyhandler": dict(mmp="oss.FCL.sf.os.devicesrv/commonservices/PlatformEnv/disknotifyhandler/group/disknotifyhandler.mmp"),
     # Clock died EUSRNIMP in CDRMHelper::NewL(CCoeEnv&))
     # repository server, and the standard key storage it loads
-    "rightsserver": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.drm/omadrm/drmengine/group/RightsServer.mmp"),
+    "rightsserver": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.drm/omadrm/drmengine/group/RightsServer.mmp",
+                         # a new name for the volume was taken for tampering: all rights deleted, system restarted
+                         drop=["dirwatcher.cpp"], extra=["toolchain/shims/drm_watch/dirwatcher.cpp"]),
     "dcfrepsrv": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.drm/omadrm/drmengine/group/DcfRepSrv.mmp"),
     "drmstdkeystorage": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.drm/omadrm/drmengine/group/DrmStdKeyStorage.mmp"),
     "wmdrmfileserverclient": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.drm/wmdrm/wmdrmengine/wmdrmfileserver/client/group/wmdrmfileserverclient.mmp"),
