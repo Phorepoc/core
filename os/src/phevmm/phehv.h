@@ -10,7 +10,10 @@
 #define __PHEHV_H__
 
 #include <e32cmn.h>
-const TInt KHvVersion = 1;
+#ifndef __KERNEL_MODE__
+#include <e32std.h>
+#endif
+const TInt KHvVersion = 2;
 _LIT(KPheHvName, "PheHv");
 const TInt KHvMaxVcpus = 8;
 
@@ -25,7 +28,8 @@ struct THvCaps
 	TUint32 iMaxVcpus;
 	TUint32 iPhysBits;			// the size of the guest physical space
 	TUint32 iIrqLines;			// interrupt lines a monitor may drive (SetIrq 0..iIrqLines-1)
-	TUint32 iSpare[2];
+	TUint32 iRoomMb;			// how many MB a machine can have now: the free RAM less what the system keeps, 2047 at most
+	TUint32 iSpare;
 	};
 
 enum THvMemFlags { EHvMemReadOnly = 1 };
@@ -87,6 +91,7 @@ struct THvMachineInfo
 	{
 	TUint64 iRamBase;			// where the guest sees its memory
 	TUint64 iRamSize;			// whole MB
+	TUint64 iRamHost;			// where the monitor has it: committed memory of its own, on a page boundary (RPheHv::Create fills this in)
 	TUint32 iVcpus;				// 1 .. THvCaps::iMaxVcpus
 	TUint32 iSpare;
 	};
@@ -94,7 +99,7 @@ struct THvMachineInfo
 enum THvControl
 	{
 	EHvCtlCaps = 0,				// THvCaps* out
-	EHvCtlCreate = 1,			// THvMachineInfo* in -> a handle to the chunk that is the guest's memory
+	EHvCtlCreate = 1,			// THvMachineInfo* in. The memory is pinned until the last handle closes
 	EHvCtlRun = 2,				// vCPU, THvExit* in and out
 	EHvCtlKick = 3,				// vCPU
 	EHvCtlSetReg = 4,			// THvRegArg* in; only while the vCPU does not run (KErrInUse)
@@ -111,10 +116,27 @@ class RPheHv : public RBusLogicalChannel
 public:
 	TInt Open() { return DoCreate(KPheHvName, TVersion(KHvVersion, 0, 0), KNullUnit, NULL, NULL, EOwnerProcess); }
 	TInt Caps(THvCaps& aCaps) { return DoControl(EHvCtlCaps, &aCaps); }
+	/// How many MB a machine can have now
+	TInt RoomMb()
+		{
+		THvCaps c;
+		return Caps(c) == KErrNone ? (TInt)c.iRoomMb : 0;
+		}
+	/// The machine, and aRam: its memory. KErrNoMemory: more than RoomMb
 	TInt Create(const THvMachineInfo& aInfo, RChunk& aRam)
 		{
-		const TInt r = DoControl(EHvCtlCreate, (TAny*)&aInfo);
-		return r < 0 ? r : aRam.SetReturnedHandle(r);
+		THvMachineInfo i(aInfo);
+		if (i.iRamSize >> 20 > (TUint64)RoomMb()) return KErrNoMemory;		// (asked before the memory is taken: other programs need theirs meanwhile)
+		TChunkCreateInfo c;
+		c.SetNormal((TInt)i.iRamSize, (TInt)i.iRamSize);
+		c.SetClearByte(0);
+		c.SetPaging(TChunkCreateInfo::EUnpaged);
+		TInt r = aRam.Create(c);
+		if (r != KErrNone) return r;
+		i.iRamHost = (TUint64)(TLinAddr)aRam.Base();
+		r = DoControl(EHvCtlCreate, &i);
+		if (r != KErrNone) aRam.Close();
+		return r;
 		}
 	TInt Run(TInt aVcpu, THvExit& aExit) { return DoControl(EHvCtlRun, (TAny*)(TIntPtr)aVcpu, &aExit); }
 	TInt Kick(TInt aVcpu) { return DoControl(EHvCtlKick, (TAny*)(TIntPtr)aVcpu); }
