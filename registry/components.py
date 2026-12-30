@@ -2802,7 +2802,9 @@ COMPONENTS = {
     # error WITHOUT touching the status; ApEngine's CActiveApDbNotifier ignores the return, SetActive()s a status
     "shimnotifiersvr": dict(mmp=f"{CFW}/commsconfig/commsdatabaseshim/commdbshim/Notifier/group/ShimNotifierSvr.MMP"),
     "comsdbgutil": dict(mmp=f"{PDATA}/traceservices/commsdebugutility/group/commsdebugutility.mmp"),
-    "logwrap": dict(mmp=f"{PDATA}/loggingservices/eventlogger/group/LOGWRAP.MMP"),
+    "logwrap": dict(mmp=f"{PDATA}/loggingservices/eventlogger/group/LOGWRAP.MMP",
+                    # texts end at the length of their database column, whatever the heap rounds a buffer to
+                    drop=["logevent.cpp"], extra=["toolchain/shims/eventlogger_board/logevent.cpp"]),
     "upsclient": dict(mmp="oss.FCL.sf.os.security/authorisation/userpromptservice/server/source/upsclient/upsclient.mmp"),
     "dial": dict(mmp="oss.FCL.sf.os.cellularsrv/telephonyutils/dial/group/DIAL.MMP"),
     "etelpckt": dict(mmp="oss.FCL.sf.os.cellularsrv/telephonyserver/etelpacketdata/group/etelpckt.mmp"),
@@ -2902,7 +2904,8 @@ COMPONENTS = {
     "logcli": dict(mmp=f"{PDATA}/loggingservices/eventlogger/group/LOGCLI.MMP"),
     # the log engine server (CLogClient connects at construction: Logs exited -1 without it) +
     # its contacts-matching plug-in
-    "logserv": dict(mmp=f"{PDATA}/loggingservices/eventlogger/group/logserv.mmp"),
+    "logserv": dict(mmp=f"{PDATA}/loggingservices/eventlogger/group/logserv.mmp",
+                    drop=["logadd.cpp"], extra=["toolchain/shims/eventlogger_board/logadd.cpp"]),   # the same for a name from the contacts
     "logcntmodel": dict(mmp=f"{PDATA}/loggingservices/eventlogger/group/logcntmodel.mmp"),
     "comsdbgsvr": dict(mmp=f"{PDATA}/traceservices/commsdebugutility/group/comsdbgsvrdll.mmp"),
     "ipcstream": dict(mmp="oss.FCL.sf.os.security/cryptomgmtlibs/securitycommonutils/group/ipcstream.mmp"),
