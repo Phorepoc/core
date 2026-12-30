@@ -123,10 +123,10 @@ RESOURCE AVKON_SETTING_PAGE r_phepk_long_setting_page
     editor_resource_id = r_phepk_setting_listbox;
     }
 
-// single choice (radio buttons): no EEikListBoxMultipleSelection
+// the flag is needed for a single choice too: without it the current item is not marked
 RESOURCE LISTBOX r_phepk_setting_listbox
     {
-    flags = 0;
+    flags = EEikListBoxMultipleSelection;
     }
 
 // End of File
