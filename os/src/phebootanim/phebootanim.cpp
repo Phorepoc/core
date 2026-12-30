@@ -98,7 +98,7 @@ private:
 	RWsSession iWs; CWsScreenDevice* iScreen; CWindowGc* iGc; RWindowGroup iGroup; RWindow iWindow; CPheEvents* iEvents;
 	CPheWatch iSplash, iPhase, iIdle;
 	TPheBootFrame* iAnim; HBufC8* iData; CFbsBitmap* iBitmap; CFbsBitmap* iShown; HBufC* iWord; HBufC* iEndProgram; CPheEnd* iEnd;
-	TState iState; TUint32 iStart; TInt iTick, iAnimated, iFrames, iMode; TBool iGone, iHeld, iLate; TUint32 iBegun, iAsked, iLateSince;
+	TState iState; TUint32 iStart; TInt iTick, iAnimated, iFrames, iMode; TBool iGone, iHeld, iLate, iBlack; TUint32 iBegun, iAsked, iLateSince;
 	};
 
 void CPheWatch::RunL()
@@ -411,8 +411,12 @@ void CPheBootAnim::RunL()
 		{
 		if (n >= last)
 			{
-			RDebug::Printf("PH: [bootanim] %d of %d frames", iFrames, last);
-			CActiveScheduler::Stop(); return;
+			if (iBlack)
+				{
+				RDebug::Printf("PH: [bootanim] %d of %d frames", iFrames, last);
+				CActiveScheduler::Stop(); return;
+				}
+			n = last - 1;																// a slow machine leaves pictures out, never the black one: the last picture stays until the home screen draws
 			}
 		const TInt hold = last - KFadeFrames;
 		if (n > hold && !iGone)															// Startup is not ready: the last picture stays
@@ -426,6 +430,7 @@ void CPheBootAnim::RunL()
 		frame = loop + n;
 		if (n > last - KFadeFrames)
 			fade = (last - 1 - n) * 256 / KFadeFrames;							// the last one is black
+		iBlack = n == last - 1;
 		}
 	else
 		frame = iAnimated ? n % loop : KStandingFrame;
