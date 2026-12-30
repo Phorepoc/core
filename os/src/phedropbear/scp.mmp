@@ -24,7 +24,7 @@ SOURCE			atomicio.c
 SOURCE			compat.c
 SOURCE			dbctype.c
 SOURCEPATH			../phezsh/port
-SOURCE			phe_spawn.c phe_paths.c phe_tty.cpp phe_debug.cpp
+SOURCE			phe_spawn.c phe_script.c phe_paths.c phe_tty.cpp phe_debug.cpp
 SOURCEPATH			../phesbase/port
 SOURCE			phe_fnmatch.c
 SOURCEPATH			../phetty

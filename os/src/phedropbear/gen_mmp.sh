@@ -90,7 +90,7 @@ OS_LAYER_LIBC_SYSTEMINCLUDE"
   echo "SOURCEPATH${T}dropbear/src"
   for f in scp progressmeter atomicio compat dbctype; do echo "SOURCE${T}$f.c"; done
   echo "SOURCEPATH${T}../phezsh/port"
-  echo "SOURCE${T}phe_spawn.c phe_paths.c phe_tty.cpp phe_debug.cpp"
+  echo "SOURCE${T}phe_spawn.c phe_script.c phe_paths.c phe_tty.cpp phe_debug.cpp"
   echo "SOURCEPATH${T}../phesbase/port"
   echo "SOURCE${T}phe_fnmatch.c"
   echo "SOURCEPATH${T}../phetty"

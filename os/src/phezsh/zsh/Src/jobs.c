@@ -101,10 +101,16 @@ mod_export int jobtabsize;
 mod_export int maxjob;
 
 /* If we have entered a subshell, the original shell's job table. */
-static struct job *oldjobtab;
+#ifndef PHE_NO_FORK
+static
+#endif
+struct job *oldjobtab;
 
 /* The size of that. */
-static int oldmaxjob;
+#ifndef PHE_NO_FORK
+static
+#endif
+int oldmaxjob;
 
 /* shell timings */
  

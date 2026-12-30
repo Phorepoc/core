@@ -1,8 +1,8 @@
 # phezsh: zsh on the P.I.P.S. libc
 
-zsh 5.9.2 built as `zsh.exe` (registry key `phezsh`, `phezsh.mmp`). EKA2 has no `fork()`, so zsh runs without it:
-external commands are started with `posix_spawn`, subshells will re-execute zsh itself with the shell state passed
-on a pipe (the BusyBox hush NOMMU pattern). There is no kernel fork and no fork emulation.
+zsh 5.9.2 built as `zsh.exe` (registry key `phezsh`, `phezsh.mmp`). EKA2 has no `fork()`, so zsh runs without it: external
+commands are started with `posix_spawn`, and where zsh forks itself, a second zsh is started that gets the state of the first one
+through a pipe. There is no kernel fork and no fork emulation. `sh.exe` (`phezsh_sh`, `sh.mmp`) starts zsh in its sh emulation.
 
 ## Source
 
@@ -16,7 +16,7 @@ on a pipe (the BusyBox hush NOMMU pattern). There is no kernel fork and no fork 
   `--disable-dynamic --disable-gdbm --disable-pcre --disable-cap --without-tcsetpgrp` and the module set below.
 - `zsh/config.h` is that configure result with what the P.I.P.S. libc does not have taken out:
   `python3 port/mkconfig.py port/config.h.glibc zsh/config.h` (the list is in the script).
-- Upstream files that differ from the tarball: `patches/` holds each change as a diff against 5.9.2 (all under `#ifdef PHE_NO_FORK`).
+- Upstream files that differ from the tarball: `patches/` holds one diff against 5.9.2 for each of them (the changes to the shell itself are under `#ifdef PHE_NO_FORK`).
 
 ## Licence (scan of the whole 5.9.2 tarball)
 
@@ -43,25 +43,30 @@ Left out for now: ZLE and completion (`zsh/zle`, `zsh/complete`, `zsh/compctl`, 
 `zsh/zutil`, `zsh/zleparameter`: they come with the interactive rung), `zsh/termcap`/`zsh/terminfo` (no curses in the
 libc), `zsh/zpty`, `zsh/clone`, `zsh/net/socket`, `zsh/db/gdbm`, `zsh/pcre`.
 
-## fork sites (5.9.2 `Src/exec.c`)
+## Without fork
 
-| Line | Function | What the child does | Plan |
-|---|---|---|---|
-| 309 | `zfork()` | the one funnel that calls `fork()` | `fork` is `phe_fork` (ENOSYS) until every caller is routed |
-| 1864 | `execpline()` | the helper that keeps a stopped pipeline going (job control) | job-control rung |
-| 2286 | `closemn()` | the tee/cat helper for `>a >b` | a copier thread or a spawned helper |
-| 2808 | `execcmd_fork()` | every forked command: externals, `&`, pipeline stages, subshells | externals: `posix_spawn`; the rest: re-exec |
-| 4724 | `getoutput()` | `$(...)` and backticks | `$(external)`: spawn; `$(list)`: re-exec |
-| 4936 | `getoutputfile()` | `=(...)` | same as `getoutput` |
-| 5014, 5042 | `getproc()` | `<(...)`, `>(...)` | needs `/dev/fd/N` |
-| 5100 | `getpipe()` | process substitution as a redirection | as `getproc` |
-| 465 | `zexecve()` | `execve` in the forked child or for `exec` / the last command | spawn + wait + `_exit(status)` |
+What zsh does in a forked child (5.9.2 `Src/exec.c`), and how it is done here:
+
+| Function | What it forks for | Here |
+|---|---|---|
+| `execcmd_exec()` | external commands | `posix_spawn` (`port/phe_spawn.c`), the redirections applied in the shell and undone afterwards |
+| `execcmd_exec()` | `( ... )`, `&`, a builtin, function or compound command in a pipeline | a second zsh with the shell's state and the command as compiled code |
+| `getoutput()`, `getoutputfile()`, `getpipe()` | `$( )`, `=( )`, `< <( )`, `> >( )` | the same |
+| `getproc()` | `<( )` | there is no `/dev/fd` and there are no named pipes: a file that the command has written by then, as `=( )`. `>( )` reports an error |
+| `closemn()` | `> a > b`, `< a < b` | a second zsh that only copies (`multio()` in `port/phe_state.c`) |
+| `zexecve()` | `exec`, the last command | start, wait, leave with the program's status |
+| `execpline()` | keeps a stopped pipeline going (job control) | not done |
+
+The state (`port/phe_state.c`) is one block: parameters with their attributes and levels, functions, aliases, options, positional
+parameters, `$?` `$$` `$!`, traps that a subshell keeps, modules and what they provide, math functions, the job list, open descriptors,
+the function stack, directories, umask. Both ends are the same program, so numbers and compiled code go over as they are in memory.
+
+A script (a text file, with or without `#!`) is started by its interpreter (`port/phe_script.c`): the loader knows only its own images.
+An interpreter is named by the last part of its path; `sh` is zsh's sh emulation and `bash` is zsh.
 
 `Modules/clone.c` and `Modules/zpty.c` fork too; both modules are left out.
 
-## Known gaps
+## Test
 
-- **Pipeline status with a missing last stage.** `print x | nosuchprog; print $?` gives the first stage's status (1 after its
-  write error), real zsh gives 127: a spawn that fails adds no process to the job, so the job's status comes from the stage that
-  did run. A lone `nosuchprog; print $?` is right (127, and the rest of the line runs). Fix direction: keep the spawn status and
-  apply it after the job is waited for (`update_job`).
+`tests/run.sh ZSH-SOURCE` builds zsh twice on Linux, as it is and with this folder's changes, and compares what both print for
+`tests/subshell.zsh`. With `SUITE=1` it runs zsh's own tests in both and lists what fails only without `fork()`: nothing may.

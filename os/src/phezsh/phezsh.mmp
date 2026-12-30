@@ -30,7 +30,7 @@ SOURCE			rlimits.c sched.c
 SOURCEPATH		zsh/Src/Modules
 SOURCE			datetime.c langinfo.c parameter.c
 SOURCEPATH		port
-SOURCE			phe_main.c phe_compat.c phe_spawn.c phe_paths.c phe_debug.cpp phe_tty.cpp phe_uname.cpp phe_bin.cpp phe_binwrap.cpp
+SOURCE			phe_main.c phe_compat.c phe_spawn.c phe_script.c phe_state.c phe_paths.c phe_debug.cpp phe_tty.cpp phe_uname.cpp phe_bin.cpp phe_binwrap.cpp
 SOURCEPATH		../phetty
 SOURCE			pheclient.cpp
 

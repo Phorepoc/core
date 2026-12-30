@@ -1,0 +1,518 @@
+--- a/Src/exec.c
++++ b/Src/exec.c
+@@ -29,6 +29,17 @@
+ 
+ #include "zsh.mdh"
+ #include "exec.pro"
++#ifdef PHE_NO_FORK
++#include <spawn.h>
++#include "phe_state.h"
++#include "phe_script.h"
++static pid_t phe_spawn_cmd(LinkList args, int flags);
++static int phe_spawn_status = 127;	/* the exit status a failed spawn stands for (126 / 127) */
++int phe_spawn(pid_t *pid, const char *path, char *const argv[], char *const envp[],
++	      posix_spawn_file_actions_t *fa, int in, int out);	/* port/phe_spawn.c */
++void phe_debug(const char *fmt, int a, int b);	/* port/phe_debug.cpp */
++static pid_t phe_reexec(Eprog prog, Wordcode beg, char *context, int in, int out);
++#endif
+ 
+ /* Flags for last argument of addvars */
+ 
+@@ -460,6 +471,194 @@
+ 
+ #define POUNDBANGLIMIT 128
+ 
++#ifdef PHE_NO_FORK
++#include <spawn.h>
++/* Phorepoc (no fork). A spawned process gets every fd of the shell (the libc hands the whole
++ * table over); the ones zsh keeps for itself (FDT_INTERNAL: pipe ends, saved copies) are
++ * closed in the child as a forked child would close them, else a reader never sees EOF.
++ * in/out (when nonzero) become the child's fds 0/1. Returns the pid, or -1. */
++static int phe_close_in_child = -1;	/* execcmd_exec: its close_if_forked, for the spawn */
++static int phe_state_read = -1;		/* the end of the pipe a subshell reads its state from (port/phe_state.c) */
++static int phe_no_message;		/* 1: a program that does not exist is not reported, 2: there was one */
++static struct multio *phe_multio_fds;	/* what the process of phe_multio() needs */
++
++static int
++phe_keep_fd(int fd)
++{
++    int i;
++
++    if (fd == phe_state_read || (phe_multio_fds && fd == phe_multio_fds->pipe))
++	return 1;
++    for (i = 0; phe_multio_fds && i < phe_multio_fds->ct; i++)
++	if (fd == phe_multio_fds->fds[i])
++	    return 1;
++    return 0;
++}
++
++static pid_t
++phe_spawn_argv(char *path, char **argv, char **envp, int in, int out)
++{
++    posix_spawn_file_actions_t fa;
++    pid_t pid;
++    int r, i;
++
++    posix_spawn_file_actions_init(&fa);
++    /* (3 to 9 are the user's, whatever the table says after "exec 7>file"; a saved copy is an internal one with a mark) */
++    for (i = 10; i <= max_zsh_fd; i++)
++	if ((fdtable[i] & FDT_TYPE_MASK) == FDT_INTERNAL && i != in && i != out && !phe_keep_fd(i))
++	    posix_spawn_file_actions_addclose(&fa, i);
++    /* the fd a forked child closes (execcmd_fork: close_if_forked, the read end of the pipe the
++     * child writes into); kept, the pipe never lost its reader, and `yes | head` never ended */
++    if (phe_close_in_child > 2 && phe_close_in_child != in && phe_close_in_child != out &&
++	(phe_close_in_child > max_zsh_fd || fdtable[phe_close_in_child] != FDT_INTERNAL))
++	posix_spawn_file_actions_addclose(&fa, phe_close_in_child);
++    r = phe_spawn(&pid, path, argv, envp, &fa, in, out);	/* port/phe_spawn.c: fds 0-2, quoting, scripts */
++    posix_spawn_file_actions_destroy(&fa);
++    if (r) {
++	/* what zexecve() does in the forked child: say why, then exit 126 (EACCES/ENOEXEC) or 127. The message is a
++	 * warning, not zerr(): the error happens in the child there, so the parent's errflag stays clear and the rest of
++	 * the input line (`nosuchprog; print $?`) still runs. */
++	if (r == ENOENT && !phe_script_interp && phe_no_message)
++	    phe_no_message = 2;
++	else if (r == ENOENT && phe_script_interp)
++	    zwarn("%s: bad interpreter: %s: %e", path, phe_script_interp, r);
++	else if (r == ENOENT && !strchr(path, '/'))
++	    zwarn("command not found: %s", path);
++	else
++	    zwarn("%e: %s", r, path);
++	phe_spawn_status = (r == EACCES || r == ENOEXEC) ? 126 : 127;
++	return -1;
++    }
++    return pid;
++}
++
++/* R3: an external command, its redirections (and pipe ends: redup moved them, closing the
++ * originals) already on fds 0-2 of the shell; phe_spawn hands those over. */
++static pid_t
++phe_spawn_cmd(LinkList args, int flags)
++{
++    char **argv = makecline(args), **ep, **envp = environ, *file, *z;
++    pid_t pid;
++
++    for (ep = argv; *ep; ep++)
++	unmetafy(*ep, NULL);
++    file = argv[0];
++    if (!strchr(file, '/')) {
++	Cmdnam cn = (Cmdnam) cmdnamtab->getnode(cmdnamtab, (char *) peekfirst(args));
++
++	if (cn && (cn->node.flags & HASHED))		/* hash name=file */
++	    file = unmetafy(dupstring(cn->u.cmd), NULL);
++    } else if (isset(PATHDIRS) && *file != '/' && strncmp(file, "./", 2) && strncmp(file, "../", 3) && access(file, F_OK)) {
++	for (ep = path; *ep; ep++) {
++	    char *f = unmetafy(tricat(*ep, "/", argv[0]), NULL);
++
++	    if (**ep && !access(f, F_OK)) {
++		file = dupstring(f);
++		zsfree(f);
++		break;
++	    }
++	    zsfree(f);
++	}
++    }
++    /* the name the program sees, as execute() does it */
++    if (unset(RESTRICTED) && (z = zgetenv("ARGV0"))) {
++	int n, o = 0;
++
++	argv[0] = unmetafy(dupstring(z), NULL);
++	for (n = 0; environ[n]; n++)
++	    ;
++	envp = zhalloc((n + 1) * sizeof(char *));
++	for (n = 0; environ[n]; n++)
++	    if (strncmp(environ[n], "ARGV0=", 6))
++		envp[o++] = environ[n];
++	envp[o] = NULL;
++    } else if (flags & BINF_DASH) {
++	argv[0] = zhalloc(strlen(file) + 2);
++	sprintf(argv[0], "-%s", file);
++    }
++    phe_no_message = shfunctab->getnode(shfunctab, "command_not_found_handler") != NULL;
++    pid = phe_spawn_argv(file, argv, envp, 0, 0);
++    if (phe_no_message == 2) {				/* the handler runs where the command would have */
++	char *text = "command_not_found_handler";
++	LinkNode n;
++	Eprog prog;
++
++	for (n = firstnode(args); n; incnode(n))
++	    text = zhtricat(text, " ", quotestring((char *) getdata(n), QT_BACKSLASH));
++	if ((prog = parse_string(text, 0)))
++	    pid = phe_reexec(prog, NULL, NULL, 0, 0);
++    }
++    phe_no_message = 0;
++    return pid;
++}
++
++/* A second zsh (-f -c :) with one more word in its environment: a subshell or a helper */
++static pid_t
++phe_spawn_self(char *word, int in, int out)
++{
++    char *argv[5], **envp;
++    int n;
++    pid_t pid;
++
++    argv[0] = "zsh";
++    argv[1] = "-f";
++    argv[2] = "-c";
++    argv[3] = ":";
++    argv[4] = NULL;
++    for (n = 0; environ[n]; n++)
++	;
++    envp = (char **) zalloc((n + 2) * sizeof(char *));
++    memcpy(envp, environ, n * sizeof(char *));
++    envp[n] = word;
++    envp[n + 1] = NULL;
++    pid = phe_spawn_argv(argv[0], argv, envp, in, out);
++    zfree(envp, (n + 2) * sizeof(char *));
++    return pid;
++}
++
++/* The process that zsh forks for a descriptor with several files (closemn); it runs in port/phe_state.c */
++static pid_t
++phe_multio(struct multio *mn)
++{
++    char *word = zhalloc(32 + mn->ct * 12), *s;
++    int i;
++    pid_t pid;
++
++    s = word + sprintf(word, "PHE_MULTIO=%c%d", mn->rflag ? 'w' : 'r', mn->pipe);
++    for (i = 0; i < mn->ct; i++)
++	s += isatty(mn->fds[i]) ? sprintf(s, ",t") : sprintf(s, ",%d", mn->fds[i]);
++    phe_multio_fds = mn;
++    pid = phe_spawn_self(word, 0, 0);
++    phe_multio_fds = NULL;
++    return pid;
++}
++
++/* R4: what zsh forks for a subshell (a pipeline stage that is not the last, a background job, a list in brackets, a
++ * command substitution) runs in a second zsh on in/out. It gets this shell's state and the code to run through a pipe
++ * (port/phe_state.c): prog, or its one command at beg. */
++static pid_t
++phe_reexec(Eprog prog, Wordcode beg, char *context, int in, int out)
++{
++    char fd[32], *block;
++    int state[2], len;
++    pid_t pid;
++
++    if (mpipe(state) < 0)
++	return -1;
++    sprintf(fd, "PHE_STATE=%d", state[0]);
++    block = phe_state_make(prog, beg, context, (in > 0 ? 2 : 0) | (out > 0 ? 4 : 0), &len);
++    phe_state_read = state[0];
++    pid = phe_spawn_self(fd, in, out);
++    phe_state_read = -1;
++    zclose(state[0]);
++    if (pid > 0)
++	phe_state_send(state[1], block, len);
++    zclose(state[1]);
++    phe_state_drop(block, len);
++    return pid;
++}
++#endif
++
+ /**/
+ static int
+ zexecve(char *pth, char **argv, char **newenvp)
+@@ -1241,6 +1440,10 @@
+     static int zsh_eval_context_len;
+     int alen;
+ 
++#ifdef PHE_NO_FORK
++    if (!zsh_eval_context_len && zsh_eval_context)	/* Phorepoc: a subshell goes on where its shell was */
++	zsh_eval_context_len = arrlen(zsh_eval_context) + 1;
++#endif
+     if (!zsh_eval_context_len) {
+ 	zsh_eval_context_len = 16;
+ 	alen = 0;
+@@ -2283,7 +2486,12 @@
+ 	 * is set up to handle it.
+ 	 */
+ 	child_block();
++#ifdef PHE_NO_FORK
++	gettimeofday(&bgtime, NULL);
++	if ((pid = phe_multio(mn))) {
++#else
+ 	if ((pid = zfork(&bgtime))) {
++#endif
+ 	    for (i = 0; i < mn->ct; i++)
+ 		zclose(mn->fds[i]);
+ 	    zclose(mn->pipe);
+@@ -2892,6 +3100,9 @@
+     int save[10];
+     int fil, dfil, is_cursh = 0, do_exec = 0, redir_err = 0, i;
+     int nullexec = 0, magic_assign = 0, forked = 0, old_lastval;
++#ifdef PHE_NO_FORK
++    int phe_spawn = 0;	/* Phorepoc: spawn the external command, see below */
++#endif
+     int is_shfunc = 0, is_builtin = 0, is_exec = 0, use_defpath = 0;
+     /* Various flags to the command. */
+     int cflags = 0, orig_cflags = 0, checked = 0, oautocont = -1;
+@@ -2911,6 +3122,19 @@
+     LinkList preargs;
+ 
+     doneps4 = 0;
++#ifdef PHE_NO_FORK
++    if (phe_state_forked) {
++	/* Phorepoc: the child half of execcmd_fork() */
++	if (eparams->redir && nonempty(eparams->redir)) {
++	    if (phe_state_forked & 2)
++		input = movefd(dup(0));
++	    if (phe_state_forked & 4)
++		output = movefd(dup(1));
++	}
++	phe_state_forked = 0;
++	last1 = forked = 1;
++    }
++#endif
+ 
+     /*
+      * If assignment but no command get the status from variable
+@@ -2959,8 +3183,12 @@
+ 	    pushnode(args, dupstring("fg"));
+     }
+ 
+-    if ((how & Z_ASYNC) || output ||
+-	(last1 == 2 && input && EMULATION(EMULATE_SH))) {
++    if (
++#ifdef PHE_NO_FORK
++	!forked &&	/* Phorepoc: this may be the very process already */
++#endif
++	((how & Z_ASYNC) || output ||
++	 (last1 == 2 && input && EMULATION(EMULATE_SH)))) {
+ 	/*
+ 	 * If running in the background, not the last command in a
+ 	 * pipeline, or the last command in a multi-stage pipeline
+@@ -2971,6 +3199,29 @@
+ 	 * a bit further before we make the decision.
+ 	 */
+ 	text = getjobtext(state->prog, eparams->beg);
++#ifdef PHE_NO_FORK
++	{
++	    /* Phorepoc: the parent half of execcmd_fork() for a re-exec'd zsh */
++	    struct timeval bgtime;
++	    pid_t pid;
++	    gettimeofday(&bgtime, NULL);
++	    phe_close_in_child = close_if_forked;
++	    pid = phe_reexec(state->prog, eparams->beg, NULL, input, output);
++	    phe_close_in_child = -1;
++	    if (pid < 0) {
++		lastval = 1;
++		errflag |= ERRFLAG_ERROR;
++		return;
++	    }
++	    if (how & Z_ASYNC)
++		lastpid = (zlong) pid;
++	    addproc(pid, text, 0, &bgtime, -1, -1);
++	    if (oautocont >= 0)
++		opts[AUTOCONTINUE] = oautocont;
++	    pipecleanfilelist(jobtab[thisjob].filelist, 1);
++	    return;
++	}
++#endif
+ 	switch (execcmd_fork(state, how, type, varspc, &filelist,
+ 			     text, oautocont, close_if_forked)) {
+ 	case -1:
+@@ -3620,10 +3871,44 @@
+      **************************************************************************/
+ 
+     if (!forked) {
++#ifdef PHE_NO_FORK
++	/* Phorepoc (no fork): an external simple command that would be forked is spawned
++	 * from the shell itself instead -- the redirections below are applied in this
++	 * process with their fds saved (forked == 0), the program is started with
++	 * posix_spawn on the resulting fds 0-2, and fixfds() restores them. */
++	if (!do_exec && !is_cursh && type == WC_SIMPLE && !(how & Z_ASYNC) &&
++	    (last1 != 1 || nsigtrapped || havefiles() || fdtable_flocks))
++	    phe_spawn = 1;
++	else
++#endif
+ 	if (!do_exec &&
+ 	    (((is_builtin || is_shfunc) && output) ||
+ 	     (!is_cursh && (last1 != 1 || nsigtrapped || havefiles() ||
+ 			    fdtable_flocks)))) {
++#ifdef PHE_NO_FORK
++	    {
++		/* Phorepoc: a ( subshell ) or a builtin with its output piped runs in a re-exec'd zsh, as the
++		 * pipeline stages above do */
++		struct timeval bgtime;
++		pid_t pid;
++		if (!text)
++		    text = getjobtext(state->prog, eparams->beg);
++		gettimeofday(&bgtime, NULL);
++		phe_close_in_child = close_if_forked;
++		pid = phe_reexec(state->prog, eparams->beg, NULL, input, output);
++		phe_close_in_child = -1;
++		if (pid < 0) {
++		    lastval = 1;
++		    errflag |= ERRFLAG_ERROR;
++		    return;
++		}
++		addproc(pid, text, 0, &bgtime, -1, -1);
++		if (oautocont >= 0)
++		    opts[AUTOCONTINUE] = oautocont;
++		pipecleanfilelist(jobtab[thisjob].filelist, 1);
++		return;
++	    }
++#endif
+ 	    switch (execcmd_fork(state, how, type, varspc, &filelist,
+ 				 text, oautocont, close_if_forked)) {
+ 	    case -1:
+@@ -4241,6 +4526,47 @@
+ 		restore_params(restorelist, removelist);
+ 
+ 	} else {
++#ifdef PHE_NO_FORK
++	    if (phe_spawn) {
++		/* the parent half of execcmd_fork() for a process we start here */
++		struct timeval bgtime;
++		pid_t pid;
++		LinkList phe_restore = NULL, phe_remove = NULL;
++		/* VAR=value cmd: the forked child would export the assignments before exec (addvars
++		 * below); here they are exported for the spawn and the shell's values put back after */
++		if (varspc) {
++		    save_params(state, varspc, &phe_restore, &phe_remove);
++		    addvars(state, varspc, ADDVAR_EXPORT|ADDVAR_RESTRICT|
++			    (phe_restore ? ADDVAR_RESTORE : 0));
++		    if (errflag) {
++			if (phe_restore)
++			    restore_params(phe_restore, phe_remove);
++			lastval = 1;
++			goto err;
++		    }
++		}
++		gettimeofday(&bgtime, NULL);
++		phe_close_in_child = close_if_forked;
++		pid = phe_spawn_cmd(args, cflags);
++		if (pid < 0 && input) {
++		    /* "a | nosuchprog": the job's status is its last process's, so there has to be one */
++		    char code[24];
++		    Eprog prog;
++
++		    sprintf(code, "exit %d", phe_spawn_status);
++		    if ((prog = parse_string(code, 0)))
++			pid = phe_reexec(prog, NULL, NULL, 0, 0);
++		}
++		phe_close_in_child = -1;
++		if (phe_restore)
++		    restore_params(phe_restore, phe_remove);
++		if (pid > 0)
++		    addproc(pid, text, 0, &bgtime, -1, -1);
++		else
++		    lastval = phe_spawn_status;
++		goto err;
++	    }
++#endif
+ 	    if (!subsh) {
+ 	        /* for either implicit or explicit "exec", decrease $SHLVL
+ 		 * as we're now done as a shell */
+@@ -4721,6 +5047,29 @@
+     }
+     child_block();
+     cmdoutval = 0;
++#ifdef PHE_NO_FORK
++    {
++	/* Phorepoc: the substitution runs in a re-exec'd zsh writing into the pipe */
++	pid = phe_reexec(prog, NULL, "cmdsubst", 0, pipes[1]);
++	if (pid > 0) {
++	    LinkList retval;
++
++	    cmdoutpid = pid;
++	    zclose(pipes[1]);
++	    retval = readoutput(pipes[0], qt, NULL);
++	    fdtable[pipes[0]] = FDT_UNUSED;
++	    waitforpid(pid, 0);		/* unblocks */
++	    lastval = cmdoutval;
++	    return retval;
++	}
++	zclose(pipes[0]);
++	zclose(pipes[1]);
++	errflag |= ERRFLAG_ERROR;
++	cmdoutpid = 0;
++	child_unblock();
++	return NULL;
++    }
++#endif
+     if ((cmdoutpid = pid = zfork(NULL)) == -1) {
+ 	/* fork error */
+ 	zclose(pipes[0]);
+@@ -4933,7 +5282,12 @@
+ 	return nam;
+     }
+ 
++#ifdef PHE_NO_FORK
++    /* Phorepoc: a re-exec'd zsh writes into the file */
++    if ((cmdoutpid = pid = phe_reexec(prog, NULL, "equalsubst", 0, fd)) == -1) {
++#else
+     if ((cmdoutpid = pid = zfork(NULL)) == -1) {
++#endif
+ 	/* fork error */
+ 	close(fd);
+ 	child_unblock();
+@@ -4990,6 +5344,11 @@
+ getproc(char *cmd, char **eptr)
+ {
+ #if !defined(HAVE_FIFOS) && !defined(PATH_DEV_FD)
++#ifdef PHE_NO_FORK
++    /* Phorepoc: "diff <(a) <(b)" reads files that a and b have written by then, as =( ) does it */
++    if (*cmd == Inang)
++	return getoutputfile(cmd, eptr);
++#endif
+     zerr("doesn't look like your system supports FIFOs.");
+     return NULL;
+ #else
+@@ -5039,7 +5398,12 @@
+ 	return NULL;
+     if (mpipe(pipes) < 0)
+ 	return NULL;
++#ifdef PHE_NO_FORK
++    gettimeofday(&bgtime, NULL);
++    if ((pid = phe_reexec(prog, NULL, out ? "outsubst" : "insubst", out ? 0 : pipes[0], out ? pipes[1] : 0))) {
++#else
+     if ((pid = zfork(&bgtime))) {
++#endif
+ 	sprintf(pnam, "%s/%d", PATH_DEV_FD, pipes[!out]);
+ 	zclose(pipes[out]);
+ 	if (pid == -1)
+@@ -5097,7 +5461,12 @@
+     }
+     if (mpipe(pipes) < 0)
+ 	return -1;
++#ifdef PHE_NO_FORK
++    gettimeofday(&bgtime, NULL);
++    if ((pid = phe_reexec(prog, NULL, out ? "outsubst" : "insubst", out ? 0 : pipes[0], out ? pipes[1] : 0))) {
++#else
+     if ((pid = zfork(&bgtime))) {
++#endif
+ 	zclose(pipes[out]);
+ 	if (pid == -1) {
+ 	    zclose(pipes[!out]);
+@@ -5315,6 +5684,18 @@
+ 	}
+ 	prog->npats = npats;
+ 	prog->len = len;
++#ifdef PHE_NO_FORK
++	/* Phorepoc: code and strings always in one piece, as port/phe_state.c sends them to a subshell */
++	if (!names) {
++	    prog->flags = EF_HEAP;
++	    prog->pats = pp = (Patprog *) zhalloc(len);
++	    prog->prog = (Wordcode) (prog->pats + npats);
++	    prog->strs = (char *) (prog->prog + nprg);
++	    prog->dump = NULL;
++	    memcpy(prog->prog, state->pc, plen);
++	    memcpy(prog->strs, state->strs + sbeg, nstrs);
++	} else
++#else
+ 	if (state->prog->dump || !names) {
+ 	    if (!names) {
+ 		prog->flags = EF_HEAP;
+@@ -5328,7 +5709,9 @@
+ 	    }
+ 	    prog->prog = state->pc;
+ 	    prog->strs = state->strs + sbeg;
+-	} else {
++	} else
++#endif
++	{
+ 	    prog->flags = EF_REAL;
+ 	    prog->pats = pp = (Patprog *) zalloc(len);
+ 	    prog->prog = (Wordcode) (prog->pats + npats);

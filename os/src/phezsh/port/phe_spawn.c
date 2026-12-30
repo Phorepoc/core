@@ -16,6 +16,7 @@
  *     to from here on, by the shell and by the child (share_end);
  *   - zsh walks $path and asks for "<dir>/<name>"; the loader knows no such folders (every program is found by name
  *     in sys/bin), so a failed "<dir>/<name>" is tried once more as "<name>";
+ *   - a script (a text file, with or without "#!") is started by its interpreter (phe_script.c);
  *   - the child joins this process's tty (phestdio routes its stdio there);
  *   - it learns this process's directory: a P.I.P.S. process starts in its own private folder, and $PWD ("/tmp") has
  *     no drive, so PHE_CWD = getcwd() ("C:\tmp") goes into its environment (phesbase's tools start there).
@@ -33,7 +34,7 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <sys/wait.h>
-
+#include "phe_script.h"
 
 void phe_tty_adopt(int pid);				/* phe_tty.cpp */
 void phe_debug(const char *fmt, int a, int b);		/* phe_debug.cpp */
@@ -190,12 +191,30 @@ int phe_spawn(pid_t *pid, const char *path, char *const argv[], char *const envp
 		if (src >= 0)
 			posix_spawn_file_actions_adddup2(fa, src, i);
 	}
+	/* the child has them as 0-2 now; a second copy of a pipe's writing end in the process that reads the pipe, and it never ends */
+	for (i = 0; i < 3; i++) {
+		int src = (i == 0 && in > 0) ? in : (i == 1 && out > 0) ? out : tmp[i];
+		if (src >= 10)
+			posix_spawn_file_actions_addclose(fa, src);
+	}
 	{
 		char *entry, **e = with_cwd(envp, &entry);
 		char *const *env = e ? e : envp;
-		r = spawn_quoted(pid, path, fa, argv, env);
-		if (r && strchr(path, '/'))
-			r = spawn_quoted(pid, strrchr(path, '/') + 1, fa, argv, env);
+		char **script = 0;
+
+		/* "./ls" that is a script is not ls: a name with a folder is looked at first */
+		phe_script_interp = 0;
+		if (!strchr(path, '/') || phe_script(path, argv, &script)) {
+			r = spawn_quoted(pid, path, fa, argv, env);
+			if (r && strchr(path, '/'))
+				r = spawn_quoted(pid, strrchr(path, '/') + 1, fa, argv, env);
+			else if (r && phe_script(path, argv, &script) == 0)
+				r = 0;
+		}
+		if (script) {
+			r = spawn_quoted(pid, script[0], fa, script, env);
+			free(script);
+		}
 		free(e);
 		free(entry);
 	}

@@ -33,6 +33,9 @@
 #include "zshxmods.h"
 
 #include "init.pro"
+#ifdef PHE_NO_FORK
+#include "phe_state.h"
+#endif
 
 #include "version.h"
 
@@ -1389,6 +1392,9 @@ init_misc(char *cmd, char *zsh_name)
 	    close(SHIN);
 	SHIN = movefd(open("/dev/null", O_RDONLY | O_NOCTTY));
 	shinbufreset();
+#ifdef PHE_NO_FORK
+	if (!phe_state_run())
+#endif
 	execstring(cmd, 0, 1, "cmdarg");
 	stopmsg = 1;
 	zexit((exit_pending || shell_exiting) ? exit_val : lastval, ZEXIT_NORMAL);
@@ -1715,6 +1721,9 @@ zsh_main(UNUSED(int argc), char **argv)
     char **t, *runscript = NULL, *zsh_name;
     char *cmd;			/* argument to -c */
     int t0, needkeymap = 0;
+#ifdef PHE_NO_FORK
+    phe_state_init();	/* Phorepoc: am I a subshell? (port/phe_state.c) */
+#endif
 #ifdef USE_LOCALE
     setlocale(LC_ALL, "");
 #endif

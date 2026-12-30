@@ -1,0 +1,24 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
+
+// sh.mmp -- "sh": zsh in its sh emulation (port/sh.c starts it).
+TARGET			sh.exe
+TARGETTYPE		exe
+UID				0x1000007a 0xE70157BA
+CAPABILITY		NetworkServices LocalServices ReadUserData WriteUserData UserEnvironment
+VENDORID		0
+EPOCSTACKSIZE	0x5000
+
+OS_LAYER_SYSTEMINCLUDE_SYMBIAN
+OS_LAYER_LIBC_SYSTEMINCLUDE
+USERINCLUDE		port
+
+SOURCEPATH		port
+SOURCE			sh.c phe_spawn.c phe_script.c phe_debug.cpp phe_tty.cpp phe_bin.cpp phe_binwrap.cpp phe_paths.c
+SOURCEPATH		../phetty
+SOURCE			pheclient.cpp
+
+STATICLIBRARY	libcrt0.lib
+LIBRARY			libc.lib euser.lib efsrv.lib
+
+SMPSAFE

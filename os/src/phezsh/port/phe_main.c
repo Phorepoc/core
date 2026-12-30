@@ -21,6 +21,7 @@ static void mount_points(void)
 	char c;
 	int i;
 
+	mkdir("C:\\tmp", 0777);		/* a fresh disk has none, and TMPDIR below says so */
 	mkdir("C:\\mnt", 0755);
 	for (c = 'a'; c <= 'z'; c++) {
 		DIR *d;
