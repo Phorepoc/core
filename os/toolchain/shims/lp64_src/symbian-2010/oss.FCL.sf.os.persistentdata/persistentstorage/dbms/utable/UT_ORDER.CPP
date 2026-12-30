@@ -583,12 +583,15 @@ void CDbOrderByStage::CKeys::GetRecordsL(CArrayFix<TDbRecordId>& aRecords)
 	TInt elem=iKeys.Count();
 	if (elem==0)
 		return;
+	// LP64: the table of pointers becomes the table of record ids in place, and an id is half as wide as a pointer. Written from the front, packed:
+	// an id never lands on a pointer that is still to be read.
 	TKey** const base=&iKeys[0];
-	TKey** ptr=base+elem;
-	do	{
-		--ptr;
-		*REINTERPRET_CAST(TDbRecordId*,ptr)=(*ptr)->iId;
-		} while (ptr>base);
+	TDbRecordId* const ids=REINTERPRET_CAST(TDbRecordId*,base);
+	for (TInt ii=0;ii<elem;++ii)
+		{
+		const TUint32 id=base[ii]->iId;
+		ids[ii]=id;
+		}
 	Release();		// discard key memory before adding records
 	aRecords.InsertL(0,REINTERPRET_CAST(const TDbRecordId*,base),elem);
 	iKeys.Reset();
