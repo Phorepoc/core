@@ -114,7 +114,7 @@ static TPtrC8 Verdict(TInt aFailed)
 
 GLDEF_C TInt E32Main()
 	{
-	TBuf<16> arg;
+	TBuf<256> arg;
 	User::CommandLine(arg);
 	arg.Trim();
 	TInt n;
