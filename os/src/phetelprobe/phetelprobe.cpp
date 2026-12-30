@@ -367,7 +367,11 @@ TInt E32Main()
 		RProperty::Define(KStimCat, 1, RProperty::EText, TSecurityPolicy(TSecurityPolicy::EAlwaysPass), TSecurityPolicy(TSecurityPolicy::EAlwaysPass));
 		RProperty::Define(KStimCat, 2, RProperty::EText, TSecurityPolicy(TSecurityPolicy::EAlwaysPass), TSecurityPolicy(TSecurityPolicy::EAlwaysPass));
 		if (ring || sms)
+			{
+			RProperty::Set(KStimCat, ring ? 1 : 2, KNullDesC);			// the modem takes the next one only after it has seen nothing
+			User::After(3000000);
 			RProperty::Set(KStimCat, ring ? 1 : 2, arg.Left(100));
+			}
 		delete cleanup;
 		return KErrNone;
 		}
