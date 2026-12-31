@@ -28,6 +28,7 @@
 #include <bitstd.h>
 #include <f32file.h>
 #include <imageconversion.h>
+#include <harvesterclient.h>
 #include <phecamera.rsg>
 #include "phecamera.hrh"
 
@@ -44,6 +45,18 @@ const TRgb KOutline(0x30, 0x30, 0x30);
 const TRgb KText(0xF6, 0xF8, 0xED);
 
 // encodes a bitmap still to a JPEG file (only for a plug-in that offers no Exif/JPEG format)
+// A picture is stored under this name and renamed when it is complete: the harvester takes the rename as "captured" and leaves files a camera creates
+// alone, as it does with everything called camcordertmp
+_LIT(KTempName, "C:\\Data\\Images\\phecamera.tmp");
+static TInt Stored(RFs& aFs, TInt aError, const TDesC& aName)
+	{
+	if (aError == KErrNone)
+		aError = aFs.Rename(KTempName, aName);
+	if (aError != KErrNone)
+		aFs.Delete(KTempName);
+	return aError;
+	}
+
 class CPheBitmapSaver : public CActive
 	{
 public:
@@ -56,22 +69,26 @@ public:
 		iEncoder = NULL;
 		delete iBitmap;
 		iBitmap = aBitmap;
-		iEncoder = CImageEncoder::FileNewL(aFs, aName, _L8("image/jpeg"));
+		iFs = &aFs;
+		iName = aName;
+		iEncoder = CImageEncoder::FileNewL(aFs, KTempName, _L8("image/jpeg"));
 		iEncoder->Convert(&iStatus, *iBitmap);
 		SetActive();
 		}
 private:
 	void RunL()
 		{
-		RDebug::Printf("PH: phecamera bitmap still encoded -> %d", iStatus.Int());
-		delete iEncoder;
+		delete iEncoder;		// closes the file
 		iEncoder = NULL;
+		RDebug::Printf("PH: phecamera bitmap still encoded -> %d", Stored(*iFs, iStatus.Int(), iName));
 		delete iBitmap;
 		iBitmap = NULL;
 		}
 	void DoCancel() { if (iEncoder) iEncoder->Cancel(); }
 	CImageEncoder* iEncoder = NULL;
 	CFbsBitmap* iBitmap = NULL;
+	RFs* iFs = NULL;
+	TFileName iName;
 	};
 
 class CPheCameraView : public CCoeControl, public MCameraObserver
@@ -83,6 +100,9 @@ public:
 		{
 		Stop();
 		delete iSwitchCb;
+		delete iHarvesterCb;
+		if (iHarvesterOn)
+			iHarvester.Close();
 		delete iThumb;
 		delete iSaver;
 		}
@@ -91,6 +111,7 @@ public:
 		CreateWindowL();
 		SetRect(aRect);
 		iSwitchCb = new (ELeave) CAsyncCallBack(TCallBack(SwitchCb, this), CActive::EPriorityStandard);
+		iHarvesterCb = new (ELeave) CAsyncCallBack(TCallBack(HarvesterCb, this), CActive::EPriorityLow);
 		ActivateL();
 		Start();
 		}
@@ -162,6 +183,7 @@ public:
 			SetState(EFailed);
 			return;
 			}
+		iHarvesterCb->CallBack();
 		TCameraInfo info;
 		iCam->CameraInfo(info);
 		// a camera that faces the user shows a mirror image, as every phone camera does
@@ -214,11 +236,12 @@ public:
 			RFs& fs = iCoeEnv->FsSession();
 			fs.MkDirAll(KImageDir);
 			RFile f;
-			r = f.Replace(fs, name, EFileWrite);
+			r = f.Replace(fs, KTempName, EFileWrite);
 			if (r == KErrNone)
 				{
 				r = f.Write(*aData);
 				f.Close();
+				r = Stored(fs, r, name);
 				}
 			}
 		else if (r == KErrNone && aBitmap)
@@ -285,6 +308,18 @@ public:
 		}
 
 private:
+	// Photos counts a picture as captured only when the harvester sees who stores it: it must run by then
+	static TInt HarvesterCb(TAny* aSelf)
+		{
+		CPheCameraView* const self = static_cast<CPheCameraView*>(aSelf);
+		if (!self->iHarvesterOn)
+			{
+			const TInt r = self->iHarvester.Connect();
+			self->iHarvesterOn = r == KErrNone;
+			RDebug::Printf("PH: phecamera harvester %d", r);
+			}
+		return KErrNone;
+		}
 	static TInt SwitchCb(TAny* aSelf)
 		{
 		CPheCameraView* self = static_cast<CPheCameraView*>(aSelf);
@@ -534,6 +569,9 @@ private:
 	CFbsBitmap* iVf = NULL;		// the plug-in's, valid until its next frame
 	CFbsBitmap* iThumb = NULL;
 	CPheBitmapSaver* iSaver = NULL;
+	CAsyncCallBack* iHarvesterCb = NULL;
+	RHarvesterClient iHarvester;
+	TBool iHarvesterOn = EFalse;
 	CAsyncCallBack* iSwitchCb = NULL;
 	CCamera::TFormat iFormat = CCamera::EFormatExif;
 	TSize iStillSize;
