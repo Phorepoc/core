@@ -64,6 +64,7 @@ baseline/symbian-rcl3/oss.FCL.sf.mw.gsprofilesrv/profilesservices/MediaFileList/
 # Themes
 baseline/symbian-rcl3/oss.FCL.sf.mw.classicui/psln/Group
 baseline/symbian-rcl3/oss.FCL.sf.mw.classicui/psln/PslnGSPlugin/group
+baseline/symbian-rcl3/oss.FCL.sf.app.phone/phonesettings/pslncallimageplugin/Group
 # SysAp
 baseline/symbian-rcl3/oss.FCL.sf.mw.appsupport/coreapplicationuis/SysAp/Group
 baseline/symbian-rcl3/oss.FCL.sf.mw.appsupport/coreapplicationuis/powersaveutilities/group

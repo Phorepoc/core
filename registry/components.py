@@ -2680,6 +2680,9 @@ COMPONENTS = {
     # (WebKit.rsg, a compile input of memman, comes from webcoreplatform's resource -- the browser block below)
     "psln": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.classicui/psln/Group/Psln.mmp"),   # the root
     "pslngsplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.classicui/psln/PslnGSPlugin/group/PslnGSPlugin.mmp"),   # the root
+    # Themes > Call image: the picture shown at every call
+    "pslncallimageplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.phone/phonesettings/pslncallimageplugin/Group/PslnCallImagePlugin.mmp",
+                                rsc_incs=["baseline/symbian-rcl3/oss.FCL.sf.app.phone/phonesettings/pslncallimageplugin/loc"]),   # its bld.inf exports the texts only with __CALL_IMAGETEXT
     "pslnprofilesettingsloader": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.classicui/psln/PslnLibraryLoaders/group/pslnprofilesettingsloader.mmp"),   # the root
     "pslnwallpaperutilsloader": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.classicui/psln/PslnLibraryLoaders/group/pslnwallpaperutilsloader.mmp"),   # the root
     "pslnslidesetdialog": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.classicui/psln/pslnslidesetdialog/group/pslnslidesetdialog.mmp"),   # the root
