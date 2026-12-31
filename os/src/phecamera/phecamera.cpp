@@ -408,7 +408,15 @@ private:
 		DrawViewfinder(gc);
 		// the message over the viewfinder
 		if (iState == ENoCamera)
-			DrawText(gc, _L("No camera"), ViewfinderRect());
+			{
+			TRect line = ViewfinderRect();
+			DrawText(gc, _L("No camera"), line);
+#ifdef __MARM__
+			// a phone has one: its driver is a package of its own
+			line.Move(0, iEikonEnv->LegendFont()->HeightInPixels() * 3 / 2);
+			DrawText(gc, _L("The Catalogue may have its driver"), line);
+#endif
+			}
 		else if (iState == EFailed)
 			DrawText(gc, _L("Camera not available"), ViewfinderRect());
 		else if (iState == EStarting && !iVf)
