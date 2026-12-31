@@ -19,6 +19,9 @@
 //  - A device without a status LED leaves with KErrNotSupported.
 //  - The LED shows one thing at a time: a low battery, missed calls and unread messages come before the light of a program.
 //    The user can switch the lights of programs off: that is no error.
+//  - The torch, the bright LED beside the camera, is the target KPheTorchTarget: on or off, nothing else. It goes on only
+//    when it is the one target of the call, so that "all lights on" does not light it. A device without one leaves with
+//    KErrNotSupported.
 //  - Every flash wakes the processor twice. Prefer long pauses to short ones; times below KPheLedMinMs are made longer.
 #ifndef PHELED_H
 #define PHELED_H
@@ -27,6 +30,7 @@
 #include "pheledlogic.h"
 
 const TInt KPheLedTarget = 0x10;				// = CHWRMLight::ECustomTarget1
+const TInt KPheTorchTarget = 0x20;				// = CHWRMLight::ECustomTarget2
 
 // The settings: a central repository. 0 = the LED is used (1) or stays dark (0); 0x10 + TPheLedEvent = the colour of an
 // event, 0x00RRGGBB, 0 = the event is not shown. Changes apply at once.

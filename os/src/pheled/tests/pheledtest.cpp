@@ -5,6 +5,7 @@
 //   pheledtest on SECONDS [RRGGBB]              a program's steady light (CHWRMLight)
 //   pheledtest flash SECONDS [RRGGBB [ON OFF]]  a flashing one (milliseconds)
 //   pheledtest die SECONDS                      a steady light, and the program panics with it on: the light must go off
+//   pheledtest torch SECONDS                    the torch
 //   pheledtest calls N                          the log engine's number of new missed calls (0 = seen)
 //   pheledtest set EVENT RRGGBB                 the colour of an event (pheledlogic.h; 000000 = not shown), "set on 0 / 1" the switch
 #include <e32base.h>
@@ -38,7 +39,9 @@ static void LightL(const TDesC& aWhat, TLex& aArgs)
 	colour.iBlue = (TUint8)rgb;
 	CHWRMLight* light = CHWRMLight::NewL();
 	CleanupStack::PushL(light);
-	if (aWhat.CompareF(_L("flash")) == 0)
+	if (aWhat.CompareF(_L("torch")) == 0)
+		light->LightOnL(KPheTorchTarget, KHWRMInfiniteDuration);
+	else if (aWhat.CompareF(_L("flash")) == 0)
 		{
 		if (rgb >= 0)
 			light->LightBlinkL(KPheLedTarget, KHWRMInfiniteDuration, on, off, KHWRMDefaultIntensity, colour);

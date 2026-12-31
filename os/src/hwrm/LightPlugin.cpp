@@ -32,9 +32,11 @@
 #include "PluginTimer.h"
 #include "Trace.h"
 #include <hal.h>
+#include <u32hal.h>
 #include <e32debug.h>
 #include <e32property.h>
 #include "../pheled/pheled.h"
+#include "../phorepoc/inc/phhal.h"
 
 const TInt KDisplayTarget = 0x1;	// CHWRMLight::EPrimaryDisplay
 
@@ -65,8 +67,25 @@ private:
 	const TInt iTarget;
 	};
 
+static TInt TorchHal(TUint32 aColour)
+	{
+	return UserSvr::HalFunction(EHalGroupPower, EPhHalPowerLed, (TAny*)KPhLedTorch, (TAny*)(TUintPtr)aColour);
+	}
+
 static TInt LedLight(TInt aTarget, TInt aState, TInt aOnMs = 0, TInt aOffMs = 0)
 	{
+	if (aTarget & KPheTorchTarget)
+		{
+		// alone or not at all: a light for all targets is not meant to light the torch
+		if (aTarget == KPheTorchTarget && TorchHal(KPhLedQuery) <= 0)
+			return KErrNotSupported;
+		if (aState == TPheLedRequest::EOff)
+			TorchHal(0);
+		else if (aTarget == KPheTorchTarget)
+			return aState == TPheLedRequest::EOn ? Min(TorchHal(0xFFFFFF), (TInt)KErrNone) : KErrNotSupported;
+		if (aTarget == KPheTorchTarget)
+			return KErrNone;
+		}
 	TLedLight led(aTarget);
 	led.iReq.iState = aState;
 	led.iReq.iOnMs = aOnMs;
@@ -111,6 +130,7 @@ CLightPlugin::CLightPlugin()
 void CLightPlugin::ConstructL()
     {
     LedLight(KPheLedTarget, TPheLedRequest::EOff);
+    LedLight(KPheTorchTarget, TPheLedRequest::EOff);
 #ifdef PUBLISH_STATE_INFO
     TInt currentTarget(0x00010000);
     for ( TInt i=0; i< KHWRMLightMaxTargets; i++ )

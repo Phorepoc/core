@@ -27,11 +27,13 @@ enum TPhHalPowerFunction
 	// to change nothing. Returns the channels this LED has, as 0x00RRGGBB (> 0); KErrArgument = no LED of that number,
 	// KErrNotSupported = no LED at all. An LED without brightness steps shows the nearest full colour. Setting needs
 	// WriteDeviceData. The kernel does not touch an LED before the first colour is set: until then it keeps what the
-	// start-up code left in it.
+	// start-up code left in it. The numbers: KPhLedStatus and KPhLedTorch below, each only where the device has it.
 	EPhHalPowerLed = 0x4C45
 	};
 
 const TUint32 KPhLedQuery = 0xFFFFFFFF;			// EPhHalPowerLed: only ask
+const TInt KPhLedStatus = 0;						// EPhHalPowerLed: the status LED
+const TInt KPhLedTorch = 1;							// EPhHalPowerLed: the bright white LED beside the camera, steady
 
 
 // EHalGroupDisplay functions
