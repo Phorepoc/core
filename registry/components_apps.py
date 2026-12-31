@@ -151,7 +151,9 @@ COMPONENTS = {
     "mpxvideoplaybackviewplugin": dict(mmp="oss.FCL.sf.app.videoplayer/videoplayback/videoplaybackviewplugin/group/mpxvideoplaybackviewplugin.mmp", flags=_VP_INC),
     "mpfiledetailsdialog": dict(mmp="oss.FCL.sf.app.videoplayer/filedetails/filedetailsdialog/group/MPFileDlg.mmp", flags=_VP_INC, rsc_incs=["baseline/symbian-2010/oss.FCL.sf.app.videoplayer/filedetails/filedetailsdialog/loc"]),
     # the Metadata Engine server: My Videos' collection plug-in (mdeclient) opens an MDS session at start
-    "mdsserver": dict(mmp="oss.FCL.sf.mw.mds/metadataengine/server/group/mdsserver.mmp", rom="!mdsserver.exe",   # KMdSServerName = "!MdSServer"
+    "mdsserver": dict(mmp="oss.FCL.sf.mw.mds/metadataengine/server/group/mdsserver.mmp", rom="!mdsserver.exe",
+                      # entries of files that were deleted while the harvester did not run were never removed
+                      drop=["mdsmanipulationengine.cpp"], extra=["toolchain/shims/mdsserver_board/mdsmanipulationengine.cpp"],   # KMdSServerName = "!MdSServer"
                       rom_data=[r"private\200009F3\schema.mde=baseline/symbian-2010/oss.FCL.sf.mw.mds/metadataengine/data/schema.mde",
                                 r"private\200009F3\defaultimportfile.mde=baseline/symbian-2010/oss.FCL.sf.mw.mds/metadataengine/data/defaultimportfile.mde",
                                 r"private\10202be9\200009f3.txt=baseline/symbian-2010/oss.FCL.sf.mw.mds/metadataengine/data/200009F3.txt"]),
@@ -170,6 +172,8 @@ COMPONENTS = {
     "contextengine": dict(mmp="oss.FCL.sf.mw.mds/contextengine/group/contextengine.mmp"),
     "locationmanager": dict(mmp="oss.FCL.sf.mw.mds/locationmanager/client/group/locationmanagerclient.mmp"),
     "harvesterserver": dict(mmp="oss.FCL.sf.mw.mds/harvester/server/group/harvesterserver.mmp",
+                            # its start scan removed the entries of all pictures in the phone memory
+                            drop=["harvesterao.cpp"], extra=["toolchain/shims/harvester_board/harvesterao.cpp"],
                             # which application a file comes from (UID -> origin); files of the harvester itself are left out by it
                             rom_data=[r"private\200009F5\mappings.db=baseline/symbian-2010/oss.FCL.sf.mw.mds/harvester/data/default_origin_mappings.db"]),
     # which program made a file: the list that marks a camera's pictures, with the system's own camera (0xE7016C60) in it; Photos shows
