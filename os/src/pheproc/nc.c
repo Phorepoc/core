@@ -104,13 +104,14 @@ static int all_out(int fd, const char *b, int n, int sock)
 
 static int pass(int s)
 {
-	int input = 1, n, r;
+	int input = 1, theirs = 1, n, r;		/* what can still come: from here, from the other side */
 	fd_set set;
 	struct timeval t;
 
-	for (;;) {
+	while (input || theirs) {
 		FD_ZERO(&set);
-		FD_SET(s, &set);
+		if (theirs)
+			FD_SET(s, &set);
 		if (input)
 			FD_SET(0, &set);
 		t.tv_sec = patience;
@@ -130,8 +131,11 @@ static int pass(int s)
 				fprintf(stderr, "nc: %s\n", strerror(errno));
 				return 1;
 			}
-			if (n == 0 && !udp)
-				return 0;
+			if (n == 0 && !udp) {		/* it has sent everything: a file from here still goes out, a user who types is not waited for */
+				if (!input || isatty(0))
+					return 0;
+				theirs = 0;
+			}
 			if (n > 0 && all_out(1, buf, n, 0))
 				return 1;
 		}
@@ -151,6 +155,7 @@ static int pass(int s)
 			}
 		}
 	}
+	return 0;
 }
 
 static int wait_here(int port)
