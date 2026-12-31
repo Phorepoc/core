@@ -1114,6 +1114,12 @@ COMPONENTS = {
     "gscallbarringplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.gsprofilesrv/gssettingsuis/Gs/GSCallBarringPlugin/GSCallBarringPlugin.mmp"),
     "gscalldivertplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.gsprofilesrv/gssettingsuis/Gs/GSCallDivertPlugin/GSCallDivertPlugin.mmp"),
     "gsdatacallplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.gsprofilesrv/gssettingsuis/Gs/GSDataCallPlugin/GSDataCallPlugin.mmp"),
+    # the list that opens with a tap on the status area: clock and alarm, battery, messages, missed calls, missed alarms
+    "clockindicatorpaneplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.organizer/clock2/clockui/plugins/clockindicatorpaneplugin/group/clockindicatorpaneplugin.mmp"),
+    "batindicatorpaneplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.appsupport/coreapplicationuis/powersaveutilities/group/batindicatorpaneplugin.mmp"),
+    "msgindicatorplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/messagingappbase/msgavkon/msgindicatorplugin/group/Msgindicatorplugin.mmp"),
+    "logsindicatorplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.contacts/logsui/group/LogsIndicatorPlugin.mmp"),
+    "missedalarmindicatorplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.organizer/calendarui/missedalarmindicatorplugin/group/missedalarmindicatorplugin.mmp"),
     "gsindicatorplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.gsprofilesrv/gssettingsuis/Gs/GSIndicatorPlugin/group/GSindicatorplugin.mmp"),
     "gsinstallationsplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.gsprofilesrv/gssettingsuis/Gs/GSInstallationsPlugin/GSInstallationsPlugin.mmp"),
     "gsopticaljoystickplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.gsprofilesrv/gssettingsuis/Gs/GSOpticalJoystickPlugin/GSOpticalJoystickPlugin.mmp"),
