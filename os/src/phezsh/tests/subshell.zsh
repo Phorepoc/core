@@ -100,3 +100,9 @@ cat =(print equals)
 read -r line < <(print from a process); print $line
 functions -M half 1 1; half() { (( $1 / 2 )) }; print $(( half(8) )) $(print $(( half(10) )))
 rm -rf $d
+
+print 22. a value that cannot be set for one command
+readonly RO=1
+{ RO=2 cat /dev/null; print "goes on $? $RO"; } 2>/dev/null
+{ RO=2 cat /dev/null | cat; print $pipestatus; print x | RO=2 cat; print $? $pipestatus; } 2>/dev/null
+{ nosuchprog; print $?; } 2>/dev/null

@@ -18,10 +18,11 @@
  
  /* Flags for last argument of addvars */
  
-@@ -460,6 +471,194 @@
+@@ -459,6 +470,194 @@
+ /* execve after handling $_ and #! */
  
  #define POUNDBANGLIMIT 128
- 
++
 +#ifdef PHE_NO_FORK
 +#include <spawn.h>
 +/* Phorepoc (no fork). A spawned process gets every fd of the shell (the libc hands the whole
@@ -209,10 +210,9 @@
 +    return pid;
 +}
 +#endif
-+
+ 
  /**/
  static int
- zexecve(char *pth, char **argv, char **newenvp)
 @@ -1241,6 +1440,10 @@
      static int zsh_eval_context_len;
      int alen;
@@ -357,7 +357,7 @@
  	    switch (execcmd_fork(state, how, type, varspc, &filelist,
  				 text, oautocont, close_if_forked)) {
  	    case -1:
-@@ -4241,6 +4526,47 @@
+@@ -4241,6 +4526,49 @@
  		restore_params(restorelist, removelist);
  
  	} else {
@@ -373,16 +373,18 @@
 +		    save_params(state, varspc, &phe_restore, &phe_remove);
 +		    addvars(state, varspc, ADDVAR_EXPORT|ADDVAR_RESTRICT|
 +			    (phe_restore ? ADDVAR_RESTORE : 0));
-+		    if (errflag) {
-+			if (phe_restore)
-+			    restore_params(phe_restore, phe_remove);
-+			lastval = 1;
-+			goto err;
-+		    }
 +		}
 +		gettimeofday(&bgtime, NULL);
 +		phe_close_in_child = close_if_forked;
-+		pid = phe_spawn_cmd(args, cflags);
++		if (varspc && (errflag & ERRFLAG_ERROR)) {
++		    /* a value that cannot be set (read-only): the forked child ends with 1 and its errflag; the shell goes on */
++		    errflag &= ~ERRFLAG_ERROR;
++		    phe_spawn_status = 1;
++		    pid = -1;
++		} else {
++		    phe_spawn_status = 127;
++		    pid = phe_spawn_cmd(args, cflags);
++		}
 +		if (pid < 0 && input) {
 +		    /* "a | nosuchprog": the job's status is its last process's, so there has to be one */
 +		    char code[24];
@@ -405,7 +407,7 @@
  	    if (!subsh) {
  	        /* for either implicit or explicit "exec", decrease $SHLVL
  		 * as we're now done as a shell */
-@@ -4721,6 +5047,29 @@
+@@ -4721,6 +5049,29 @@
      }
      child_block();
      cmdoutval = 0;
@@ -435,7 +437,7 @@
      if ((cmdoutpid = pid = zfork(NULL)) == -1) {
  	/* fork error */
  	zclose(pipes[0]);
-@@ -4933,7 +5282,12 @@
+@@ -4933,7 +5284,12 @@
  	return nam;
      }
  
@@ -448,7 +450,7 @@
  	/* fork error */
  	close(fd);
  	child_unblock();
-@@ -4990,6 +5344,11 @@
+@@ -4990,6 +5346,11 @@
  getproc(char *cmd, char **eptr)
  {
  #if !defined(HAVE_FIFOS) && !defined(PATH_DEV_FD)
@@ -460,7 +462,7 @@
      zerr("doesn't look like your system supports FIFOs.");
      return NULL;
  #else
-@@ -5039,7 +5398,12 @@
+@@ -5039,7 +5400,12 @@
  	return NULL;
      if (mpipe(pipes) < 0)
  	return NULL;
@@ -473,7 +475,7 @@
  	sprintf(pnam, "%s/%d", PATH_DEV_FD, pipes[!out]);
  	zclose(pipes[out]);
  	if (pid == -1)
-@@ -5097,7 +5461,12 @@
+@@ -5097,7 +5463,12 @@
      }
      if (mpipe(pipes) < 0)
  	return -1;
@@ -486,7 +488,7 @@
  	zclose(pipes[out]);
  	if (pid == -1) {
  	    zclose(pipes[!out]);
-@@ -5315,6 +5684,18 @@
+@@ -5315,6 +5686,18 @@
  	}
  	prog->npats = npats;
  	prog->len = len;
@@ -505,7 +507,7 @@
  	if (state->prog->dump || !names) {
  	    if (!names) {
  		prog->flags = EF_HEAP;
-@@ -5328,7 +5709,9 @@
+@@ -5328,7 +5711,9 @@
  	    }
  	    prog->prog = state->pc;
  	    prog->strs = state->strs + sbeg;

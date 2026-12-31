@@ -4538,16 +4538,18 @@ execcmd_exec(Estate state, Execcmd_params eparams,
 		    save_params(state, varspc, &phe_restore, &phe_remove);
 		    addvars(state, varspc, ADDVAR_EXPORT|ADDVAR_RESTRICT|
 			    (phe_restore ? ADDVAR_RESTORE : 0));
-		    if (errflag) {
-			if (phe_restore)
-			    restore_params(phe_restore, phe_remove);
-			lastval = 1;
-			goto err;
-		    }
 		}
 		gettimeofday(&bgtime, NULL);
 		phe_close_in_child = close_if_forked;
-		pid = phe_spawn_cmd(args, cflags);
+		if (varspc && (errflag & ERRFLAG_ERROR)) {
+		    /* a value that cannot be set (read-only): the forked child ends with 1 and its errflag; the shell goes on */
+		    errflag &= ~ERRFLAG_ERROR;
+		    phe_spawn_status = 1;
+		    pid = -1;
+		} else {
+		    phe_spawn_status = 127;
+		    pid = phe_spawn_cmd(args, cflags);
+		}
 		if (pid < 0 && input) {
 		    /* "a | nosuchprog": the job's status is its last process's, so there has to be one */
 		    char code[24];
