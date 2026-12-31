@@ -1,10 +1,12 @@
-# pheproc -- ps, kill, uname, hostname, clear, printenv, df, free, uptime, settime, phedevkey, reboot, base64, hexdump, stat, more, gzip, diff, ping, ifconfig, nslookup, wget, dmesg, nproc
+# pheproc -- ps, kill, uname, hostname, clear, printenv, df, free, uptime, settime, phedevkey, reboot, base64, hexdump, stat, more, gzip, unzip, pgrep, pkill, killall, diff, ping, ifconfig, nslookup, wget, nc, dmesg, nproc
 
 `ps [word]` lists the running processes (PID = the kernel's process id, what P.I.P.S. `getpid()` returns; threads,
 priority, full name). `kill [-SIGNAL | -s SIGNAL] pid|name...` ends processes by id or by a part of the name
 (`kill sysap`); the signal number becomes the exit reason, `kill -0` only checks a process exists.
 zsh's `kill` builtin runs kill.exe for processes that are not P.I.P.S. children (zsh itself cannot hold
 PowerMgmt: every DLL it loads would need it too). Killing needs PowerMgmt, which only kill.exe carries.
+`pgrep [-lnx] word...` prints the ids of the processes with that word in their name, `pkill [-SIGNAL] [-nx] word...` ends them, and
+`killall [-SIGNAL] name...` ends those with exactly that name (one source, ./pgrep.cpp).
 `uname` and `hostname` give the host name from `$HOSTNAME` (else `localhost`), as zsh does: the P.I.P.S. `uname()` and
 `gethostname()` start the default network connection and wait for it.
 `df [-h] [drive|path...]` shows each mounted drive's size, used and free space (1K blocks, `-h` human sizes) with its
@@ -21,6 +23,8 @@ the starter call is phessmreset.exe (SSM imports kept out of reboot.exe); withou
 at a time; Enter = next, q = quit) cover what sbase has no tool for.
 `gzip`/`gunzip`/`zcat` (one source, ./gzip.c, on the platform zlib) and `diff` (Myers; normal or `-u`/`-U N`, `-q`,
 `-r`, `-N`).
+`unzip [-l|-p|-t] [-nojq] [-d folder] archive [name...]` lists, prints, tests or unpacks a zip archive. It never writes outside the folder.
+`nc [-uvz] [-w seconds] host port` passes standard input to a TCP or UDP port and its answer to standard output; `nc -l port` waits for one connection.
 `ping [-4|-6] [-c count] [-i seconds] [-s bytes] [-W seconds] host` sends ICMP or ICMPv6 echo requests (4 without a count, `-c 0` =
 until Ctrl-C) and reports time, loss and errors on the way. `ifconfig [-a] [interface]` shows the interfaces with address, network,
 gateway and name servers; it changes nothing. A connection comes up with the first program that uses the network, so "no connection"

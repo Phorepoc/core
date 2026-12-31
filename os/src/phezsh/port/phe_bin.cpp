@@ -98,16 +98,16 @@ extern "C" int phe_bin_access(const char* aPath, int aMode)
 // (registry/components.py: SBASE_TOOLS, the pheproc tools, zsh); "/bin/ls" runs ls by name (phe_spawn). Rewritten
 // only when the ROM changes (C:\bin\.rom holds the image's build-record stamp); stale entries of ours (empty) go, nothing else.
 static const char* const KBinNames[] = {
-	"awk", "base64", "basename", "cal", "cat", "chmod", "cksum", "clear", "cmp", "cols",
-	"comm", "cp", "cut", "date", "dd", "df", "diff", "dirname", "dmesg", "du", "echo",
-	"ed", "env", "expand", "expr", "false", "file", "find", "fold", "free", "grep",
-	"gunzip", "gzip", "head", "hexdump", "hostname", "ifconfig", "join", "kill", "less", "ln", "logname",
-	"ls", "md5sum", "mkdir", "mktemp", "more", "mount", "mv", "nl", "nproc", "nslookup", "od", "paste",
-	"ping", "printenv", "printf", "ps", "pwd", "readlink", "reboot", "rev", "rm", "rmdir", "sed", "sh",
-	"scp", "seq", "settime", "sha1sum", "sha256sum", "sha512sum", "sleep", "sort", "split", "sponge", "ssh",
-	"stat", "strings", "sync", "tail", "tar", "tee", "telnet", "test", "time", "top", "touch",
-	"tr", "true", "tsort", "tty", "uname", "unexpand", "uniq", "unlink", "uptime", "uudecode",
-	"uuencode", "vi", "vim", "wc", "wget", "which", "whoami", "xargs", "yes", "zcat", "zsh"
+	"awk", "base64", "basename", "cal", "cat", "chmod", "cksum", "clear", "cmp", "cols", "column", "comm", "cp",
+	"cut", "date", "dd", "df", "diff", "dirname", "dmesg", "du", "echo", "ed", "env", "expand", "expr", "false",
+	"file", "find", "fold", "free", "grep", "gunzip", "gzip", "head", "hexdump", "hostname", "id", "ifconfig",
+	"join", "kill", "killall", "less", "ln", "logname", "ls", "md5sum", "mkdir", "mktemp", "more", "mount", "mv",
+	"nc", "nl", "nproc", "nslookup", "od", "paste", "patch", "pgrep", "ping", "pkill", "printenv", "printf", "ps",
+	"pwd", "readlink", "realpath", "reboot", "rev", "rm", "rmdir", "scp", "sed", "seq", "settime", "sh", "sha1sum",
+	"sha256sum", "sha512sum", "sleep", "sort", "split", "sponge", "ssh", "stat", "strings", "sync", "tac", "tail",
+	"tar", "tee", "telnet", "test", "time", "timeout", "top", "touch", "tr", "tree", "true", "truncate", "tsort",
+	"tty", "uname", "unexpand", "uniq", "unlink", "unzip", "uptime", "uudecode", "uuencode", "vi", "vim", "watch",
+	"wc", "wget", "which", "whoami", "xargs", "yes", "zcat", "zip", "zsh"
 	};
 
 extern "C" void phe_bin_populate(void)

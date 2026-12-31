@@ -24,6 +24,10 @@ the mmps, `gen_tools.sh`) is Phorepoc's, EPL-2.0 OR GPL-2.0-or-later. Nothing un
 | `port/phe_tz.cpp` | is there a time zone server (else local time = UTC) |
 | `port/head.c` | `head` with `-c` (sbase has only lines); `gen_tools.sh` takes a tool from `port/` when it is there |
 | `port/od.c` | `od` whose types take a size (`-tx1`, an error in sbase), with `-c`, `-w`, the text column (`-tx1z`), `*` for repeated lines, and the columns of POSIX and GNU |
+| `port/realpath.c`, `tac.c`, `truncate.c`, `tree.c`, `id.c`, `column.c` | tools sbase does not have |
+| `port/zip.c` | zip on the platform's zlib: adds to an archive or takes members out, and replaces it only when the new one is complete |
+| `port/timeout.c`, `watch.c` | a command with a time limit, a command again and again |
+| `port/patch.c` | applies unified diffs (`-p`, `-R`, `-d`, `-i`, `--dry-run`), with an offset and up to two lines of fuzz |
 | `port/fnmatch.h`, `libgen.h`, `search.h` | the headers P.I.P.S. has none of |
 | `phesbase.mmp` | `phesbase.lib`: libutil + libutf + the port + zsh's `phe_spawn` |
 | `tools/<tool>.mmp` | one exe per tool, written by `gen_tools.sh` (UID3 `0xE7017000` + the tool's index: append new tools at the end) |

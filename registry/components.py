@@ -174,7 +174,7 @@ _WRTXML = dict(_XDOM, flags=_XDOM["flags"] + [a for d in ("stdapis/libxml2", "xm
 
 
 # the sbase tools built for zsh (os/src/phesbase/gen_tools.sh TOOLS, same order: UID3 = 0xE7017000 + the index)
-SBASE_TOOLS = ["ls", "cat", "head", "tail", "cp", "mv", "rm", "mkdir", "rmdir", "wc", "grep", "sort", "uniq", "cut", "tr", "touch", "du", "tee", "sed", "find", "basename", "dirname", "env", "sleep", "date", "od", "cmp", "seq", "nl", "rev", "xargs", "which", "chmod", "ln", "md5sum", "sha256sum", "cksum", "split", "paste", "fold", "strings", "expr", "echo", "printf", "true", "false", "pwd", "yes", "tar", "dd", "ed", "readlink", "mktemp", "tty", "test", "whoami", "logname", "comm", "join", "cal", "expand", "unexpand", "sha1sum", "sha512sum", "sync", "unlink", "uuencode", "uudecode", "sponge", "tsort", "cols", "time"]
+SBASE_TOOLS = ["ls", "cat", "head", "tail", "cp", "mv", "rm", "mkdir", "rmdir", "wc", "grep", "sort", "uniq", "cut", "tr", "touch", "du", "tee", "sed", "find", "basename", "dirname", "env", "sleep", "date", "od", "cmp", "seq", "nl", "rev", "xargs", "which", "chmod", "ln", "md5sum", "sha256sum", "cksum", "split", "paste", "fold", "strings", "expr", "echo", "printf", "true", "false", "pwd", "yes", "tar", "dd", "ed", "readlink", "mktemp", "tty", "test", "whoami", "logname", "comm", "join", "cal", "expand", "unexpand", "sha1sum", "sha512sum", "sync", "unlink", "uuencode", "uudecode", "sponge", "tsort", "cols", "time", "realpath", "tac", "truncate", "tree", "timeout", "watch", "patch", "zip", "id", "column"]
 
 _WALLPAPER_TURN = ["toolchain/shims/aknskinsrv_fix/aknssrvwallpaperscaling.cpp", "toolchain/shims/picture_turn/pictureturn.cpp"]
 
@@ -2037,6 +2037,11 @@ COMPONENTS = {
     "pheproc_gzip": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/gzip.mmp"), rom="gzip.exe", defs=["__SOFTFP="], cdriver=True),
     "pheproc_gunzip": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/gunzip.mmp"), rom="gunzip.exe", defs=["__SOFTFP="], cdriver=True),
     "pheproc_zcat": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/zcat.mmp"), rom="zcat.exe", defs=["__SOFTFP="], cdriver=True),
+    "pheproc_unzip": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/unzip.mmp"), rom="unzip.exe", defs=["__SOFTFP="], cdriver=True),
+    "pheproc_nc": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/nc.mmp"), rom="nc.exe", defs=["__SOFTFP="], cdriver=True),
+    "pheproc_pgrep": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/pgrep.mmp"), rom="pgrep.exe", defs=["__SOFTFP="], cdriver=True),
+    "pheproc_pkill": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/pkill.mmp"), rom="pkill.exe", defs=["__SOFTFP="], cdriver=True),
+    "pheproc_killall": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/killall.mmp"), rom="killall.exe", defs=["__SOFTFP="], cdriver=True),
     "pheproc_diff": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/diff.mmp"), rom="diff.exe", defs=["__SOFTFP="], cdriver=True),
     "pheproc_less": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/less.mmp"), rom="less.exe", defs=["__SOFTFP="], cdriver=True),
     "pheproc_file": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/file.mmp"), rom="file.exe", defs=["__SOFTFP="], cdriver=True),
