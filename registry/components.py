@@ -723,7 +723,9 @@ COMPONENTS = {
                             "toolchain/shims/libc_getaddrinfo/getaddrinfo.c", "toolchain/shims/libc_getnameinfo/getnameinfo.c",
                             "toolchain/shims/libc_alloc8/ualloc.cpp",
                             "toolchain/shims/libc_cmdline/ucrt0.cpp", "toolchain/shims/libc_clock/clock_funcs.cpp",
-                            "toolchain/shims/libc_msg/sendmsg.c", "toolchain/shims/libc_msg/recvmsg.c", "toolchain/shims/libc_stdin/refill.c"]),
+                            "toolchain/shims/libc_msg/sendmsg.c", "toolchain/shims/libc_msg/recvmsg.c", "toolchain/shims/libc_stdin/refill.c"],
+                 # the names of network services: without the file getservbyname() and getaddrinfo(host, "http") find nothing
+                 rom_data=["resource\\pips\\services=config/pips/services"]),
     # the comms/time client DLLs backend + libc import (thin RSessionBase clients: their servers
     # are absent, so Connect() fails cleanly instead of hitting a loud unimpl stub)
     "rpipe": dict(mmp="oss.FCL.sf.os.kernelhwsrv/kernel/eka/euser/rpipe.mmp"),
