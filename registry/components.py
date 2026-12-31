@@ -2212,6 +2212,7 @@ COMPONENTS = {
     "rsfwdavaccess": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.remotestorage/remotestoragefw/webdavaccessplugin/group/rsfwdavaccess.mmp"),
     "rsfwgsplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.remotestorage/remotestoragefw/gsplugin/group/rsfwgsplugin.mmp"),   # the remote-drive settings view File Manager loads (ECOM 101f9777)
     "memstatepopup": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.files/filesystemuis/memstatepopup/group/MemStatePopup.mmp"),   # <- filemanagerview
+    "memscanserv": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.files/filesystemuis/memscaneng/group/memscanserv.mmp", rom="memscanserv.exe"),   # File Manager > Details of a drive: how much each kind of file takes (memscanclient starts it by name)
     "memscanclient": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.files/filesystemuis/memscaneng/group/memscanclient.mmp"),   # <- memstatepopup
     "drmuihandling": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.drm/commondrm/drmutility/group/DRMUiHandling.mmp"),   # <- filemanagerview
     "commondialogs": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.classicui/commonuis/CommonDialogs/group/CommonDialogs.mmp",
