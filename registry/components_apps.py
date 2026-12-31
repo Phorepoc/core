@@ -175,12 +175,11 @@ COMPONENTS = {
                             # its start scan removed the entries of all pictures in the phone memory
                             drop=["harvesterao.cpp"], extra=["toolchain/shims/harvester_board/harvesterao.cpp"],
                             # which application a file comes from (UID -> origin); files of the harvester itself are left out by it
-                            rom_data=[r"private\200009F5\mappings.db=baseline/symbian-2010/oss.FCL.sf.mw.mds/harvester/data/default_origin_mappings.db"]),
-    # which program made a file: the list that marks a camera's pictures, with the system's own camera (0xE7016C60) in it; Photos shows
-    # them under "Captured". The original reader takes such an ID for a damaged list
+                            # the original list plus the system's own camera (0xE7016C60): Photos shows its pictures under "Captured"
+                            rom_data=[r"private\200009F5\mappings.db=config/mds/mappings.db"]),
+    # which program made a file: the original reader takes the ID of the system's own camera (0xE7016C60) for a damaged list
     "filemonitorplugin": dict(mmp="oss.FCL.sf.mw.mds/harvester/monitorplugins/fileplugin/group/filemonitorplugin.mmp",
-                              drop=["processoriginmapper.cpp"], extra=["toolchain/shims/harvester_board/processoriginmapper.cpp"],
-                              rom_data=["private\\200009f5\\mappings.db=config/mds/mappings.db"]),
+                              drop=["processoriginmapper.cpp"], extra=["toolchain/shims/harvester_board/processoriginmapper.cpp"]),
     "mmcmonitorplugin": dict(mmp="oss.FCL.sf.mw.mds/harvester/monitorplugins/mmcplugin/group/mmcmonitorplugin.mmp",
                              # looks through C: as well when the harvester starts: here it does not run from the start of the phone
                              drop=["mmcmonitorplugin.cpp"], extra=["toolchain/shims/mmcmonitor_board/mmcmonitorplugin.cpp"],
@@ -288,7 +287,10 @@ COMPONENTS = {
     "glxdataprovider": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/viewframework/dataprovider/group/dataprovider.mmp",
                             drop=["glxbinding.cpp"], extra=["toolchain/shims/glx_gcc/glxbinding.cpp"]),   # delta: auto_ptr<derived> -> auto_ptr<MulVariantType>
     "glxdatasourcemanager": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/collectionframework/datasource/manager/group/glxdatasourcemanager.mmp"),
-    "glxdatasourcemde": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/collectionframework/datasource/plugins/glxdatasourcemde2.5/group/glxdatasourcemde.mmp"),   # the MdS 2.5 variant: plugins/group/bld.inf builds glxdatasourcemde/ only under RD_MDS_2_0
+    "glxdatasourcemde": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/collectionframework/datasource/plugins/glxdatasourcemde2.5/group/glxdatasourcemde.mmp",
+                             drop=["glxdatasourcetaskmds.cpp", "glxdatasourcetaskmdsattribute.cpp"],
+                             extra=["toolchain/shims/glx_captured/glxdatasourcetaskmds.cpp", "toolchain/shims/glx_captured/glxdatasourcetaskmdsattribute.cpp"]),   # delta: "My Captured" shows what the camera made. The MdS 2.5 variant:
+                                                                       # plugins/group/bld.inf builds glxdatasourcemde/ only under RD_MDS_2_0
     "glxdrmutility": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/viewframework/drmutility/group/glxdrmutility.mmp"),
     "glxfetcher": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/controllers/fetcher/group/glxfetcher.mmp",
          drop=["glxfetcherdialog.cpp"], extra=["toolchain/shims/glx_plain/glxfetcherdialog.cpp"]),   # a touch without ALFRED's environment
