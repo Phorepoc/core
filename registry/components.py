@@ -2678,7 +2678,8 @@ COMPONENTS = {
     "memman": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.web/webengine/osswebengine/MemoryManager/Group/MemMan.mmp",
                    x32_flags=["-Ulinux", "-U__linux", "-U__linux__", "-Ui386"]),   # (-Ui386: its AT&T bsr/bsf asm vs -masm=intel; the C path)   # <- cpserver
     # (WebKit.rsg, a compile input of memman, comes from webcoreplatform's resource -- the browser block below)
-    "psln": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.classicui/psln/Group/Psln.mmp"),   # the root
+    "psln": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.classicui/psln/Group/Psln.mmp",
+                 rss_delta={"psln.rss": "toolchain/shims/psln_rss/Psln.rss"}),   # its name below the icon: Themes
     "pslngsplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.classicui/psln/PslnGSPlugin/group/PslnGSPlugin.mmp"),   # the root
     # Themes > Call image: the picture shown at every call
     "pslncallimageplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.phone/phonesettings/pslncallimageplugin/Group/PslnCallImagePlugin.mmp",
