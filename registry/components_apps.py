@@ -172,7 +172,11 @@ COMPONENTS = {
     "harvesterserver": dict(mmp="oss.FCL.sf.mw.mds/harvester/server/group/harvesterserver.mmp",
                             # which application a file comes from (UID -> origin); files of the harvester itself are left out by it
                             rom_data=[r"private\200009F5\mappings.db=baseline/symbian-2010/oss.FCL.sf.mw.mds/harvester/data/default_origin_mappings.db"]),
-    "filemonitorplugin": dict(mmp="oss.FCL.sf.mw.mds/harvester/monitorplugins/fileplugin/group/filemonitorplugin.mmp"),
+    # which program made a file: the list that marks a camera's pictures, with the system's own camera (0xE7016C60) in it; Photos shows
+    # them under "Captured". The original reader takes such an ID for a damaged list
+    "filemonitorplugin": dict(mmp="oss.FCL.sf.mw.mds/harvester/monitorplugins/fileplugin/group/filemonitorplugin.mmp",
+                              drop=["processoriginmapper.cpp"], extra=["toolchain/shims/harvester_board/processoriginmapper.cpp"],
+                              rom_data=["private\\200009f5\\mappings.db=config/mds/mappings.db"]),
     "mmcmonitorplugin": dict(mmp="oss.FCL.sf.mw.mds/harvester/monitorplugins/mmcplugin/group/mmcmonitorplugin.mmp",
                              # looks through C: as well when the harvester starts: here it does not run from the start of the phone
                              drop=["mmcmonitorplugin.cpp"], extra=["toolchain/shims/mmcmonitor_board/mmcmonitorplugin.cpp"],
