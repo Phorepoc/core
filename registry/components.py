@@ -2275,6 +2275,13 @@ COMPONENTS = {
                       extra=["toolchain/shims/ccapputil_fix/ccappimagedecoding.cpp", "toolchain/shims/picture_turn/pictureturn.cpp"]),   # <- ccaapp.mmp
     "vcard": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.organizer/pimappsupport/vcardandvcal/group/VCard.MMP"),   # <- vpbkvcardeng; ALSO: oss.FCL.sf.app.organizer/pimappsupport/vcardandvcal/group/VCard.MMP
     "sortutil": dict(mmp="oss.FCL.sf.os.textandloc/textandlocutils/sortutil/group/SortUtil.mmp"),   # <- pbk2uipolicy
+    # certificate bundles (.p12 / .pfx): the recogniser of the file type, so that a tap opens the certificate installer, and the
+    # release's own parser. The installer asks for crpkcs12.dll, which the tls layer builds over OpenSSL (today's ciphers); that one
+    # hands the bundles with RC2 to this one
+    "crber": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.securitysrv/pkiutilities/PKCS12/CrBer/group/crber.mmp"),
+    "crpkcs12_2010": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.securitysrv/pkiutilities/PKCS12/CrPkcs12/group/crpkcs12.mmp", rom="crpkcs12_2010.dll"),
+    "pkcs12recognizer": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.securitysrv/pkiutilities/PKCS12/PKCS12Recognizer/group/PKCS12Recognizer.mmp",
+                             extra=["toolchain/shims/pkcs12_header.cpp"]),
     "sortutilimpl": dict(mmp="oss.FCL.sf.os.textandloc/textandlocutils/sortutil/group/SortUtilImpl.mmp"),   # sortutil.dll loads it by name; cntsortplugin fails without it
     "pbk2rclsetting": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.contacts/phonebookui/Phonebook2/remotecontactlookup/settingplugin/group/pbk2rclsetting.mmp"),   # its .rsg <- pbk2rclengine
     "pbk2rclengine": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.contacts/phonebookui/Phonebook2/remotecontactlookup/engine/group/pbk2rclengine.mmp", flags=UNRELEASED_INC),   # <- pbk2exnameslistplugin
