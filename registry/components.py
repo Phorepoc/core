@@ -3143,6 +3143,9 @@ COMPONENTS = {
                  drop=["SMSCLNT.CPP", "SMUTHDR.CPP"],
                  extra=["toolchain/shims/smcm_fix/SMSCLNT.CPP", "toolchain/shims/smcm_fix/SMUTHDR.CPP"]),   # <- mce.mmp; ALSO: oss.FCL.sf.app.messaging/mobilemessaging/smsmtm/clientmtm/group/smcm.mmp
     "biodb": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.messagingmw/messagingfw/biomsgfw/BDB/group/BIODB.MMP"),   # <- smcm; ALSO: oss.FCL.sf.mw.messagingmw/messagingfw/biomsgfw/BDB/group/BIODB.MMP
+    # the parser the BIF files of business cards and calendar entries name (gfp.dll): without it a received one cannot be opened; biut = its base classes
+    "biut": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.messagingmw/messagingfw/biomsgfw/BIUT/group/BIUT.MMP"),
+    "gfp": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.messagingmw/messagingfw/biomsgfw/gfp/group/gfp.mmp"),
     "bifu": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.messagingmw/messagingfw/biomsgfw/BIFU/group/BIFU.MMP"),   # <- biodb; ALSO: oss.FCL.sf.mw.messagingmw/messagingfw/biomsgfw/BIFU/group/BIFU.MMP
     # watcher / SMS MTM look up (TSmsUtilities::ServiceIdL). NOT enough yet for the Inbox: BioWatchers/{BioWatcher,NbsWatcher}.mmp (the SMS
     # receive watcher plug-ins) build but are not registered
