@@ -639,6 +639,29 @@ static void SystemV()
 		}
 	}
 
+// the names of network services (Z:/resource/pips/services); a numeric address, so nothing goes to a network
+static void Services()
+	{
+	const servent* s = getservbyname("https", "tcp");
+	SAY(s && ntohs((unsigned short)s->s_port) == 443, "getservbyname(https, tcp): %d", s ? ntohs((unsigned short)s->s_port) : -1);
+	s = getservbyname("www", "tcp");								// an alias
+	SAY(s && ntohs((unsigned short)s->s_port) == 80, "getservbyname(www, tcp): %d", s ? ntohs((unsigned short)s->s_port) : -1);
+	s = getservbyname("https", "nothing");
+	SAY(!s, "getservbyname(https, nothing): %d", s ? 1 : 0);
+	s = getservbyport(htons(53), "udp");
+	SAY(s && strcmp(s->s_name, "domain") == 0, "getservbyport(53, udp): %d", s ? 1 : 0);
+	addrinfo hints;
+	memset(&hints, 0, sizeof hints);
+	hints.ai_family = AF_INET;
+	hints.ai_socktype = SOCK_STREAM;
+	addrinfo* list = NULL;
+	const int r = getaddrinfo("127.0.0.1", "ssh", &hints, &list);
+	const int port = r == 0 && list ? ntohs(((const sockaddr_in*)list->ai_addr)->sin_port) : -1;
+	SAY(port == 22, "getaddrinfo(127.0.0.1, ssh): %d, port %d", r, port);
+	if (r == 0 && list)
+		freeaddrinfo(list);
+	}
+
 int main()
 	{
 	Clocks();
@@ -651,6 +674,7 @@ int main()
 	Folders();
 	LocalFlags();
 	SystemV();
+	Services();
 	Names("::1", AF_INET6, "::1");
 	Names("localhost", AF_INET6, "::1");
 	Names("localhost", AF_UNSPEC, "::1");
