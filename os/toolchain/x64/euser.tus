@@ -43,6 +43,7 @@ us_secure.cpp
 us_htab.cpp
 us_rwlock.cpp
 us_shbuf.cpp
+@toolchain/shims/lp64_eka/euser/us_large.cpp
 us_gcc.cpp
 ../common/array.cpp
 ../common/des8.cpp

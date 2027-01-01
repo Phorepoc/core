@@ -106,13 +106,24 @@ static void CmdUptime()
 static void CmdMemory()
 	{
 	TBuf8<24> a, b, c;
+#if defined(__SYMBIAN_LP64__)
+	TMemoryInfoV2Buf m;                     // (TMemoryInfoV1 ends at 2 GB)
+#else
 	TMemoryInfoV1Buf m;
+#endif
 	if (UserHal::MemoryInfo(m) == KErrNone)
 		{
-		// the RAM figures of TMemoryInfoV1 are the page allocator's
-		Print(_L8("RAM     %S total, %S free, %S in use"), &(const TDesC8&)Size(m().iTotalRamInBytes, a),
-			&(const TDesC8&)Size(m().iFreeRamInBytes, b), &(const TDesC8&)Size(m().iTotalRamInBytes - m().iFreeRamInBytes, c));
-		Print(_L8("free RAM exact: %d bytes"), (TInt)m().iFreeRamInBytes);
+		// the RAM figures of this record are the page allocator's
+#if defined(__SYMBIAN_LP64__)
+		const TInt64 total = m().iTotalRam;
+		const TInt64 free = m().iFreeRam;
+#else
+		const TInt64 total = m().iTotalRamInBytes;
+		const TInt64 free = m().iFreeRamInBytes;
+#endif
+		Print(_L8("RAM     %S total, %S free, %S in use"), &(const TDesC8&)Size(total, a), &(const TDesC8&)Size(free, b),
+			&(const TDesC8&)Size(total - free, c));
+		Print(_L8("free RAM exact: %Ld bytes"), free);
 		Print(_L8("ROM     %S"), &(const TDesC8&)Size(m().iTotalRomInBytes, a));
 		}
 	TPhMonKernel k;

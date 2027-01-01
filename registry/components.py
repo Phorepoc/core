@@ -716,14 +716,19 @@ COMPONENTS = {
                  # getnameinfo.c: takes the short IPv4 address that getsockname() and accept() return (ssh -L, libdbus)
                  # clock_funcs.cpp: clock_gettime() gave microseconds since the year 0 as nanoseconds; CLOCK_MONOTONIC
                  # refill.c: a line on standard input longer than stdio's buffer overwrote the memory behind it
+                 # mmap.cpp, anon.cpp: (LP64) memory that belongs to no file, of any size
+                 # sysconfig.c, hardware.cpp: the number of processors; (LP64) the size of the RAM
                  # sendmsg.c, recvmsg.c: no control data is said to have come; a descriptor to pass is an error; empty datagrams
-                 drop=["getenv.c", "getaddrinfo.c", "getnameinfo.c", "ualloc.cpp", "ucrt0.cpp", "clock_funcs.cpp", "sendmsg.c", "recvmsg.c", "refill.c"],
-                 extra=["toolchain/shims/libc_findenv/getenv.c", "toolchain/shims/libc_getaddrinfo/getaddrinfo.c", "toolchain/shims/libc_getnameinfo/getnameinfo.c", "toolchain/shims/libc_alloc8/ualloc.cpp",
+                 drop=["getenv.c", "getaddrinfo.c", "getnameinfo.c", "ualloc.cpp", "ucrt0.cpp", "clock_funcs.cpp", "sendmsg.c", "recvmsg.c", "refill.c", "mmap.cpp", "sysconfig.c"],
+                 extra=["toolchain/shims/libc_mman/mmap.cpp", "toolchain/shims/libc_mman/anon.cpp", "toolchain/shims/libc_sysconf/sysconfig.c", "toolchain/shims/libc_sysconf/hardware.cpp",
+                        "toolchain/shims/libc_findenv/getenv.c", "toolchain/shims/libc_getaddrinfo/getaddrinfo.c", "toolchain/shims/libc_getnameinfo/getnameinfo.c", "toolchain/shims/libc_alloc8/ualloc.cpp",
                         "toolchain/shims/libc_cmdline/ucrt0.cpp", "toolchain/shims/libc_clock/clock_funcs.cpp",
                         "toolchain/shims/libc_msg/sendmsg.c", "toolchain/shims/libc_msg/recvmsg.c", "toolchain/shims/libc_stdin/refill.c"],
                  x32_drop=["jmp_marm.cia", "vfscanf.c", "getenv.c", "getaddrinfo.c", "getnameinfo.c", "ualloc.cpp", "ucrt0.cpp", "clock_funcs.cpp",
-                           "sendmsg.c", "recvmsg.c", "refill.c"],
+                           "sendmsg.c", "recvmsg.c", "refill.c", "mmap.cpp", "sysconfig.c"],
                  x32_extra=["toolchain/x32/x64user/xu_setjmp.cpp",
+                            "toolchain/shims/libc_mman/mmap.cpp", "toolchain/shims/libc_mman/anon.cpp",
+                            "toolchain/shims/libc_sysconf/sysconfig.c", "toolchain/shims/libc_sysconf/hardware.cpp",
                             "toolchain/x32/x64user/libc_vfscanf_x32.c",
                             "toolchain/shims/libc_findenv/getenv.c",
                             "toolchain/shims/libc_getaddrinfo/getaddrinfo.c", "toolchain/shims/libc_getnameinfo/getnameinfo.c",
@@ -1359,6 +1364,7 @@ COMPONENTS = {
     "sigtest": dict(mmp=os.path.join(OS_ROOT, "src/sigtest/sigtest.mmp")),
     "phealloctest": dict(mmp=os.path.join(OS_ROOT, "src/phealloctest/phealloctest.mmp"), test=True, sis=True),   # allocator / fast-exec cost (perf 2026-10-26)
     "phetlbtest": dict(mmp=os.path.join(OS_ROOT, "src/phetlbtest/phetlbtest.mmp"), test=True, sis=True),   # every processor forgets a page that was taken out of a process
+    "phebigmem": dict(mmp=os.path.join(OS_ROOT, "src/phebigmem/phebigmem.mmp"), test=True, sis=True),   # chunks above 2 GB (64-bit systems)
     "phemovetest": dict(mmp=os.path.join(OS_ROOT, "src/phemovetest/phemovetest.mmp"), test=True, sis=True),   # programs go on while the kernel moves their pages
     "phememtest": dict(mmp=os.path.join(OS_ROOT, "src/phememtest/phememtest.mmp"), test=True, sis=True),   # copying and filling memory: right, and how fast
     "phetimertest": dict(mmp=os.path.join(OS_ROOT, "src/phetimertest/phetimertest.mmp"), test=True, sis=True),   # timers cancelled in the moment they expire

@@ -1,0 +1,15 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
+
+// phebigmem.mmp -- chunks above 2 GB in a 64-bit program (see phebigmem.cpp)
+TARGET			phebigmem.exe
+TARGETTYPE		exe
+UID				0x1000007a 0xE7017130
+VENDORID		0
+
+EPOCHEAPSIZE	0x1000 0x100000   // 1 MB: malloc has to go on behind it
+OS_LAYER_SYSTEMINCLUDE_SYMBIAN
+OS_LAYER_LIBC_SYSTEMINCLUDE
+SOURCEPATH		.
+SOURCE			phebigmem.cpp
+LIBRARY			libc.lib euser.lib

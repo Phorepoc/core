@@ -185,6 +185,9 @@ public:
 		// Make global chunk read only to all processes but the controlling owner
 		EReadOnly			= 0x000000100,
 
+		// PHOREPOC LP64: iMaxSize is a number of pages (RChunk::CreateLarge)
+		EMaxSizeInPages		= 0x000000200,
+
 		// Paging attributes for chunks.
 		EPagingUnspec		= 0x00000000,
 		EPaged				= 0x80000000,
@@ -371,7 +374,11 @@ enum TChunkAdjust
 	EChunkDecommit=3,
 	EChunkAllocate=4,
 	EChunkUnlock=5,
-	EChunkLock=6
+	EChunkLock=6,
+	// PHOREPOC LP64: for chunks above 2 GB, which a TInt cannot measure in bytes (RChunk::CreateLarge)
+	EChunkCommitPages=7,		// arguments: first page, number of pages
+	EChunkDecommitPages=8,
+	EChunkPages=9				// returns the number of committed pages
 	};
 
 enum TMemModelAttributes

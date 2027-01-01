@@ -3428,6 +3428,11 @@ public:
 	inline TBool IsReadable() const;
 	inline TBool IsWritable() const;
 	IMPORT_C TBool IsPaged() const;
+	// PHOREPOC LP64: a local chunk that can be larger than 2 GB. Its memory is committed and decommitted like that of a disconnected chunk.
+	IMPORT_C TInt CreateLarge(TInt64 aMaxSize, TOwnerType aType=EOwnerProcess, TUint8 aClearByte=0x03);
+	IMPORT_C TInt CommitLarge(TInt64 aOffset, TInt64 aSize) const;
+	IMPORT_C TInt DecommitLarge(TInt64 aOffset, TInt64 aSize) const;
+	IMPORT_C TInt64 SizeLarge() const;
 private:
 	friend class UserHeap;
 	};

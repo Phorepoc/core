@@ -239,3 +239,6 @@ validate
 vwarnx
 warnx
 wmktemp
+madvise
+mlock
+munlock

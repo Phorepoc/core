@@ -2,6 +2,7 @@
 # kernel/eka/euser, or @<path> relative to core's os/ (the arch's own runtime). The arch-neutral set is euser.mmh's.
 cbase/ub_*.cpp
 us_*.cpp
+@toolchain/shims/lp64_eka/euser/us_large.cpp
 locmapping.cpp
 maths/um_*.cpp
 epoc/up_*.cpp

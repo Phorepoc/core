@@ -3015,7 +3015,7 @@ EXPORT_C RHeap* UserHeap::ChunkHeap(const TChunkHeapCreateInfo& aCreateInfo)
 			chunkInfo.SetNormal(0, maxLength);  // Create DL only heap
 		else
 			{
-			maxLength = 2*maxLength;
+			maxLength = maxLength > KMaxTInt/2 ? KMaxTInt & ~(page_size-1) : 2*maxLength;	// LP64: (a maximum of 1 GB or more went negative here)
 			chunkInfo.SetDisconnected(0, 0, maxLength); // Create hybrid heap
 			}
 #else
@@ -3335,7 +3335,7 @@ EXPORT_C TInt UserHeap::CreateThreadHeap(SStdEpocThreadCreateInfo& aInfo, RHeap*
 	//
 	// Create disconnected chunk for hybrid heap with double max length value
 	//
-	maxLength = 2*maxLength;
+	maxLength = maxLength > KMaxTInt/2 ? KMaxTInt & ~(page_size-1) : 2*maxLength;	// LP64: (a maximum of 1 GB or more went negative here)
 	createInfo.SetDisconnected(0, 0, maxLength);
 #endif	
 	// Set the paging policy of the heap chunk based on the thread's paging policy.
