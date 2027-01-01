@@ -3,6 +3,7 @@
 
 // phelibctest.cpp -- a boot test of functions of the C library that ported programs rely on: clock_gettime(), pthread_once(), the stack a thread
 // gets when it asks for nothing, IPv6 addresses from getaddrinfo(). Prints "PH: [libctest] ..." and at the end "PASS" or the number of faults.
+#define SYMBIAN_OE_POSIX_SIGNALS 1					// <signal.h> hides the functions without it
 #include <e32std.h>
 #include <e32debug.h>
 #include <sys/types.h>
@@ -13,6 +14,8 @@
 #include <netdb.h>
 #include <netinet/in.h>
 #include <pthread.h>
+#include <signal.h>
+#include <spawn.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -25,6 +28,7 @@
 #include <sys/stat.h>
 #include <sys/time.h>
 #include <sys/un.h>
+#include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -394,6 +398,64 @@ static void Flags()
 	close(door);
 	}
 
+// two ends of one stream; the port is free again when both are closed
+static bool Pair(int aPort, int& aHere, int& aThere)
+	{
+	sockaddr_in at;
+	memset(&at, 0, sizeof at);
+	at.sin_family = AF_INET;
+	at.sin_port = htons(aPort);
+	at.sin_addr.s_addr = htonl(0x7f000001);
+	const int door = socket(AF_INET, SOCK_STREAM, 0);
+	aHere = socket(AF_INET, SOCK_STREAM, 0);
+	const int l = bind(door, (const sockaddr*)&at, sizeof at) || listen(door, 1) || connect(aHere, (const sockaddr*)&at, sizeof at);
+	aThere = l == 0 ? accept(door, NULL, NULL) : -1;
+	close(door);
+	return aThere >= 0;
+	}
+
+// How a stream ends: after shutdown(SHUT_WR) the other side reads all there was and then the end, and can still answer; a reset (the
+// other side closes and has not read everything) is an error and no end
+static void Ends()
+	{
+	static char block[16384];
+	int here, there, n, e;
+	if (!Pair(18012, here, there))
+		{
+		SAY(false, "a stream to ourselves: errno %d", errno);
+		return;
+		}
+	int sent = 0, got = 0;
+	for (int i = 0; i < 2; ++i)
+		if ((n = send(here, block, sizeof block / 2, 0)) > 0)
+			sent += n;
+	const int half = shutdown(here, SHUT_WR);
+	while ((n = recv(there, block, sizeof block, 0)) > 0)
+		got += n;
+	e = n < 0 ? errno : 0;
+	const int answer = send(there, "answer", 6, 0);
+	close(there);
+	char text[8] = "";
+	const int heard = recv(here, text, sizeof text, MSG_WAITALL);
+	SAY(half == 0 && got == sent && sent == sizeof block && n == 0 && answer == 6 && heard == 6 && !memcmp(text, "answer", 6),
+		"shutdown(SHUT_WR) %d: %d bytes sent, %d arrived, then %d errno %d; the answer: %d sent, %d arrived", half, sent, got, n, e, answer, heard);
+	close(here);
+
+	if (!Pair(18013, here, there))
+		{
+		SAY(false, "a second stream to ourselves: errno %d", errno);
+		return;
+		}
+	n = send(here, "never read", 10, 0);
+	usleep(300000);
+	close(there);
+	errno = 0;
+	const int r = recv(here, text, sizeof text, 0);
+	e = errno;
+	SAY(n == 10 && r == -1 && e == ECONNRESET, "the other side closes without reading: recv() %d errno %d (want -1 and %d)", r, e, ECONNRESET);
+	close(here);
+	}
+
 // fcntl(F_SETFL) on a file: the usual "flags | O_APPEND", and back
 static void FileFlags()
 	{
@@ -662,19 +724,128 @@ static void Services()
 		freeaddrinfo(list);
 	}
 
-int main()
+// Signals: a program and itself, a handler and the mask, an alarm, a child that a signal ends
+static volatile int gGot, gTimes;
+
+static void Got(int aSignal)
 	{
+	gGot = aSignal;
+	gTimes++;
+	}
+
+static void GotAndBlocks(int aSignal)
+	{
+	sigset_t all;
+	sigfillset(&all);
+	sigprocmask(SIG_BLOCK, &all, NULL);						// ends with the handler
+	Got(aSignal);
+	}
+
+static int Until(int aTimes, int aMs)
+	{
+	for (; gTimes < aTimes && aMs > 0; aMs -= 20)
+		usleep(20000);
+	return gTimes;
+	}
+
+static void Signals()
+	{
+	signal(SIGUSR1, Got);
+	int r = raise(SIGUSR1);
+	SAY(r == 0 && gGot == SIGUSR1 && gTimes == 1, "raise() returns after the handler: %d, signal %d, %d times", r, gGot, gTimes);
+	r = kill(getpid(), SIGUSR1);
+	SAY(r == 0 && Until(2, 2000) == 2, "kill(getpid()): %d, %d times", r, gTimes);
+
+	sigset_t one, old, now;
+	sigemptyset(&one);
+	sigaddset(&one, SIGUSR1);
+	sigprocmask(SIG_BLOCK, &one, &old);
+	raise(SIGUSR1);
+	const int kept = gTimes;
+	sigemptyset(&now);
+	sigpending(&now);
+	const int pending = sigismember(&now, SIGUSR1);
+	sigprocmask(SIG_SETMASK, &old, NULL);
+	SAY(kept == 2 && pending == 1 && gTimes == 3, "a blocked signal is kept back (%d times, pending %d) and comes when it is free (%d times)",
+		kept, pending, gTimes);
+
+	signal(SIGUSR2, GotAndBlocks);
+	raise(SIGUSR2);
+	sigprocmask(SIG_BLOCK, NULL, &now);
+	SAY(gGot == SIGUSR2 && now == old, "the mask after a handler that blocks everything: %x, before %x", (unsigned)now, (unsigned)old);
+	raise(SIGUSR1);
+	SAY(gGot == SIGUSR1 && gTimes == 5, "the next signal arrives: signal %d, %d times", gGot, gTimes);
+
+	signal(SIGALRM, Got);
+	timespec t0, t1;
+	clock_gettime(CLOCK_MONOTONIC, &t0);
+	alarm(1);
+	Until(6, 4000);
+	clock_gettime(CLOCK_MONOTONIC, &t1);
+	const int ms = (int)((Ns(t1) - Ns(t0)) / 1000000);
+	SAY(gGot == SIGALRM && ms > 900 && ms < 1500, "alarm(1): signal %d after %d ms", gGot, ms);
+
+	struct sigaction once;
+	memset(&once, 0, sizeof once);
+	once.sa_handler = Got;
+	once.sa_flags = SA_RESETHAND;
+	sigaction(SIGUSR1, &once, NULL);
+	raise(SIGUSR1);
+	struct sigaction is;
+	sigaction(SIGUSR1, NULL, &is);
+	SAY(gTimes == 7 && is.sa_handler == SIG_DFL, "SA_RESETHAND: %d times, default again %d", gTimes, is.sa_handler == SIG_DFL);
+
+	int fd[2];
+	signal(SIGPIPE, SIG_IGN);
+	pipe(fd);
+	close(fd[0]);
+	errno = 0;
+	r = (int)write(fd[1], "x", 1);
+	SAY(r == -1 && errno == EPIPE, "SIGPIPE ignored: write() to nobody: %d, errno %d", r, errno);
+	close(fd[1]);
+	signal(SIGPIPE, SIG_DFL);
+
+	pid_t child = 0;
+	char* const args[] = { (char*)"sleep.exe", (char*)"20", NULL };
+	r = posix_spawn(&child, "sleep.exe", NULL, NULL, args, NULL);
+	if (r != 0)
+		{
+		RDebug::Printf("PH: [libctest] sleep.exe does not start: %d (left out)", r);
+		return;
+		}
+	usleep(300000);
+	clock_gettime(CLOCK_MONOTONIC, &t0);
+	r = kill(child, SIGTERM);
+	int status = -1;
+	const pid_t w = waitpid(child, &status, 0);
+	clock_gettime(CLOCK_MONOTONIC, &t1);
+	SAY(r == 0 && w == child && WIFSIGNALED(status) && WTERMSIG(status) == SIGTERM, "a child ended by TERM: kill %d, status %x", r, status);
+	SAY(Ns(t1) - Ns(t0) < 900000000LL, "  at once: %d ms", (int)((Ns(t1) - Ns(t0)) / 1000000));
+	SAY(kill(child, 0) == -1 && errno == ESRCH, "  and is gone: errno %d", errno);
+	}
+
+int main(int aCount, char** aArgs)
+	{
+	if (aCount > 1 && strcmp(aArgs[1], "signals") == 0)		// needs no network
+		{
+		Signals();
+		printf(gFail ? "signals: %d FAULTS\n" : "signals: PASS\n", gFail);
+		RDebug::Printf(gFail ? "PH: [libctest] signals: %d FAULTS" : "PH: [libctest] signals: PASS", gFail);
+		return gFail;
+		}
 	Clocks();
 	Once();
 	Stack();
 	LongPaths();
 	Flags();
+	Ends();
 	FileFlags();
 	Pipes();
 	Folders();
 	LocalFlags();
 	SystemV();
 	Services();
+	Signals();
 	Names("::1", AF_INET6, "::1");
 	Names("localhost", AF_INET6, "::1");
 	Names("localhost", AF_UNSPEC, "::1");

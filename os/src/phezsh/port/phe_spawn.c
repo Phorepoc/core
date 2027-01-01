@@ -37,6 +37,7 @@
 #include <sys/wait.h>
 #include "phe_script.h"
 
+void phe_exec_mark(int pid);
 void phe_tty_adopt(int pid);				/* phe_tty.cpp */
 void phe_debug(const char *fmt, int a, int b);		/* phe_debug.cpp */
 
@@ -275,6 +276,7 @@ int execve(const char *path, char *const argv[], char *const envp[])
 		errno = r;
 		return -1;
 	}
+	phe_exec_mark(pid);
 	while (waitpid(pid, &st, 0) < 0)
 		if (errno != EINTR)
 			_exit(127);

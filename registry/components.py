@@ -657,7 +657,7 @@ COMPONENTS = {
     # ftable.cpp + inc/sysif.h: OURS copies -- the fd table as a flat, pre-reserved array (the segmented one's unlocked
     "backend": dict(mmp=_OENV + "backend/group/backend.mmp", cdriver=True, allow_wsd=True, static_ctors=True, defs=["__SOFTFP="],
                     incs_first=["toolchain/shims/backend_board/inc"], arm_incs_first=True,   # (ftable.cpp needs its sysif.h on ARM too)
-                    drop=["ftable.cpp", "fdesc.cpp", "handlefms.cpp", "handlenms.cpp", "handlepms.cpp", "udirectorydesc.cpp", "upipedesc.cpp", "uredirdesc.cpp", "usocket.cpp", "usocketbase.cpp", "utilityfuns.cpp"], extra=["toolchain/shims/backend_board/ftable.cpp", "toolchain/shims/backend_board/utilityfuns.cpp", "toolchain/shims/backend_board/fdesc.cpp", "toolchain/shims/backend_board/upipedesc.cpp", "toolchain/shims/backend_board/uredirdesc.cpp",
+                    drop=["ftable.cpp", "fdesc.cpp", "localif.cpp", "handlefms.cpp", "handlenms.cpp", "handlepms.cpp", "udirectorydesc.cpp", "upipedesc.cpp", "uredirdesc.cpp", "usocket.cpp", "usocketbase.cpp", "utilityfuns.cpp"], extra=["toolchain/shims/backend_board/ftable.cpp", "toolchain/shims/backend_board/utilityfuns.cpp", "toolchain/shims/backend_board/fdesc.cpp", "toolchain/shims/backend_board/localif.cpp", "toolchain/shims/backend_board/upipedesc.cpp", "toolchain/shims/backend_board/uredirdesc.cpp",
                            "toolchain/shims/backend_board/usocket.cpp", "toolchain/shims/backend_board/usocketbase.cpp", "toolchain/shims/backend_board/handlefms_ph.cpp", "toolchain/shims/backend_board/handlepms_ph.cpp", "toolchain/shims/backend_board/udirectorydesc_ph.cpp", "toolchain/shims/backend_board/handlenms.cpp"]),   # (fdesc.cpp: /dev/null = the null device, whose write() reports the bytes taken)
     # the server behind AF_UNIX sockets, message queues, semaphores and shared memory of the C library (backend starts it when it is needed)
     "libcipcserver": dict(mmp=_OENV + "backend/ipcserver/ipcsrv/group/ipcserver.mmp", rom="libcipcserver.exe", defs=["__SOFTFP="], cdriver=True),
@@ -726,6 +726,8 @@ COMPONENTS = {
                             "toolchain/shims/libc_msg/sendmsg.c", "toolchain/shims/libc_msg/recvmsg.c", "toolchain/shims/libc_stdin/refill.c"],
                  # the names of network services: without the file getservbyname() and getaddrinfo(host, "http") find nothing
                  rom_data=["resource\\pips\\services=config/pips/services"]),
+    # hands signals from process to process; the C library starts it when a program first needs it. Without it sigaction() fails in every program
+    "signalserver": dict(mmp=_OENV + "backend/group/signalserver.mmp"),
     # the comms/time client DLLs backend + libc import (thin RSessionBase clients: their servers
     # are absent, so Connect() fails cleanly instead of hitting a loud unimpl stub)
     "rpipe": dict(mmp="oss.FCL.sf.os.kernelhwsrv/kernel/eka/euser/rpipe.mmp"),

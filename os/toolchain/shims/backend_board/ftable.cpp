@@ -38,6 +38,8 @@
 #include "link.h"
 #include "spawn_r.h"
 #include "phe_parent.h"
+#include "phe_exec.h"
+#include <signal.h>
 #include "fdtransfer_srv.h"
 #include "fdtransfer_cli.h"
 #include <sys/socket.h>
@@ -1429,7 +1431,11 @@ int CFileTable::posix_spawn(int* aPid, const wchar_t* aFile,
 
 static int PheEncodeStatus(const RProcess& aProc)
 	{
-	return (aProc.ExitReason() << 8) | (aProc.ExitType() & 0x7f);
+	const TInt reason = aProc.ExitReason();
+	const TInt sig = reason - KPheSignalReason;
+	if (aProc.ExitType() == EExitTerminate && sig > 0 && sig <= SIGRTMAX)
+		return (reason << 8) | sig;			// ended by a signal
+	return (reason << 8) | (aProc.ExitType() & 0x7f);
 	}
 
 

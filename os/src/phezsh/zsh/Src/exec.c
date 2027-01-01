@@ -34,6 +34,7 @@
 #include "phe_state.h"
 #include "phe_script.h"
 static pid_t phe_spawn_cmd(LinkList args, int flags);
+extern int phe_background;	/* what is started now runs in the background: Ctrl-C is not for it (port/phe_tty.cpp) */
 static int phe_spawn_status = 127;	/* the exit status a failed spawn stands for (126 / 127) */
 int phe_spawn(pid_t *pid, const char *path, char *const argv[], char *const envp[],
 	      posix_spawn_file_actions_t *fa, int in, int out);	/* port/phe_spawn.c */
@@ -1937,7 +1938,18 @@ execpline(Estate state, wordcode slcode, int how, int last1)
 	list_pipe_job = newjob;
     }
     lastwj = lpforked = 0;
+#ifdef PHE_NO_FORK
+    {
+	int was = phe_background;
+
+	if (how & Z_ASYNC)
+	    phe_background = 1;
+	execpline2(state, code, how, opipe[0], ipipe[1], last1);
+	phe_background = was;
+    }
+#else
     execpline2(state, code, how, opipe[0], ipipe[1], last1);
+#endif
     pline_level--;
     if (how & Z_ASYNC) {
 	clearoldjobtab();

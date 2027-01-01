@@ -13,7 +13,7 @@ J=${JOBS:-$(nproc)}
 build() {	# NAME
 	[ -x "$OUT/$1/Src/zsh" ] && [ -z "${FRESH:-}" ] && [ "$1" = fork ] && return 0
 	if [ ! -f "$OUT/$1/Makefile" ]; then
-		mkdir -p "$OUT/$1"; cp -R "$SRC/." "$OUT/$1/"
+		mkdir -p "$OUT/$1"; cp -Rp "$SRC/." "$OUT/$1/"
 		(cd "$OUT/$1" && ./configure --disable-dynamic --disable-gdbm --disable-pcre --disable-cap --without-tcsetpgrp) > "$OUT/$1.conf" 2>&1 ||
 			{ tail -n 5 "$OUT/$1.conf"; exit 1; }
 	fi

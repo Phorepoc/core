@@ -8,6 +8,9 @@
 #include <e32std.h>
 #include <e32debug.h>
 #include "../../phetty/phetty.h"
+#include "../../../toolchain/shims/backend_board/inc/phe_exec.h"
+
+extern "C" { int phe_background = 0; }		// set by Src/exec.c: a job with & at its end
 
 extern "C" void phe_tty_adopt(int aPid)
 	{
@@ -15,7 +18,7 @@ extern "C" void phe_tty_adopt(int aPid)
 	if (tty.ConnectNoStart() != KErrNone)
 		return;
 	TInt id = tty.TtyOf((TUint)RProcess().Id());
-	TInt r = id >= 0 ? tty.Adopt(id, (TUint)aPid) : id;
+	TInt r = id >= 0 ? tty.Adopt(id, (TUint)aPid, phe_background != 0) : id;
 	RDebug::Printf("PH: [zsh] adopt pid %d on tty %d: %d", aPid, id, r);
 	tty.Close();
 	}
@@ -38,4 +41,10 @@ extern "C" int phe_child_pending(pid_t aPid)
 		return 1;
 	int st;
 	return waitpid(aPid, &st, WNOHANG | WNOWAIT) == aPid;
+	}
+
+// execve(): this process only waits for the program that took its place; a signal to it is meant for that one
+extern "C" void phe_exec_mark(int aPid)
+	{
+	PheExecMark((TUint)aPid);
 	}

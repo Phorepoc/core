@@ -3,18 +3,20 @@
 
 // kill.cpp -- end processes: kill [-SIGNAL | -s SIGNAL] pid|name...
 // A pid is the kernel's process id (ps); a name ends every process whose name contains it (case-insensitive),
-// e.g. `kill sysap`. The signal (default 15) becomes the exit reason; -0 only checks that the process exists.
+// e.g. `kill sysap`. The signal is 15 by default; -0 only checks that the process exists.
 // -l lists the signal numbers it knows by name.
 #include <e32std.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <errno.h>
+#include <signal.h>
 #include "pheproc.h"
 
 static const struct { const char* name; int num; } KSigs[] = {
-	{ "HUP", 1 }, { "INT", 2 }, { "QUIT", 3 }, { "ABRT", 6 }, { "KILL", 9 }, { "USR1", 10 }, { "USR2", 12 },
-	{ "PIPE", 13 }, { "ALRM", 14 }, { "TERM", 15 } };
+	{ "HUP", SIGHUP }, { "INT", SIGINT }, { "QUIT", SIGQUIT }, { "ABRT", SIGABRT }, { "KILL", SIGKILL }, { "PIPE", SIGPIPE },
+	{ "ALRM", SIGALRM }, { "TERM", SIGTERM }, { "CONT", SIGCONT }, { "CHLD", SIGCHLD }, { "WINCH", SIGWINCH },
+	{ "USR1", SIGUSR1 }, { "USR2", SIGUSR2 } };
 
 static int SigNum(const char* s)
 	{

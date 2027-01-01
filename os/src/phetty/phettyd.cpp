@@ -9,6 +9,7 @@
 #include <e32keys.h>
 #include <centralrepository.h>
 #include "phetty.h"
+#include "../../toolchain/shims/backend_board/inc/phe_exec.h"
 
 class CPheServer;
 class CPheSession;
@@ -96,7 +97,7 @@ public:
 	void ForgetSession(const CPheSession* aS);
 	TUint8* Tmp() { return iTmp; }
 	// programs a tty's shell started (EPtAdopt): their stdio goes to that tty (the stdio server asks with EPtTtyOf)
-	void Adopt(TInt aTty, TUint aPid);
+	void Adopt(TInt aTty, TUint aPid, TUint aParent, TBool aBackground);
 	TInt TtyOf(TUint aPid);
 	// the shells there are (EPtShells): a process of each is created and killed before it ran, once
 	TInt Shells();
@@ -104,12 +105,13 @@ private:
 	CPheServer() : CServer2(EPriorityStandard) {}
 	CTty* iTty[KPheTtyMax];
 	TUint8 iTmp[4096 + 16];
-	struct TAdopted { TUint iPid; TInt iTty; TUint iSeq; TBool iShell; TBool iKeep; };
+	struct TAdopted { TUint iPid; TInt iTty; TUint iSeq; TBool iShell; TBool iKeep; TUint iParent; TBool iBackground; TBool iZsh; TBool iReads; };
 	TAdopted* Find(TUint aPid);
 	TBool End(TAdopted& aProgram);
+	TBool Background(const TAdopted& aProgram);
 public:
 	// Ctrl-C. A program that reads its keys raw gets it as a key, a shell is never ended.
-	void Keep(TUint aPid, TBool aKeep) { if (TAdopted* const a = Find(aPid)) a->iKeep = aKeep; }
+	void Keep(TUint aPid, TBool aKeep) { if (TAdopted* const a = Find(aPid)) { a->iKeep = aKeep; if (aKeep) a->iReads = ETrue; } }
 	void Shell(TUint aPid) { if (TAdopted* const a = Find(aPid)) a->iShell = ETrue; }
 	TInt Interrupt(TUint aPid);
 	TBool InterruptLast(TInt aTty);
@@ -134,7 +136,7 @@ static TBool ProcessAlive(TUint aPid)
 	return alive;
 	}
 
-void CPheServer::Adopt(TInt aTty, TUint aPid)
+void CPheServer::Adopt(TInt aTty, TUint aPid, TUint aParent, TBool aBackground)
 	{
 	TInt slot = -1;
 	for (TInt i = 0; i < 32 && slot < 0; ++i)
@@ -147,12 +149,17 @@ void CPheServer::Adopt(TInt aTty, TUint aPid)
 	iAdopted[slot].iSeq = ++iSeq;
 	iAdopted[slot].iKeep = EFalse;
 	iAdopted[slot].iShell = EFalse;
+	iAdopted[slot].iParent = aParent;
+	iAdopted[slot].iBackground = aBackground;
+	iAdopted[slot].iZsh = EFalse;
+	iAdopted[slot].iReads = EFalse;
 	RProcess p;
 	if (p.Open(TProcessId(aPid)) == KErrNone)
 		{
 		const TFileName name(p.FileName());
 		const TPtrC file(name.Mid(name.LocateReverse('\\') + 1));
-		iAdopted[slot].iShell = file.CompareF(KPheZshExe) == 0 || file.CompareF(KPheShellExe) == 0;
+		iAdopted[slot].iZsh = file.CompareF(KPheZshExe) == 0;
+		iAdopted[slot].iShell = iAdopted[slot].iZsh || file.CompareF(KPheShellExe) == 0;
 		p.Close();
 		}
 	}
@@ -188,14 +195,69 @@ TInt CPheServer::Interrupt(TUint aPid)
 	return !a || a->iShell || a->iKeep ? KErrAccessDenied : End(*a) ? KErrNone : KErrNotFound;
 	}
 
-// Nobody waits for a key: the newest running program of this tty, unless Ctrl-C is a key for it (it reads it later) or it is a shell
+// A job with & at its end, or something that one started
+TBool CPheServer::Background(const TAdopted& aProgram)
+	{
+	const TAdopted* a = &aProgram;
+	for (TInt depth = 0; a && depth < 32; ++depth)
+		{
+		if (a->iBackground)
+			return ETrue;
+		a = Find(a->iParent);
+		}
+	return EFalse;
+	}
+
+// Nobody waits for a key: Ctrl-C is SIGINT for what runs in the foreground of this tty, from the newest program down to the
+// shell that reads the command line; that one gets it too, it may be in a loop. A program with a handler goes on, the others end
+// (kill.exe: programs without the C library as well). EFalse: Ctrl-C is a key for the newest one, or nothing runs.
 TBool CPheServer::InterruptLast(TInt aTty)
 	{
-	TAdopted* last = NULL;
-	for (TInt i = 0; i < 32; ++i)
-		if (iAdopted[i].iPid && iAdopted[i].iTty == aTty && (!last || iAdopted[i].iSeq > last->iSeq) && ProcessAlive(iAdopted[i].iPid))
-			last = &iAdopted[i];
-	return last && !last->iShell && !last->iKeep && End(*last);
+	TBuf<256> targets;
+	TAdopted* plain = NULL;
+	TUint below = KMaxTUint;
+	TBool any = EFalse;
+	for (;;)
+		{
+		TAdopted* next = NULL;
+		for (TInt i = 0; i < 32; ++i)
+			if (iAdopted[i].iPid && iAdopted[i].iTty == aTty && iAdopted[i].iSeq < below && (!next || iAdopted[i].iSeq > next->iSeq)
+				&& !Background(iAdopted[i]) && ProcessAlive(iAdopted[i].iPid))
+				next = &iAdopted[i];
+		if (!next)
+			break;
+		below = next->iSeq;
+		if (next->iKeep)
+			{
+			if (!any)
+				return EFalse;
+			break;
+			}
+		if (next->iShell && !next->iZsh)	// a shell without signals
+			break;
+		any = ETrue;
+		if (!next->iShell && !plain)
+			plain = next;
+		// a shell that waits in the place of a program (execve) is left out: the program is in the list itself
+		if (PheExecTarget(next->iPid) == next->iPid && targets.Length() < targets.MaxLength() - 12)
+			targets.AppendFormat(_L(" %u"), next->iPid);
+		if (next->iZsh && next->iReads)
+			break;
+		}
+	if (!any)
+		return EFalse;
+	if (plain)
+		if (CTty* const t = Tty(aTty))
+			t->Append((const TUint8*)"^C\r\n", 4);
+	targets.Insert(0, _L("-INT"));
+	RProcess kill;
+	if (kill.Create(_L("kill.exe"), targets) == KErrNone)
+		{
+		kill.Resume();
+		kill.Close();
+		return ETrue;
+		}
+	return plain && End(*plain);
 	}
 
 static TBool HasExe(const TDesC& aExe)
@@ -286,7 +348,7 @@ void CTty::SpawnShell()
 	if (r == KErrNone && !zsh)
 		r = p.SetParameter(KPheShellSlot, iId);
 	if (r == KErrNone && zsh)
-		iServer.Adopt(iId, (TUint)p.Id());
+		iServer.Adopt(iId, (TUint)p.Id(), 0, EFalse);
 	if (r != KErrNone)
 		{
 		RDebug::Printf("[phettyd] tty %d: %s create failed %d", iId, zsh ? "zsh" : "pheshell", r);
@@ -850,7 +912,7 @@ void CPheSession::ServiceL(const RMessage2& m)
 		m.Complete(t->iShellState);
 		break;
 	case EPtAdopt:
-		srv.Adopt(t->iId, (TUint)m.Int1());
+		srv.Adopt(t->iId, (TUint)m.Int1(), ClientPid(m), m.Int2() == 1);
 		srv.Shell(ClientPid(m));         // who starts programs for a tty is a shell
 		m.Complete(KErrNone);
 		break;

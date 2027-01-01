@@ -97,8 +97,8 @@ TInt RPheTty::ConTitle(TInt aId, const TDesC& aTitle)
 TInt RPheTty::ShellState(TInt aId)
 	{ return SendReceive(EPtShellState, TIpcArgs(aId)); }
 
-TInt RPheTty::Adopt(TInt aId, TUint aPid)
-	{ return SendReceive(EPtAdopt, TIpcArgs(aId, (TInt)aPid)); }
+TInt RPheTty::Adopt(TInt aId, TUint aPid, TBool aBackground)
+	{ return SendReceive(EPtAdopt, TIpcArgs(aId, (TInt)aPid, aBackground ? 1 : 0)); }
 
 TInt RPheTty::TtyOf(TUint aPid)
 	{ return SendReceive(EPtTtyOf, TIpcArgs((TInt)aPid)); }

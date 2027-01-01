@@ -2,7 +2,7 @@
 
 `ps [word]` lists the running processes (PID = the kernel's process id, what P.I.P.S. `getpid()` returns; threads,
 priority, full name). `kill [-SIGNAL | -s SIGNAL] pid|name...` ends processes by id or by a part of the name
-(`kill sysap`); the signal number becomes the exit reason, `kill -0` only checks a process exists.
+(`kill sysap`). A program of the C library gets the signal and may handle or ignore it, `-KILL` and every other process is ended at once; the parent sees 128 + the signal, as in any shell. `kill -0` only checks a process exists.
 zsh's `kill` builtin runs kill.exe for processes that are not P.I.P.S. children (zsh itself cannot hold
 PowerMgmt: every DLL it loads would need it too). Killing needs PowerMgmt, which only kill.exe carries.
 `pgrep [-lnx] word...` prints the ids of the processes with that word in their name, `pkill [-SIGNAL] [-nx] word...` ends them, and

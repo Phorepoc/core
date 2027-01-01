@@ -92,7 +92,7 @@ public:
 	TInt ConSize(TInt aId);
 	TInt ConTitle(TInt aId, const TDesC& aTitle);
 	TInt ShellState(TInt aId);
-	TInt Adopt(TInt aId, TUint aPid);
+	TInt Adopt(TInt aId, TUint aPid, TBool aBackground = EFalse);	// background: Ctrl-C is not for it
 	TInt TtyOf(TUint aPid);
 	TInt Keep(TUint aPid, TBool aKeep);
 	TInt Interrupt(TUint aPid);

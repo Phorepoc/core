@@ -42,3 +42,5 @@ int phe_child_pending(pid_t pid)
 {
 	return kill(pid, 0) >= 0;
 }
+
+int phe_background;	/* ../port/phe_tty.cpp */

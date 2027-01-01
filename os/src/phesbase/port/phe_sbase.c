@@ -660,6 +660,8 @@ int phe_fork_pending;
 pid_t phe_fork_pid;
 extern char **environ;
 
+void phe_exec_mark(int pid);
+
 int phe_execvp(const char *file, char *const argv[])
 {
 	pid_t pid;
@@ -675,6 +677,7 @@ int phe_execvp(const char *file, char *const argv[])
 		errno = r;
 		return -1;
 	}
+	phe_exec_mark(pid);
 	while (waitpid(pid, &st, 0) < 0)
 		if (errno != EINTR)
 			_exit(127);
