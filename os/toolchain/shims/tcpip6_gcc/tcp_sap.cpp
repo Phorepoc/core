@@ -3861,7 +3861,11 @@ void CProviderTCP6::ProcessSegments()
 					// The last term of the condition below is due to special case:
 					// If the first ack after RTO covers all outstanding data, the RTO was due
 					// to lost retransmit and fixed the whole outstanding window).
-					if (!acked || !CanForwardTransmit() || (ack >= iRealSendHigh && iFRTOsent == 1))
+					//
+					// The same with blocks that the receiver has beyond a gap: the gaps are lost for certain, the timeout
+					// was no mistake. The step below would count those blocks out of the congestion window, which then ends
+					// before the new data: nothing was sent, and each missing segment took a timeout of its own (2 s).
+					if (!acked || !CanForwardTransmit() || (iFRTOsent == 1 && (ack >= iRealSendHigh || iSacked.Count())))
 						{
 
 						LOG(Log::Printf(_L("\ttcp SAP[%u] F-RTO: Doing go-back-N"), (TInt)this));
