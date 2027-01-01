@@ -47,6 +47,7 @@ public:
 		{
 		TSize iScreen;			// the size that the program's screen device answers
 		TBool iAnySize;			// the program said TakesAnySize
+		TInt iShows = -1;		// 1: something of the group can be seen, 0: nothing (no window, hidden or covered); -1: the window server is older than this answer
 		};
 	static TInt TakesAnySize(RWsSession& aWs)
 		{

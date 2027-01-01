@@ -1983,6 +1983,25 @@ extern const TRect* PhGroupPlace(const CWsWindowGroup* aGroup);	// GroupWin_nga.
 extern const TRect* PhGroupShown(const CWsWindowGroup* aGroup);
 extern TInt PhPlaceGroup(CWsWindowGroup& aGroup, const TRect& aRect, TInt aScale);
 
+// OURS: a window of the group, or of a group in it, that can be seen
+static TBool PhGroupShows(const CWsWindowBase* aWin)
+	{
+	for (; aWin; aWin = aWin->NextSibling())
+		{
+		if (aWin->WinType() == EWinTypeClient)
+			{
+			const CWsClientWindow* const win = static_cast<const CWsClientWindow*>(aWin);
+			if (!win->IsVisible())
+				continue;
+			if (!win->VisibleRegion().IsEmpty())
+				return ETrue;
+			}
+		if (PhGroupShows(aWin->BaseChild()))
+			return ETrue;
+		}
+	return EFalse;
+	}
+
 // OURS: the messages of phorepoc/phewgplace.h
 static TInt PhPlaceMessage(const RMessage2& aMessage)
 	{
@@ -1999,7 +2018,10 @@ static TInt PhPlaceMessage(const RMessage2& aMessage)
 		PheWgPlace::TInfo info;
 		info.iScreen = group->Device() ? group->Device()->AppScreenSizeInPixels() : group->Screen()->SizeInPixels();
 		info.iAnySize = PhClientAnySize(group->WsOwner());
-		return aMessage.Write(1, TPckgC<PheWgPlace::TInfo>(info));
+		info.iShows = PhGroupShows(group->BaseChild());
+		const TPckgC<PheWgPlace::TInfo> all(info);
+		const TInt room = aMessage.GetDesMaxLength(1);		// a program built before iShows takes the first two
+		return room < 0 ? room : aMessage.Write(1, all.Left(Min(room, all.Length())));
 		}
 	if (screen)
 		{
