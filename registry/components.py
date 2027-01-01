@@ -2858,8 +2858,8 @@ COMPONENTS = {
                                                                           extra=["toolchain/shims/ethint_fix/Ethbase.cpp"])),
         ("ether802", "linklayerprotocols/ethernetnif/group/ether802.mmp", {}),
         # CardDll.cpp: a received frame waits a moment for a network buffer instead of being dropped at once
-        ("etherpkt", "linklayerprotocols/ethernetnif/group/EtherPkt.mmp", dict(rom="etherpkt.drv", drop=["CardDll.cpp"],
-                                                                            extra=["toolchain/shims/etherpkt_fix/CardDll.cpp"])),
+        ("etherpkt", "linklayerprotocols/ethernetnif/group/EtherPkt.mmp", dict(rom="etherpkt.drv", drop=["CardDll.cpp", "CardIo.cpp"],
+                                                                            extra=["toolchain/shims/etherpkt_fix/CardDll.cpp", "toolchain/shims/etherpkt_fix/CardIo.cpp"])),
         # iface.cpp: the GCCE 3.4 workaround hard-codes three class offsets under __GCCE__; GCC 14's layout differs and
         ("tcpip6", "networkprotocols/tcpipv4v6prt/group/tcpip6.mmp", dict(rom="tcpip6.prt", drop=["iface.cpp"],
                                                                         extra=["toolchain/shims/tcpip6_gcc/iface.cpp"])),
