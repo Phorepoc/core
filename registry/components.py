@@ -2411,12 +2411,10 @@ COMPONENTS = {
     "phetelaudio": dict(mmp=os.path.join(OS_ROOT, "src/phetelaudio/phetelaudio.mmp")),
     "bsutil": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.appsupport/coreapplicationuis/powersaveutilities/group/BSUtil.mmp"),   # <- SysAp.mmp
     "batterypopupcontrol": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.appsupport/coreapplicationuis/powersaveutilities/group/batterypopupcontrol.mmp"),   # <- SysAp.mmp
-    # .rsg inputs of the homescreen closure: the widget installer UI (widgetmanager), the GS network plug-in
-    # (the native UI controller) -- resources only for now
+    # .rsg input of the homescreen closure: the widget installer UI (widgetmanager) -- resources only for now
     "widgetinstallerui": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.web/widgets/widgetinstaller/group/WidgetInstallerUI.mmp", **_WRTXML),
-    # (no_mifs: the plug-in itself needs the cellular network stack -- etelmm, networkhandling, customapi -- so its icons stay out)
-    "gsnetworkplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.gsprofilesrv/gssettingsuis/Gs/GSNetworkPlugin/GSNetworkPlugin.mmp", rsc_only=True,
-                            no_mifs=["gsnetworkplugin.mif"]),
+    # Settings > Connectivity > Network: who chooses the network, the search, the network mode. Its .rsg is also an input of the native UI controller
+    "gsnetworkplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.gsprofilesrv/gssettingsuis/Gs/GSNetworkPlugin/GSNetworkPlugin.mmp"),
     # the homescreen's LIW service providers (HSPS configuration API -- CHomescreenSettings needs it; action
     # handler, back-stepping)
     "actionhandlerplugins": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.homescreensrv/homescreensrv_plat/sapi_actionhandler/actionhandlerplugins/group/ahplugins.mmp"),   # the root
