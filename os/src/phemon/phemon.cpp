@@ -25,7 +25,7 @@
 #include <f32image.h>
 #include "phmon.h"
 
-const TInt KMaxLine = 80;
+const TInt KMaxLine = 256;		// a command with a public key as its argument fits
 const TInt KMaxOut = 160;
 
 static RBusDevComm gComm;
