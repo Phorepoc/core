@@ -5577,6 +5577,22 @@ TBool CAlfBridge::HandleGfxEventL(CFullScreenEffectState& aEvent, CHuiLayout* aT
                         aToLayout->iOpacity.Set(1.0f);
                         }
                         
+                    if (aToLayout && aEvent.iAction != AknTransEffect::EApplicationExit && (aToLayout->Flags() & EHuiVisualFlagManualSize))
+                        {
+                        // OURS: a group with a place (PhSetGroupArea) has come beside the display or is on its way in, moved by its owner. The effect
+                        // would fade it in meanwhile, and what is below showed through it
+                        aToLayout->iOpacity.Set(1.0f);
+                        aToLayout->SetFreezeState(EFalse);
+                        CleanFxVisual(NULL, aEvent.iHandle);
+                        aToLayout->iOpacity.Set(1.0f);
+                        aToLayout->SetEffect(NULL);
+                        // it ends like an effect that has run: the one who asked for it is told, and nothing of it is kept
+                        delete iFSFXDataPart2;
+                        iFSFXDataPart2 = NULL;
+                        aEvent.SetState(EFinalEffectActive);
+                        AlfGfxEffectEndCallBack(aEvent.iHandle);
+                        break;
+                        }
                     if (aToLayout)
                         {
                         // 1. If this is timeout, then we should be update the 
