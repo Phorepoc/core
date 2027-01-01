@@ -1359,6 +1359,7 @@ COMPONENTS = {
     "sigtest": dict(mmp=os.path.join(OS_ROOT, "src/sigtest/sigtest.mmp")),
     "phealloctest": dict(mmp=os.path.join(OS_ROOT, "src/phealloctest/phealloctest.mmp"), test=True, sis=True),   # allocator / fast-exec cost (perf 2026-10-26)
     "phetlbtest": dict(mmp=os.path.join(OS_ROOT, "src/phetlbtest/phetlbtest.mmp"), test=True, sis=True),   # every processor forgets a page that was taken out of a process
+    "phemovetest": dict(mmp=os.path.join(OS_ROOT, "src/phemovetest/phemovetest.mmp"), test=True, sis=True),   # programs go on while the kernel moves their pages
     "phememtest": dict(mmp=os.path.join(OS_ROOT, "src/phememtest/phememtest.mmp"), test=True, sis=True),   # copying and filling memory: right, and how fast
     "phetimertest": dict(mmp=os.path.join(OS_ROOT, "src/phetimertest/phetimertest.mmp"), test=True, sis=True),   # timers cancelled in the moment they expire
     "phedirtest": dict(mmp=os.path.join(OS_ROOT, "src/phedirtest/phedirtest.mmp"), test=True),   # the time to find a name in a folder of many files
