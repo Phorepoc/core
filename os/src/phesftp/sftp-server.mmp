@@ -1,0 +1,29 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
+
+// sftp-server.mmp -- OpenSSH's SFTP server (ISC and BSD, ./openssh, unmodified) as sftp-server.exe; the SSH server starts it.
+TARGET			sftp-server.exe
+TARGETTYPE		exe
+UID				0x1000007a 0xE7017132
+CAPABILITY		NetworkServices LocalServices ReadUserData WriteUserData UserEnvironment
+VENDORID		0
+EPOCHEAPSIZE	0x10000 0x1000000
+EPOCSTACKSIZE	0x14000
+
+OS_LAYER_SYSTEMINCLUDE_SYMBIAN
+OS_LAYER_LIBC_SYSTEMINCLUDE
+USERINCLUDE		port openssh openssh/openbsd-compat ../phesbase/port ../phetermios
+
+SOURCEPATH		port
+SOURCE			phe_sftp.c phe_realpath.c phe_sftpfs.cpp
+SOURCEPATH		openssh
+SOURCE			sftp-server.c sftp-common.c sshbuf.c sshbuf-getput-basic.c sshbuf-misc.c ssherr.c ssherr-nolibcrypto.c
+SOURCE			match.c xmalloc.c log.c
+SOURCEPATH		openssh/openbsd-compat
+SOURCE			base64.c explicit_bzero.c fmt_scaled.c freezero.c recallocarray.c reallocarray.c strlcat.c strlcpy.c strmode.c
+SOURCE			strnlen.c strtonum.c memmem.c timingsafe_bcmp.c vis.c
+
+STATICLIBRARY	phesbase.lib libcrt0.lib
+LIBRARY			libc.lib libm.lib efsrv.lib euser.lib
+
+SMPSAFE

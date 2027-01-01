@@ -2092,6 +2092,9 @@ COMPONENTS = {
     "phedropbear_sshd": dict(mmp=os.path.join(OS_ROOT, "src/phedropbear/sshd.mmp"), rom="sshd.exe", defs=["__SOFTFP="], cdriver=True, package_only=True,
                              flags=["-U__linux__", "-include",
                                     os.path.join(OS_ROOT, "src/phedropbear/port/phe_sshd.h")]),
+    # the SFTP server the SSH server starts (OpenSSH, ISC/BSD, unmodified; os/src/phesftp/README.md), on the command line tools' layer
+    "phesftp": dict(mmp=os.path.join(OS_ROOT, "src/phesftp/sftp-server.mmp"), rom="sftp-server.exe", defs=["__SOFTFP="], cdriver=True, package_only=True,
+                    flags=["-U__linux__", "-include", os.path.join(OS_ROOT, "src/phesftp/port/phe_sftp.h")]),
     "pheproc_ssmreset": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/phessmreset.mmp"), rom="phessmreset.exe"),   # reboot's starter call (not on golden: no SSM)
     # sbase (suckless, MIT) for zsh: ls, cat, grep ... one exe per tool (os/src/phesbase/README.md); the shared code +
     # the POSIX 2008 shim (port/phe_sbase.h, force-included: sbase/ stays upstream) = phesbase.lib
