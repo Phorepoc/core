@@ -1115,6 +1115,13 @@ TKeyResponse CTsFastSwapArea::OfferKeyEventL(
         const TKeyEvent& aKeyEvent,
         TEventCode aType )
     {
+    // Phorepoc: the Escape key of a PC keyboard puts the switcher away, as it does with dialogs and menus
+    if ( aType == EEventKey && aKeyEvent.iCode == EKeyEscape )
+        {
+        iEikonEnv->EikAppUi()->HandleCommandL( EAknSoftkeyExit );
+        return EKeyWasConsumed;
+        }
+
     CancelLongTapAnimation();
 
     iKeyEvent = ETrue;
