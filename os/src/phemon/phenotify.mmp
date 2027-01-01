@@ -1,0 +1,21 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0
+
+// phenotify.mmp -- the notifier server (OURS) of an image without a user interface
+TARGET			phenotify.exe
+TARGETTYPE		exe
+UID				0x1000007a 0xE7017205
+CAPABILITY		ProtServ
+VENDORID		0
+EPOCHEAPSIZE	0x1000 0x10000
+EPOCSTACKSIZE	0x2000
+
+OS_LAYER_SYSTEMINCLUDE_SYMBIAN
+USERINCLUDE		.
+
+SOURCEPATH		.
+SOURCE			phenotify.cpp
+
+LIBRARY			euser.lib
+
+SMPSAFE

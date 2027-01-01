@@ -397,6 +397,12 @@ COMPONENTS = {
     "phemon": dict(mmp=os.path.join(OS_ROOT, "src/phemon/phemon.mmp"), package_only=True),
     # OURS: the file commands beside it (drives, dir, type, write, copy, del, check), for an image with a file server
     "phefile": dict(mmp=os.path.join(OS_ROOT, "src/phemon/phefile.mmp"), package_only=True),
+    # OURS: starts the services of a headless image with networking from z:\sys\data\start.txt (one program per line)
+    "phesvc": dict(mmp=os.path.join(OS_ROOT, "src/phemon/phesvc.mmp"), package_only=True),
+    # OURS: starts the network connection of such an image and holds it; "phenet show" = the addresses
+    "phenet": dict(mmp=os.path.join(OS_ROOT, "src/phemon/phenet.mmp"), package_only=True),
+    # OURS: the server "!Notifier" of such an image: notes go to the log, questions get the answer of Escape
+    "phenotify": dict(mmp=os.path.join(OS_ROOT, "src/phemon/phenotify.mmp"), package_only=True),
     # the file server's start program for a headless image: the "e32strt" sources, built with the release's own switch that
     # leaves the domain manager out (no domaincli, no domainmgr process). It mounts the drives, then runs the system starter,
     # z:\\sys\\bin\\sysstart.exe. Built only when named

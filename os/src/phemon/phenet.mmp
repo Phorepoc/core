@@ -1,0 +1,21 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0
+
+// phenet.mmp -- the program (OURS) that keeps an image without a user interface connected
+TARGET			phenet.exe
+TARGETTYPE		exe
+UID				0x1000007a 0xE7017204
+CAPABILITY		NetworkServices
+VENDORID		0
+EPOCHEAPSIZE	0x1000 0x10000
+EPOCSTACKSIZE	0x2000
+
+OS_LAYER_SYSTEMINCLUDE_SYMBIAN
+USERINCLUDE		.
+
+SOURCEPATH		.
+SOURCE			phenet.cpp
+
+LIBRARY			euser.lib esock.lib insock.lib commdb.lib
+
+SMPSAFE
