@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: EPL-2.0
 //
 // phevmm.cpp -- the monitor program of a virtual machine: it makes the machine through the kernel's driver (phehv.h), loads
-// an arm64 Linux kernel, answers the guest's device accesses and runs one thread per virtual processor.
+// a Linux kernel for this processor (arm64: armboot.h, x86-64: pcboot.h), answers the guest's device accesses and runs one thread per virtual processor.
 //
 //   phevmm --selftest                      the hypervisor's own test, no guest needed (the image must have phehvtest.ldd)
 //   phevmm --caps                          what this machine can do
@@ -43,7 +43,11 @@
 #include "../phetty/phetty.h"
 #include "phehv.h"
 #include "phevmstate.h"
+#ifdef __x86_64__
+#include "pcboot.h"
+#else
 #include "armboot.h"
+#endif
 #include "virtio.h"
 #include "qcow2.h"
 #include "fwcfg.h"
@@ -303,10 +307,16 @@ struct TMachine
 	TScreenLink iScreen;
 	TConsoleOut iOut[2];
 	TLine iUartLine, iLines[KMaxVirtio];
-	TPl011 iUart;
 	TClock iClock;
+#ifdef __x86_64__
+	TPcPorts iPorts;
+	TVmDevice& Uart() { return iPorts.Uart(); }
+#else
+	TPl011 iUart;
 	TPl031 iRtc;
 	TFwCfg iFwCfg;
+	TVmDevice& Uart() { return iUart; }
+#endif
 	TVirtioConsole iCon;
 	TVirtioBlk iBlk[KMaxDisks];
 	TVirtioNet iCard;
@@ -339,9 +349,11 @@ TInt TNetLink::Open(TVirtioNet& aCard)
 static TVmDevice* Device(TUint64 aAddr, TUint& aOff)
 	{
 	aOff = (TUint)aAddr & (KVmWindow - 1);
+#ifndef __x86_64__
 	if (aAddr - KVmUart < KVmWindow) return &M->iUart;
 	if (aAddr - KVmRtc < KVmWindow) return &M->iRtc;
 	if (aAddr - KVmFwCfg < KVmWindow) return &M->iFwCfg;
+#endif
 	const TUint64 n = (aAddr - KVmVirtio) / KVmWindow;
 	return aAddr >= KVmVirtio && n < (TUint64)M->iCount ? M->iVirtio[(TInt)n] : NULL;
 	}
@@ -379,6 +391,18 @@ static TInt VcpuThread(TAny* aIndex)
 					Print(_L8("processor %d: nothing at %Lx (%d bytes, write %d), pc %Lx"), i, e.iAddr, e.iSize, e.iWrite, e.iPc);
 				break;
 				}
+#ifdef __x86_64__
+			case EHvExitPortIo:
+				{
+				TPcPorts::TEnd end = TPcPorts::ENothing;
+				Lock.Wait();
+				if (e.iWrite) end = M->iPorts.Write((TUint)e.iAddr, e.iSize, e.iData); else e.iData = M->iPorts.Read((TUint)e.iAddr, e.iSize);
+				Lock.Signal();
+				if (end != TPcPorts::ENothing) Finish(end == TPcPorts::EOff ? EVmOff : EVmReset);
+				WaitForLine();
+				break;
+				}
+#endif
 			case EHvExitPowerOff: Finish(EVmOff); break;
 			case EHvExitReset: Finish(EVmReset); break;
 			case EHvExitUnknownCall: e.iData = ~(TUint64)0; break;			// "not supported"
@@ -396,7 +420,7 @@ static TInt Input(const TDesC8& aText)
 	TInt n = aText.Length();
 	Lock.Wait();
 	TMachine* m = InputTo;
-	if (m) n = LastOut ? m->iCon.Input(aText.Ptr(), aText.Length()) : m->iUart.Input(aText.Ptr(), aText.Length());
+	if (m) n = LastOut ? m->iCon.Input(aText.Ptr(), aText.Length()) : m->Uart().Input(aText.Ptr(), aText.Length());
 	Lock.Signal();
 	return n;
 	}
@@ -730,6 +754,7 @@ private:
 	TBool iOpen, iFileOpen, iEnd;
 	};
 
+#ifndef __x86_64__
 // the kernel's compressed forms; aSize becomes the unpacked size (the stream's last 4 bytes), aHead the unpacked file's first 64 bytes
 static TInt OpenKernel(TInt64 aAt, TInt64 aLen, TInt& aSize, TUint8* aHead)
 	{
@@ -761,6 +786,8 @@ static TInt UnpackKernel(TInt64 aAt, TInt64 aLen, TInt aSize, TUint8* aTo)
 	else if (r == KErrNone) r = KErrCorrupt;
 	return r;
 	}
+
+#endif
 
 // a disk that is there only as "<name>.gz" is unpacked at the first start. The packed file stays: without the disk the machine starts anew from it
 static TInt UnpackDisk(const TDesC& aName)
@@ -830,7 +857,47 @@ static TInt MakeDisk(const TDesC& aName)
 	return r;
 	}
 
-static TInt LoadGuest(TUint64& aEntry, TUint64& aDtb)
+#ifdef __x86_64__
+// the kernel and the tables of its machine; processor 0 starts at its 64-bit entry
+static TInt LoadGuest()
+	{
+	TInt size, initrd = 0;
+	TInt r = SizeOf(Cfg.iKernel, size, NULL);
+	if (r != KErrNone) { Print(_L8("kernel: error %d"), r); return r; }
+	static TUint64 head[KPcHeadSize / 8];
+	RFile f;
+	r = f.Open(Fs, Cfg.iKernel, EFileRead | EFileShareReadersOnly);
+	if (r != KErrNone) return r;
+	TPtr8 h((TUint8*)head, 0, sizeof(head));
+	r = f.Read(0, h, sizeof(head));
+	TPcImage image;
+	const TUint64 ram = (TUint64)Cfg.iMem << 20;
+	if (r == KErrNone && (h.Length() != (TInt)sizeof(head) || !PcImageCheck((const TVm8*)head, (TUint)size, image))) { Print(_L8("kernel: not a 64-bit x86 \"bzImage\"")); r = KErrNotSupported; }
+	if (r == KErrNone && Cfg.iInitrd.Length() && (r = SizeOf(Cfg.iInitrd, initrd, NULL)) != KErrNone) Print(_L8("initrd: error %d"), r);
+	const TVm64 at = r == KErrNone ? PcInitrdAt(ram, image, (TUint)initrd) : 0;
+	if (r == KErrNone && !at) { Print(_L8("%d MB are too little for this guest"), Cfg.iMem); r = KErrNoMemory; }
+	if (r == KErrNone)
+		{
+		TPtr8 to(Ram + image.iLoad, 0, size - (TInt)image.iSetup);
+		r = f.Read((TInt)image.iSetup, to);
+		if (r == KErrNone && to.Length() != size - (TInt)image.iSetup) r = KErrCorrupt;
+		}
+	f.Close();
+	if (r == KErrNone && initrd) r = Load(Cfg.iInitrd, initrd, Ram + at);
+	if (r != KErrNone) { Print(_L8("reading the guest: error %d"), r); return r; }
+	TPcBoot b;
+	b.iRamSize = ram; b.iCpus = Cfg.iCpus; b.iVirtio = M->iCount;
+	b.iInitrd = initrd ? at : 0; b.iInitrdSize = (TUint)initrd;
+	b.iCmdLine = (const char*)Cfg.iCmdLine.PtrZ();
+	for (TUint i = 0; i < sizeof(b.iSeed); ++i) b.iSeed[i] = (TUint8)Math::Random();
+	if (!PcPrepare(Ram, (const TVm8*)head, b)) return KErrOverflow;
+	const struct { TUint iReg; TUint64 iValue; } start[] = { { EHvX64Rip, image.iLoad + 0x200 }, { EHvX64Rax + 6, KPcZeroPage }, { EHvX64Rax + 4, KPcZeroPage },
+		{ EHvX64Cr0, 0x80000033 }, { EHvX64Cr3, KPcTables }, { EHvX64Cr4, 0x20 }, { EHvX64Efer, 0x500 } };
+	for (TUint i = 0; i < sizeof(start) / sizeof(start[0]) && r == KErrNone; ++i) r = Hv.SetReg(0, start[i].iReg, start[i].iValue);
+	return r;
+	}
+#else
+static TInt LoadGuest()
 	{
 	TUint64 head[8];
 	TInt size, initrd = 0;
@@ -861,10 +928,10 @@ static TInt LoadGuest(TUint64& aEntry, TUint64& aDtb)
 	b.iScreen = Cfg.iScreenW != 0;
 	for (TUint i = 0; i < sizeof(b.iSeed); ++i) b.iSeed[i] = (TUint8)Math::Random();
 	if (ArmDeviceTree(Ram + (at.iDtb - KVmRamBase), 0x10000, b) < 0) return KErrOverflow;
-	aEntry = at.iKernel;
-	aDtb = at.iDtb;
-	return KErrNone;
+	r = Hv.SetReg(0, EHvArm64Pc, at.iKernel);
+	return r == KErrNone ? Hv.SetReg(0, EHvArm64X0, at.iDtb) : r;
 	}
+#endif
 
 // ---- one life of the guest: from its first instruction to power off
 
@@ -873,8 +940,13 @@ static TInt CreateDevices()
 	M = new TMachine;
 	if (!M) return KErrNoMemory;
 	M->iUartLine.iLine = KVmUartLine;
+#ifdef __x86_64__
+	M->iPorts.Uart().Set(&M->iOut[0], &M->iUartLine);
+	M->iPorts.Set(&M->iClock);
+#else
 	M->iUart.Set(&M->iOut[0], &M->iUartLine);
 	M->iRtc.Set(&M->iClock);
+#endif
 	TGuestMem g;
 	g.iHost = Ram; g.iBase = KVmRamBase; g.iSize = (TUint64)Cfg.iMem << 20;
 	M->iCon.SetOut(&M->iOut[1]);
@@ -919,7 +991,9 @@ static TInt CreateDevices()
 		M->iVirtio[M->iCount++] = &M->iCard;
 		}
 	M->iVirtio[M->iCount++] = &M->iPower;
+#ifndef __x86_64__
 	M->iFwCfg.Set(g, Cfg.iCpus);
+#endif
 	if (Cfg.iScreenW)
 		{
 		const TInt r = M->iScreen.Open(*M);
@@ -966,11 +1040,9 @@ static TVmEnd RunOnce()
 	RThread t[KHvMaxVcpus];
 	TInt64 last[KHvMaxVcpus];
 	TInt threads = 0;
-	TUint64 entry = 0, dtb = 0;
 	r = CreateDevices();
-	if (r == KErrNone) r = LoadGuest(entry, dtb);
-	if (r == KErrNone) { OpenLine(ETrue); r = Hv.SetReg(0, EHvArm64Pc, entry); }
-	if (r == KErrNone) r = Hv.SetReg(0, EHvArm64X0, dtb);
+	if (r == KErrNone) r = LoadGuest();
+	if (r == KErrNone) OpenLine(ETrue);
 	if (r == KErrNone) Print(_L8("%d MB, %d processors; the guest starts %d ms after the monitor"), Cfg.iMem, Cfg.iCpus, Ms());
 	for (TInt i = 0; i < Cfg.iCpus && r == KErrNone; ++i)
 		{
@@ -1011,7 +1083,11 @@ static TVmEnd RunOnce()
 
 // ---- the drivers: files that this program loads and frees. The physical ones that do not fit the machine refuse it
 
-static const TText8* const KPdds[] = { (const TText8*)"arm64" };		// phehv_<name>.pdd; more architectures follow here
+#ifdef __x86_64__
+static const TText8* const KPdds[] = { (const TText8*)"vmx" };		// phehv_<name>.pdd
+#else
+static const TText8* const KPdds[] = { (const TText8*)"arm64" };
+#endif
 const TInt KPddCount = sizeof(KPdds) / sizeof(KPdds[0]);
 
 static TInt FreeRamKB()
