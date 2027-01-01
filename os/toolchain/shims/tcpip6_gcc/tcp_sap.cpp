@@ -27,6 +27,7 @@
 #include <in6_if.h>
 #include <in6_dstcache_internal.h>
 #include <nifman_internal.h>
+#include "../iptransport_fix/tcpsendwin.h"
 
 #ifdef SYMBIAN_ADAPTIVE_TCP_RECEIVE_WINDOW
 #include <in_sock.h>
@@ -759,6 +760,11 @@ TInt CProviderTCP6::SetOption(TUint aLevel, TUint aName, const TDesC8& aOption)
 	            } 
 		    }
 		    break;
+		case KSoTcpSendWinAuto:
+			// The send window of the bearer. One that the program chose stays: it differs from the value every socket starts with.
+			if (ret == KErrNone && iSockOutBufSize == (TInt)Protocol()->SendBuf() && intValue > iSockOutBufSize)
+				iSockOutBufSize = intValue;
+			break;
 #endif //SYMBIAN_ADAPTIVE_TCP_RECEIVE_WINDOW
 			case KSoTcpRecvWinSize:
 			    {

@@ -51,3 +51,5 @@
 ../../config/cenrep/102072C6.txt
 ../../config/cenrep/101F9A0A.txt
 ../../config/cenrep/101F9A08.txt
+# OURS copy of the generated file: the receive window of TCP by bearer, larger for Ethernet and WLAN
+../../config/cenrep/101F6D4A.txt

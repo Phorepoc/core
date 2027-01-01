@@ -2875,7 +2875,9 @@ COMPONENTS = {
         # (ipcpr/ipscpr = the legacy pre-iptransport providers: not in the real Syborg ROM,
         # stemkit/original/syborg.tmp1.oby, which is this board's ground truth for the comms file set)
         ("iptransport", "networkcontrol/iptransportlayer/group/iptransport.mmp", {}),
-        ("iptransportimpl", "networkcontrol/iptransportlayer/group/iptransportimpl.mmp", dict(sf_layout=True)),
+        # ipcpr_states.cpp: the send window of TCP by bearer, as the release has it for receiving (os/config/cenrep/101F6D4A.txt)
+        ("iptransportimpl", "networkcontrol/iptransportlayer/group/iptransportimpl.mmp",
+         dict(sf_layout=True, drop=["ipcpr_states.cpp"], extra=["toolchain/shims/iptransport_fix/ipcpr_states.cpp"])),
         ("iptransportmanagement", "networkcontrol/iptransportlayer/group/iptransportmanagement.mmp", {}),
         ("ipaddrinfoparams", "networkcontrol/iptransportlayer/ipaddrinfoparams/group/ipaddrinfoparams.mmp", {}),
         ("pfqoslib", "networkcontrol/pfqoslib/group/pfqoslib.mmp", {}),
