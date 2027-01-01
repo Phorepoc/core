@@ -53,6 +53,7 @@ const TUint KIoctlOutstanding = 0x00000010;
 const TUint KConsoleFd         = 0x00000020;
 const TUint KFifoFd			= 0x00000030;
 const TUint KSpawnCloseInChild = 0x00000040;
+const TUint KSpawnGiveSocket = 0x00000080;		// Phorepoc: the child being started gets this socket (a dup2 action names it)
 
 #define SET_CLOSE_ON_EXEC_FLG   (1 << 2) 
 
@@ -679,6 +680,10 @@ public:
 	void TempClose();
 	
 	void SetFids(void *aFids);
+	// Phorepoc: a socket for a child process (posix_spawn with a dup2 action): the parent offers it, the child takes it by its name
+	TInt Offer(TName& aName);
+	static CSocketDesc* Take(RSocketServ& aSs, const TDesC& aName, TInt aStyle, TInt aFlags, TInt& aErr);
+	TInt Style() const { return iStyle; }
 	virtual TInt Type()
 	    {
 	    return ESocketDesc;

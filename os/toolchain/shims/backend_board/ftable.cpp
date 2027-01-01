@@ -1167,6 +1167,9 @@ void CFileTable::PassFileActionsToChild(RProcess& child,
 			break;
 		case EDup:
 			totlen += 16;
+			if (At(fa->iFid1, fdesc) == KErrNone && fdesc->Type() == CFileDescBase::ESocketDesc)
+				fdesc->SetAttributes(KSpawnGiveSocket, ETrue);		// Phorepoc: TransferSocketsToServer
+			break;
 		default:
 			break;
 			}
@@ -1405,7 +1408,7 @@ int CFileTable::posix_spawn(int* aPid, const wchar_t* aFile,
 	// the same spawn was skipped too. Clear it once this child has its fds.
 	for (TInt i = 0; i < iFids.Count(); ++i)
 		if (iFids[i])
-			iFids[i]->SetAttributes(KSpawnCloseInChild, EFalse);
+			iFids[i]->SetAttributes(KSpawnCloseInChild | KSpawnGiveSocket, EFalse);
 
 	// Add to iChildren array and close handle
 	AddChild(tchild);
@@ -1905,6 +1908,7 @@ void CFileTable::DoTransferAll(RSemaphore &sem,TDesC& name,RProcess& aChild)
    		{
    		    session.TransferFilesToServer();  //handle error here , should i
    		    session.TransferPipesToServer();  //handle error here , should i
+   		    session.TransferSocketsToServer();
 
    		}
    session.Close();

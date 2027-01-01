@@ -90,7 +90,7 @@ void TUSockAddr::Set (const TAny* aBuf, TUint aLen)
 		return;
 		}
 	
-	const TUint dataOffset = (TUint)&((struct sockaddr *)0)->sa_data[0];
+	const TUint dataOffset = (TUint)(size_t)&((struct sockaddr *)0)->sa_data[0];
 	// aLen should be atleast have minimum size.
 	if (aLen < dataOffset)
 		{
@@ -212,7 +212,7 @@ EXPORT_C void TUSockAddr::Get(TAny* addr, unsigned long* len)
 		SetLength(0);
 		return;
 		}
-	const TUint dataOffset = (TUint)&((struct sockaddr *)0)->sa_data[0];
+	const TUint dataOffset = (TUint)(size_t)&((struct sockaddr *)0)->sa_data[0];
 	// aLen should be atleast have minimum size.
 	if (*len < dataOffset)
 		{
@@ -930,6 +930,53 @@ void CSocketDesc::Accept(CFileDescBase*& aNewSocket, TRequestStatus& aStatus, RS
 	    aNewSocket = newSocket;
 	    }
 	iReadLock.Signal();
+	}
+
+// The program that gets the socket needs the capability it would need to open one
+TInt CSocketDesc::Offer(TName& aName)
+	{
+	_LIT_SECURITY_POLICY_C1(KTaker, ECapabilityNetworkServices);
+	if (iSocketPtr == NULL)
+		return KErrNotReady;
+	TInt r = iSocket.SetOpt(KSOEnableTransfer, KSOLSocket, KTaker().Package());
+	return r == KErrNone ? iSocket.Name(aName) : r;
+	}
+
+CSocketDesc* CSocketDesc::Take(RSocketServ& aSs, const TDesC& aName, TInt aStyle, TInt aFlags, TInt& aErr)
+	{
+	aErr = KErrNone;
+	if (aSs.Handle() == KNullHandle)
+		{
+		aErr = aSs.Connect(TUint(-1));
+		if (aErr == KErrNone)
+			aErr = aSs.ShareAuto();
+		if (aErr != KErrNone)
+			return NULL;
+		}
+	CSocketDesc* s = new CSocketDesc;
+	if (!s)
+		{
+		aErr = KErrNoMemory;
+		return NULL;
+		}
+	aErr = s->CreateLock();
+	if (aErr != KErrNone)
+		{
+		delete s;
+		return NULL;
+		}
+	aErr = s->iSocket.Transfer(aSs, aName);
+	if (aErr != KErrNone)
+		{
+		s->FinalClose();
+		delete s;
+		return NULL;
+		}
+	s->iSocketPtr = &s->iSocket;
+	s->iStyle = aStyle;
+	if (aFlags & O_NONBLOCK)
+		s->Fcntl(O_NONBLOCK, F_SETFL);
+	return s;
 	}
 
 void CSocketDesc::AcceptCancel()
