@@ -360,14 +360,16 @@ protected:
 	IMPORT_C explicit TNodeCtxId(TUint8 aSize);
 
 private:
-	TUint16 iNodeCtx;
+	TUint64 iNodeCtx : 16;
 
 	/**
 	   Solely here to word align the object, so sizeof() will really return the size.
 	   Otherwise, comparision breaks.
+	   (LP64) A word has 8 bytes there: with 16 bits here, 4 bytes of the object stayed as they were in memory,
+	   and an address was not always equal to itself. iNodeCtx keeps its place.
 	   @internalComponent
 	*/
-	TUint16 iReserved;
+	TUint64 iReserved : 48;
 	};
 
 
