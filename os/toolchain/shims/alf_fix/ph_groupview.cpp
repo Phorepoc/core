@@ -31,6 +31,8 @@
 #include "HuiFxEffect.h"
 #include "HuiFxRenderbuffer.h"
 #include "alfbridge.h"
+#include "alf/alfappui.h"
+#include "alf/alfappsrvsessionbase.h"
 #include <phorepoc/phegroupview.h>
 #include "../../../src/phegroupview/phegroupviewsrv.h"
 #include "ph_groupview.h"
@@ -128,15 +130,17 @@ public:
 private:
 	CPhGroupServer(CAlfBridge& aBridge);
 	CHuiControlGroup* Group(TInt aId) const;
+	void FindNative(TInt aId);
 	TBool OnScreen(TInt aId) const;
 	TBool WorkOne(CPhGroupSession& aSession, CPhGroup& aGroup);
 	void DrawL(CPhGroup& aGroup, CHuiVisual& aRoot, const TSize& aSize);
 
 	CAlfBridge& iBridge;
 	RArray<TInt> iFlags;	// the covered flags of the windows while they are drawn
+	RPointerArray<CHuiLayout> iNative;	// what the group's program draws through ALFRED itself, the lowest first (FindNative)
 	TBool iMoved;			// a window's place or state may have changed
 	TInt iDrawError;
-	TUint iPictures, iSame, iMs;
+	TUint iPictures, iSame, iMs, iOwn;	// (iOwn: pictures with something the program draws through ALFRED itself)
 	};
 
 CPhGroupServer* gServer = NULL;
@@ -274,6 +278,7 @@ CPhGroupServer::~CPhGroupServer()
 	delete iDrawer;
 	iSessions.Close();
 	iFlags.Close();
+	iNative.Close();
 	}
 
 CSession2* CPhGroupServer::NewSessionL(const TVersion& aVersion, const RMessage2&) const
@@ -300,6 +305,30 @@ CHuiControlGroup* CPhGroupServer::Group(TInt aId) const
 			return &g;
 		}
 	return NULL;
+	}
+
+// A program can also draw through ALFRED itself (CAlfEnv). Its visuals are in control groups of its session, which the display shows inside
+// ALFRED's own window, under the program's window (CHuiRosterImpl::DrawNativeAppsContent). While another program is in front their container is
+// inactive; one that the program itself has hidden carries the other flag and stays out
+void CPhGroupServer::FindNative(TInt aId)
+	{
+	iNative.Reset();
+	CHuiDisplay* const d = iBridge.Display(0);
+	if (!d || !iBridge.iAppUi)
+		return;
+	CHuiRoster& roster = d->Roster();
+	for (TInt i = 0; i < roster.Count(); ++i)
+		{
+		CHuiControlGroup& g = roster.ControlGroup(i);
+		if (g.Count() == 0 || g.Control(0).Role() != EHuiSessionContainer)
+			continue;
+		CHuiLayout* const host = g.Control(0).ContainerLayout(NULL);
+		if (!host || (host->Flags() & EHuiVisualFlagUnderOpaqueHint) || host->Count() == 0)
+			continue;
+		CAlfAppSrvSessionBase* const session = iBridge.iAppUi->SrvSessionForControlGroup(g);
+		if (session && session->ClientWindowGroup() == aId && iNative.Append(host) != KErrNone)
+			return;
+		}
 	}
 
 void CPhGroupServer::Posted(CHuiVisual& aWindow)
@@ -664,6 +693,13 @@ void CPhGroupServer::DrawL(CPhGroup& aGroup, CHuiVisual& aRoot, const TSize& aSi
 		gc.SetBlendMode(CHuiGc::EBlendNormal);
 		gc.PushClip();
 		gc.SetClip(TRect(aSize));
+		for (TInt i = 0; i < iNative.Count(); ++i)
+			{
+			const TInt inactive = iNative[i]->Flags() & EHuiVisualFlagInactive;
+			iNative[i]->ClearFlags(inactive);
+			iNative[i]->Draw(gc);
+			iNative[i]->SetFlags(inactive);
+			}
 		aRoot.Draw(gc);
 		gc.PopClip();
 		gc.Pop(EHuiGcMatrixModel);
@@ -692,6 +728,11 @@ void CPhGroupServer::DrawL(CPhGroup& aGroup, CHuiVisual& aRoot, const TSize& aSi
 	engine->ReleaseRenderbuffer(buffer);
 	User::LeaveIfError(err);
 	aGroup.iSurface = SurfacesUnder(aRoot, *bmp, at);
+	if (iNative.Count())
+		{
+		++iOwn;
+		aGroup.iSurface = ETrue;		// these visuals change without a command of the window server too
+		}
 	}
 
 // ETrue: the session's request has been completed with this group
@@ -717,10 +758,14 @@ TBool CPhGroupServer::WorkOne(CPhGroupSession& aSession, CPhGroup& aGroup)
 	const TRect area = Placed(root) ? TRect(root.DisplayRect()) : TRect(iBridge.Display(0)->VisibleArea().Size());
 	const TSize size = area.Size();
 	const TBool look = aGroup.iSeen != 1;	// new, or windows moved
+	if (look || aGroup.iDirty)
+		FindNative(aGroup.iId);
 	aGroup.iSeen = 1;
 	if (look)
 		{
-		const TUint layout = Mix(Layout(root, 2166136261u, area.iTl), (TUint)(size.iWidth << 16 | size.iHeight));
+		TUint layout = Mix(Layout(root, 2166136261u, area.iTl), (TUint)(size.iWidth << 16 | size.iHeight));
+		for (TInt i = 0; i < iNative.Count(); ++i)
+			layout = Mix(layout, (TUint)(TUintPtr)iNative[i]);
 		if (layout != aGroup.iLayout)
 			{
 			aGroup.iLayout = layout;
@@ -745,7 +790,7 @@ TBool CPhGroupServer::WorkOne(CPhGroupSession& aSession, CPhGroup& aGroup)
 	const TBool changed = !pic.iChanged.IsEmpty();
 	changed ? ++iPictures : ++iSame;
 	if (((iPictures + iSame) & 63) == 1)
-		RDebug::Printf("PH: alf: groupview: %u pictures, %u without a change, %u ms in all", iPictures, iSame, iMs);
+		RDebug::Printf("PH: alf: groupview: %u pictures (%u of programs that draw through ALFRED), %u without a change, %u ms in all", iPictures, iOwn, iSame, iMs);
 	if (!changed)
 		return EFalse;
 	aGroup.iFront = 1 - aGroup.iFront;

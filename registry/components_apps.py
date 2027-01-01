@@ -296,7 +296,9 @@ COMPONENTS = {
          drop=["glxfetcherdialog.cpp"], extra=["toolchain/shims/glx_plain/glxfetcherdialog.cpp"]),   # a touch without ALFRED's environment
     "glxfullscreenview": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/viewframework/views/fullscreenview/group/glxfullscreenview.mmp",
                               # the plain picture view for the Classic renderer (no ALFRED server); same factory functions
-                              drop=["glxfullscreenview.cpp"], extra=["toolchain/shims/glx_plain/glxplainfullscreenview.cpp", "toolchain/shims/glx_plain/glxplainpicture.cpp"]),
+                              drop=["glxfullscreenview.cpp", "glxfullscreenviewimp.cpp"],
+                              # glxfullscreenviewimp.cpp: the picture stays loaded in the background (the list of open applications shows it)
+                              extra=["toolchain/shims/glx_plain/glxplainfullscreenview.cpp", "toolchain/shims/glx_plain/glxplainpicture.cpp", "toolchain/shims/glx_plain/glxfullscreenviewimp.cpp"]),
     "glxfullscreenviewplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/viewframework/plugins/fullscreenviewplugin/group/glxfullscreenviewplugin.mmp"),
     "glxfullscreenviewpluginbase": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/viewframework/plugins/fullscreenviewpluginbase/group/glxfullscreenviewpluginbase.mmp"),
     "glxgridview": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.photos/photosgallery/viewframework/views/gridview/group/glxgridview.mmp",
