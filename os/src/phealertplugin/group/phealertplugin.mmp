@@ -1,0 +1,47 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0
+
+// phealertplugin.mmp -- the Control Panel (GS) page "Emergency alerts": which official warnings of the network
+// are shown (the repository of src/phealert)
+#include <platform_paths.hrh>
+#include <data_caging_paths.hrh>
+
+CAPABILITY          CAP_ECOM_PLUGIN
+TARGET              phealertplugin.dll
+TARGETTYPE          PLUGIN
+UID                 0x10009D8D 0xE70157BE
+VENDORID            VID_DEFAULT
+
+SOURCEPATH          ../src
+SOURCE              phealertplugin.cpp
+SOURCE              phealertplugincontainer.cpp
+
+USERINCLUDE         ../inc
+USERINCLUDE         ../data
+APP_LAYER_SYSTEMINCLUDE
+
+START RESOURCE      ../data/E70157BE.rss
+TARGET              phealertplugin.rsc
+END
+
+START RESOURCE      ../data/phealertpluginrsc.rss
+HEADER
+TARGETPATH          RESOURCE_FILES_DIR
+LANGUAGE_IDS
+END
+
+LIBRARY   euser.lib
+LIBRARY   ecom.lib
+LIBRARY   efsrv.lib
+LIBRARY   avkon.lib
+LIBRARY   bafl.lib
+LIBRARY   cone.lib
+LIBRARY   eikcoctl.lib
+LIBRARY   eikcore.lib
+LIBRARY   egul.lib
+LIBRARY   eikdlg.lib            // CEikDialog (the received alerts)
+LIBRARY   commonengine.lib      // RConeResourceLoader
+LIBRARY   centralrepository.lib
+LIBRARY   gsframework.lib       // CGSBaseView / CGSBaseContainer
+LIBRARY   gslistbox.lib         // CGSListBoxItemTextArray
+LIBRARY   gsecomplugin.lib      // CGSPluginInterface

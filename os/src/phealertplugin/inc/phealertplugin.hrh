@@ -1,0 +1,22 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0
+
+// phealertplugin.hrh -- the list items (GS feature ids): the kinds that can be switched, in the order of KKeys (phealertplugin.cpp)
+#ifndef PHEALERTPLUGIN_HRH
+#define PHEALERTPLUGIN_HRH
+
+enum
+    {
+    EPhAlertExtremeItem = 0,
+    EPhAlertSevereItem,
+    EPhAlertChildItem,
+    EPhAlertSafetyItem,
+    EPhAlertTestItem,
+    EPhAlertLogItem,        // no switch: the last warnings, to be read again
+    EPhAlertItems
+    };
+
+// r_phealert_switch: off, on, and what stands there while no warning was received
+enum { EPhAlertNoneText = 2 };
+
+#endif

@@ -1,0 +1,28 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0
+
+// E70157BE.rss -- ECOM registration of the Emergency alerts Control Panel page
+#include <ecom/registryinfo.rh>
+
+RESOURCE REGISTRY_INFO theInfo
+    {
+    dll_uid     = 0xE70157BE;
+    interfaces  =
+        {
+        INTERFACE_INFO
+            {
+            interface_uid   = 0x10207236;   // the GS plug-in interface (CGSPluginInterface)
+            implementations =
+                {
+                IMPLEMENTATION_INFO
+                    {
+                    implementation_uid  = 0xE70157BF;
+                    version_no          = 1;
+                    display_name        = "Emergency alerts";
+                    default_data        = "0x10207237";   // parent: KGSGenPluginUid = the Device (General) folder
+                    opaque_data         = "62";           // order number: after the LED page
+                    }
+                };
+            }
+        };
+    }

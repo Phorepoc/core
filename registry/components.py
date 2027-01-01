@@ -1012,6 +1012,10 @@ COMPONENTS = {
     # (CHWRMLight, ECustomTarget1). Ends at once on a board without an LED (phhal.h EPhHalPowerLed)
     "pheled": dict(mmp=os.path.join(OS_ROOT, "src/pheled/pheled.mmp")),
     "pheledtest": dict(mmp=os.path.join(OS_ROOT, "src/pheled/tests/pheledtest.mmp"), test=True),   # a light, missed calls and the settings, by hand
+    # OURS: official warnings of the network (cell broadcast) over everything, with sound and vibration (src/phealert)
+    "phealert": dict(mmp=os.path.join(OS_ROOT, "src/phealert/phealert.mmp")),
+    # OURS: its Control Panel page (Device > "Emergency alerts")
+    "phealertplugin": dict(mmp=os.path.join(OS_ROOT, "src/phealertplugin/group/phealertplugin.mmp")),
     # OURS: its Control Panel page (Device > "Notification light"), not shown on a board without an LED
     "pheledplugin": dict(mmp=os.path.join(OS_ROOT, "src/pheledplugin/group/pheledplugin.mmp")),
     # key-sound anim plug-in deps: tactile click plug-in + HWRM light client (client side only)

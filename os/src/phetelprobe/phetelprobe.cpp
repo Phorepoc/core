@@ -363,6 +363,17 @@ TInt E32Main()
 			delete cleanup;
 			return KErrNone;
 			}
+		if (rest.Left(6).Compare(_L("alert ")) == 0)
+			{
+			// "stim alert 4371 text": the simulated network sends an official warning on this channel (cell broadcast)
+			RProperty::Define(KStimCat, 4, RProperty::EText, TSecurityPolicy(TSecurityPolicy::EAlwaysPass), TSecurityPolicy(TSecurityPolicy::EAlwaysPass));
+			RProperty::Set(KStimCat, 4, KNullDesC);
+			User::After(3000000);
+			const TInt r = RProperty::Set(KStimCat, 4, rest.Mid(6).Left(140));
+			RDebug::Printf("[phetelprobe] warning asked: %d", r);
+			delete cleanup;
+			return KErrNone;
+			}
 		if (rest.Left(3).Compare(_L("end")) == 0)
 			{
 			// "stim end 20": after 20 seconds the other side ends the call

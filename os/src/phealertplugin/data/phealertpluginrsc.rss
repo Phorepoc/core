@@ -1,0 +1,153 @@
+// Copyright The Phorepoc Authors
+// SPDX-License-Identifier: EPL-2.0
+
+// phealertpluginrsc.rss -- resources of the Emergency alerts Control Panel page
+
+NAME    PHAL // 4 letter ID
+
+#include <avkon.loc>
+#include <avkon.mbg>
+#include <avkon.rsg>
+#include <eikcore.rsg>
+#include <uikon.rh>
+#include <eikon.rh>
+#include <eikon.rsg>
+#include <avkon.rh>
+#include <avkon.hrh>
+#include <gscommon.rh>      // GS_FEATURE_ARRAY / GS_FEATURE
+
+#include "phealertplugin.hrh"
+#include <gscommon.hrh>     // EGSCmdAppChange, EGSListBoxItemTypeIsDynamic
+
+RESOURCE RSS_SIGNATURE
+    {
+    }
+
+RESOURCE TBUF r_phealert_view_caption
+    {
+    buf = "Emergency alerts";
+    }
+
+RESOURCE TITLE_PANE r_phealert_view_title
+    {
+    txt = "Emergency alerts";
+    }
+
+RESOURCE CBA r_phealert_softkeys_options_back__change
+    {
+    buttons =
+        {
+        CBA_BUTTON {id = EAknSoftkeyOptions; txt = text_softkey_option;},
+        CBA_BUTTON {id = EAknSoftkeyBack;    txt = text_softkey_back;},
+        CBA_BUTTON {id = EAknSoftkeyChange;  txt = "Change";}
+        };
+    }
+
+RESOURCE AVKON_VIEW r_phealert_view
+    {
+    menubar = r_phealert_menubar;
+    cba = r_phealert_softkeys_options_back__change;
+    }
+
+RESOURCE MENU_BAR r_phealert_menubar
+    {
+    titles =
+        {
+        MENU_TITLE { menu_pane = r_phealert_menu_exit; },
+        MENU_TITLE { menu_pane = r_phealert_menu_change; }
+        };
+    }
+
+RESOURCE MENU_PANE r_phealert_menu_exit
+    {
+    items =
+        {
+        MENU_ITEM { command = EAknCmdExit; txt = qtn_options_exit; }
+        };
+    }
+
+RESOURCE MENU_PANE r_phealert_menu_change
+    {
+    items =
+        {
+        MENU_ITEM { command = EGSCmdAppChange; txt = qtn_options_change; flags = EEikMenuItemAction; }
+        };
+    }
+
+// an item for each kind, in the order of phealertplugin.hrh; the value text is dynamic (set from the repository)
+RESOURCE GS_FEATURE_ARRAY r_phealert_lbx
+    {
+    items =
+        {
+        GS_FEATURE
+            {
+            txt = " \tExtreme threats\t\t";
+            item = EPhAlertExtremeItem;
+            type = EGSListBoxItemTypeIsDynamic;
+            },
+        GS_FEATURE
+            {
+            txt = " \tSevere threats\t\t";
+            item = EPhAlertSevereItem;
+            type = EGSListBoxItemTypeIsDynamic;
+            },
+        GS_FEATURE
+            {
+            txt = " \tMissing children\t\t";
+            item = EPhAlertChildItem;
+            type = EGSListBoxItemTypeIsDynamic;
+            },
+        GS_FEATURE
+            {
+            txt = " \tPublic safety\t\t";
+            item = EPhAlertSafetyItem;
+            type = EGSListBoxItemTypeIsDynamic;
+            },
+        GS_FEATURE
+            {
+            txt = " \tTests and exercises\t\t";
+            item = EPhAlertTestItem;
+            type = EGSListBoxItemTypeIsDynamic;
+            },
+        GS_FEATURE
+            {
+            txt = " \tReceived alerts\t\t";
+            item = EPhAlertLogItem;
+            type = EGSListBoxItemTypeIsDynamic;
+            }
+        };
+    }
+
+RESOURCE ARRAY r_phealert_switch
+    {
+    items =
+        {
+        LBUF { txt = "Off"; },
+        LBUF { txt = "On"; },
+        LBUF { txt = "None"; }
+        };
+    }
+
+// the last warnings, the newest first: a text that scrolls
+RESOURCE DIALOG r_phealert_log
+    {
+    flags = EGeneralQueryFlags;
+    buttons = R_AVKON_SOFTKEYS_OK_EMPTY;
+    items =
+        {
+        DLG_LINE
+            {
+            type = EAknCtPopupHeadingPane;
+            id = EAknMessageQueryHeaderId;
+            control = AVKON_HEADING { label = "Received alerts"; };
+            },
+        DLG_LINE
+            {
+            type = EAknCtMessageQuery;
+            id = EAknMessageQueryContentId;
+            control = AVKON_MESSAGE_QUERY { };
+            }
+        };
+    }
+
+// End of File
