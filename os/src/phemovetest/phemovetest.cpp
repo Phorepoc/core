@@ -268,10 +268,17 @@ static TInt TakeAll()
 	// and a few in it, for the workers' pages
 	for (TInt p = gFilled - 1, n = 0; r == KErrNone && p >= 0 && n < 4; --p)
 		{
+		TInt s = 0;
+		while (s < gSpares && gSpare[s] != p)
+			++s;
+		if (s < gSpares)
+			continue;						// stays free
 		const TInt before = FreeIn(ETrue);
 		Piece(p, EFalse);
 		if (FreeIn(ETrue) - before >= KPieces / 2)
 			++n;
+		else
+			Piece(p, ETrue);			// (a bank that stays empty is more than Arrange() can fill again)
 		}
 	return r;
 	}
