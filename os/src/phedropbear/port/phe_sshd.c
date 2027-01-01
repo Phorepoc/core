@@ -195,6 +195,38 @@ static void say(const char *what, int n)
 }
 
 // ---- keys
+// A public key is fields with their lengths in front, the first is the type: a key that lost a part on its way does not add up
+static int whole_key(const char *type, const char *text)
+{
+	static const char digits[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+	static unsigned char key[4096];
+	size_t n = 0, at = 0, fields = 0, len = strlen(text);
+	unsigned long bits = 0;
+	int have = 0;
+
+	if (!len || len % 4 || len / 4 * 3 > sizeof key)
+		return 0;
+	if (text[len - 1] == '=' && text[--len - 1] == '=')
+		len--;
+	while (len--) {
+		const char *d = strchr(digits, *text++);
+		if (!d || !*d)
+			return 0;
+		bits = (bits << 6 | (unsigned long)(d - digits)) & 0xffffff;
+		if ((have += 6) >= 8)
+			key[n++] = (unsigned char)(bits >> (have -= 8));
+	}
+	while (n - at >= 4) {
+		size_t part = (size_t)key[at] << 24 | key[at + 1] << 16 | key[at + 2] << 8 | key[at + 3];
+		at += 4;
+		if (part > n - at || (!fields && (part != strlen(type) || memcmp(key + at, type, part))))
+			return 0;
+		at += part;
+		fields++;
+	}
+	return at == n && fields >= (strcmp(type, "ssh-ed25519") ? 3 : 2);
+}
+
 static int add_key(int argc, char **argv)
 {
 	FILE *f;
@@ -207,6 +239,10 @@ static int add_key(int argc, char **argv)
 	if (argc < 4 || (strncmp(argv[2], "ssh-", 4) && strncmp(argv[2], "ecdsa-", 6) && strncmp(argv[2], "sk-", 3))) {
 		fputs("use: sshd add-key KEYTYPE KEY [COMMENT] (the line of an id_*.pub file)\n", stderr);
 		return 2;
+	}
+	if (!whole_key(argv[2], argv[3])) {
+		fputs("sshd: this is not a whole key\n", stderr);
+		return 1;
 	}
 	mkdir(HOME_DIR, 0700);
 	if (!(f = fopen(KEY_FILE, "a"))) {
