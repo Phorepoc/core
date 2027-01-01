@@ -1836,8 +1836,8 @@ COMPONENTS = {
         ("wlmserverexe", "wlanengine/wlan_symbian/wlanengine_symbian_3.1/group/wlmserverexe.mmp", {}),
         ("wlmserver", "wlanengine/wlan_symbian/wlanengine_symbian_3.1/group/wlmserver.mmp", {}),
         ("wlmserversrv", "wlanengine/wlan_symbian/wlanengine_symbian_3.1/group/wlmserversrv.mmp",
-         {"defs": ["_DEBUG"], "drop": ["core_operation_get_available_iaps.cpp"],
-          "extra": ["toolchain/shims/wlan_offer/core_operation_get_available_iaps.cpp"]}),   # _DEBUG = the engine's DEBUG() RDebug traces (am_debug.h) while the stack is brought up
+         {"defs": ["_DEBUG"], "drop": ["core_operation_get_available_iaps.cpp", "core_operation_roam.cpp"],
+          "extra": ["toolchain/shims/wlan_offer/core_operation_get_available_iaps.cpp", "toolchain/shims/wlan_reason/core_operation_roam.cpp"]}),   # _DEBUG = the engine's DEBUG() RDebug traces (am_debug.h) while the stack is brought up
         ("wlanscanlist", "wlanengine/wlan_symbian/wlanengine_symbian_3.1/group/wlanscanlist.mmp", {}),
         ("wlmplatform", "wlanengine/wlan_symbian/wlanengine_symbian_3.1/group/wlmplatform.mmp", {}),
         ("wlandevicesettings", "wlanengine/wlan_symbian/wlanengine_symbian_3.1/group/wlandevicesettings.mmp", {}),
