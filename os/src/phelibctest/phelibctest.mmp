@@ -12,5 +12,5 @@ OS_LAYER_LIBC_SYSTEMINCLUDE
 SOURCEPATH		.
 SOURCE			phelibctest.cpp
 STATICLIBRARY	libcrt0.lib
-LIBRARY			libc.lib libpthread.lib euser.lib
+LIBRARY			libc.lib libm.lib libpthread.lib euser.lib
 SMPSAFE

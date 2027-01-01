@@ -12,6 +12,8 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <netdb.h>
+#include <limits.h>
+#include <math.h>
 #include <netinet/in.h>
 #include <pthread.h>
 #include <signal.h>
@@ -31,6 +33,7 @@
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
+#include <wchar.h>
 
 static int gFail;
 #define SAY(ok, ...) do { const bool good = (ok); if (!good) gFail++; RDebug::Printf(good ? "PH: [libctest] ok" : "PH: [libctest] FAULT"); \
@@ -727,6 +730,42 @@ static void Services()
 // Signals: a program and itself, a handler and the mask, an alarm, a child that a signal ends
 static volatile int gGot, gTimes;
 
+// numbers of the type long: as wide as the type is, in the header and in the library
+static void Longs()
+	{
+	char a[32], b[32];
+	#define HEX(v, to) (snprintf(to, sizeof to, "%llx", (unsigned long long)(v)), to)		// (RDebug::Printf knows no long)
+	const int bits = sizeof(long) * 8;
+	const unsigned long all = ~0ul;
+	SAY(LONG_MAX == (long)(all >> 1) && ULONG_MAX == all && LONG_MIN == -(long)(all >> 1) - 1, "LONG_MAX has %d bits of %d", 64 - __builtin_clzll(LONG_MAX), bits - 1);
+	SAY((unsigned long long)SSIZE_MAX == all >> 1 && (unsigned long long)SIZE_T_MAX == all, "SSIZE_MAX and SIZE_T_MAX: %s, %s", HEX(SSIZE_MAX, a), HEX(SIZE_T_MAX, b));
+	const long long five = 5000000000ll;
+	const bool wide = bits == 64;
+	errno = 0;
+	long l = strtol("5000000000", NULL, 10);
+	SAY(wide ? l == (long)five && !errno : l == LONG_MAX && errno == ERANGE, "strtol(5000000000): %s, errno %d", HEX(l, a), errno);
+	errno = 0;
+	l = strtol("-5000000000", NULL, 10);
+	SAY(wide ? l == (long)-five && !errno : l == LONG_MIN && errno == ERANGE, "strtol(-5000000000): %s, errno %d", HEX(l, a), errno);
+	errno = 0;
+	const unsigned long u = strtoul("fedcba9876543210", NULL, 16);
+	SAY(wide ? u == (unsigned long)0xfedcba9876543210ull && !errno : u == ULONG_MAX && errno == ERANGE, "strtoul(fedcba9876543210): %s, errno %d", HEX(u, a), errno);
+	errno = 0;
+	strtol("99999999999999999999", NULL, 10);
+	SAY(errno == ERANGE, "strtol of too large a number: errno %d", errno);
+	if (wide)
+		{
+		SAY(lround(5e9) == (long)five, "lround(5e9): %s", HEX(lround(5e9), a));
+		wchar_t* end = NULL;
+		SAY(wcstol(L"5000000000", &end, 10) == (long)five, "wcstol(5000000000): %s", HEX(wcstol(L"5000000000", &end, 10), a));
+		}
+	errno = 0;
+	void* const none = calloc(all / 2 + 2, 2);		// the product does not fit into a size_t
+	SAY(!none, "calloc of too many bytes is refused: %d, errno %d", none == NULL, errno);
+	free(none);
+	#undef HEX
+	}
+
 static void Got(int aSignal)
 	{
 	gGot = aSignal;
@@ -826,6 +865,12 @@ static void Signals()
 
 int main(int aCount, char** aArgs)
 	{
+	if (aCount > 1 && strcmp(aArgs[1], "longs") == 0)
+		{
+		Longs();
+		RDebug::Printf(gFail ? "PH: [libctest] longs: %d FAULTS" : "PH: [libctest] longs: PASS", gFail);
+		return gFail;
+		}
 	if (aCount > 1 && strcmp(aArgs[1], "signals") == 0)		// needs no network
 		{
 		Signals();
@@ -834,6 +879,7 @@ int main(int aCount, char** aArgs)
 		return gFail;
 		}
 	Clocks();
+	Longs();
 	Once();
 	Stack();
 	LongPaths();
