@@ -8,6 +8,10 @@
 #undef signal
 #undef select
 #undef getgroups
+#undef sigaction		// phe_sshd.h
+#undef dup2
+#undef pipe
+#undef execv
 #undef vfork		// phe_scp.h
 #undef close
 #undef read

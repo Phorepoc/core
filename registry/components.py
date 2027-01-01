@@ -2088,6 +2088,10 @@ COMPONENTS = {
     "phedropbear_scp": dict(mmp=os.path.join(OS_ROOT, "src/phedropbear/scp.mmp"), rom="scp.exe", defs=["__SOFTFP="], cdriver=True,
                             flags=["-U__linux__", "-include",
                                    os.path.join(OS_ROOT, "src/phedropbear/port/phe_scp.h")]),
+    # the server side: one process per connection, key logins only; off until something starts it (phesvc on an image without a screen)
+    "phedropbear_sshd": dict(mmp=os.path.join(OS_ROOT, "src/phedropbear/sshd.mmp"), rom="sshd.exe", defs=["__SOFTFP="], cdriver=True, package_only=True,
+                             flags=["-U__linux__", "-include",
+                                    os.path.join(OS_ROOT, "src/phedropbear/port/phe_sshd.h")]),
     "pheproc_ssmreset": dict(mmp=os.path.join(OS_ROOT, "src/pheproc/phessmreset.mmp"), rom="phessmreset.exe"),   # reboot's starter call (not on golden: no SSM)
     # sbase (suckless, MIT) for zsh: ls, cat, grep ... one exe per tool (os/src/phesbase/README.md); the shared code +
     # the POSIX 2008 shim (port/phe_sbase.h, force-included: sbase/ stays upstream) = phesbase.lib

@@ -13,7 +13,9 @@
 #define DISABLE_UTMPX 1
 #define DISABLE_WTMP 1
 #define DISABLE_WTMPX 1
+#ifndef PHE_SSHD	/* phe_sshd.h: the debug log */
 #define DISABLE_SYSLOG 1
+#endif
 #define DISABLE_PUTUTLINE 1
 #define DISABLE_PUTUTXLINE 1
 #define HAVE_INTTYPES_H 1

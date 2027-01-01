@@ -11,6 +11,9 @@ cli-channel cli-authinteract cli-agentfwd cli-readconf"
 CLISVR="common-session packet common-algo common-kex common-channel common-chansession termcodes loginrec tcp-accept
 listener process-packet dh_groups common-runopts circbuffer list netio chachapoly gcm kex-x25519 kex-dh kex-ecdh
 kex-pqhybrid mlkem768"
+# dropbear Makefile.in _SVROBJS; svr-chansession.c comes through port/phe_chansession.c, the terminals of sshpty.c are port/phe_sshpty.cpp
+SVR="svr-kex svr-auth svr-authpasswd svr-authpubkey svr-authpubkeyoptions svr-session svr-service svr-runopts svr-agentfwd svr-main
+svr-x11fwd svr-tcpfwd svr-streamfwd svr-forward svr-authpam"
 T="			"
 # default_options_guard.h = default_options.h with each #define wrapped in #ifndef (dropbear's ifndef_wrapper.sh)
 { echo "/* written by gen_mmp.sh from dropbear's default_options.h (MIT, copyright Matt Johnston: dropbear/LICENSE) */"; sed 's/^\( *#define \([^ ][^ ]*\) .*\)/#ifndef \2\
@@ -101,3 +104,30 @@ OS_LAYER_LIBC_SYSTEMINCLUDE"
   echo ""
   echo "SMPSAFE"
 } > scp.mmp
+# the server
+{
+  hdr "sshd.mmp -- written by gen_mmp.sh: the dropbear server (MIT, ./dropbear, unmodified) as sshd.exe."
+  echo "TARGET${T}sshd.exe"
+  echo "TARGETTYPE${T}exe"
+  echo "UID${T}0x1000007a 0xE7017131"
+  echo "CAPABILITY${T}NetworkServices LocalServices ReadUserData WriteUserData UserEnvironment PowerMgmt SwEvent"
+  echo "VENDORID${T}0"
+  echo "EPOCHEAPSIZE${T}0x10000 0x1000000"
+  echo "EPOCSTACKSIZE${T}0x14000"
+  echo ""; echo "$SYS"; echo "$INC ../phetermios"
+  echo "MACRO${T}LOCALOPTIONS_H_EXISTS DROPBEAR_CLIENT=0 DROPBEAR_SERVER=1 PHE_SSHD main=phe_session_main"
+  echo ""
+  echo "SOURCEPATH${T}port"
+  echo "SOURCE${T}phe_dropbear.c phe_sshd.c phe_sshpty.cpp phe_chansession.c"
+  echo "SOURCEPATH${T}dropbear/src"
+  for f in $COMMON $SVR $CLISVR; do echo "SOURCE${T}$f.c"; done
+  echo "SOURCEPATH${T}../phezsh/port"
+  echo "SOURCE${T}phe_spawn.c phe_script.c phe_paths.c phe_tty.cpp phe_debug.cpp"
+  echo "SOURCEPATH${T}../phetty"
+  echo "SOURCE${T}pheclient.cpp"
+  echo ""
+  echo "STATICLIBRARY${T}phedbpq.lib phedbtc.lib phedbtm.lib phetermios.lib libcrt0.lib"
+  echo "LIBRARY${T}libc.lib euser.lib"
+  echo ""
+  echo "SMPSAFE"
+} > sshd.mmp
