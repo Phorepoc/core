@@ -1748,6 +1748,10 @@ COMPONENTS = {
     "searchserver": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.organizer/searchfw/coresearchfw/group/searchserver.mmp"),
     "notessearchplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.organizer/searchfw/plugins/notessearchplugin/group/notessearchplugin.mmp"),
     "filessearchplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.organizer/searchfw/plugins/filesplugin/group/filesplugin.mmp"),
+    "contactssearchplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.organizer/searchfw/plugins/contactsplugin/group/contactsplugin.mmp"),
+    "calendarsearchplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.organizer/searchfw/plugins/calendarplugin/group/calendarsearchplugin.mmp"),
+    "messagessearchplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.organizer/searchfw/plugins/messagingplugin/group/messagessearchplugin.mmp"),
+    "multimediasearchplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.organizer/searchfw/plugins/multimediaplugin/group/multimediasearchplugin.mmp"),
     "srchuiresviewplugin": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.organizer/searchui/searchapp/plugins/resultviewerplugin/group/srchuiresviewplugin.mmp"),
     # About (version + legal texts)
     # registered for their resources first (clock.rsg / FileManager.rsg / srchuiindevice.rsg are
