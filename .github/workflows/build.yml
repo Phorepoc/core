@@ -31,8 +31,7 @@ jobs:
       contents: read
       packages: write
 
-  # the 64-bit (LP64) architectures, being brought up: core-arm64 and core-x64 are published even when components fail
-  # (allow_failures; a job that calls a workflow cannot carry continue-on-error), so the 32-bit layers stay the verdict
+  # the 64-bit (LP64) architectures: as strict as the 32-bit ones, a component that fails ends the build and no layer is published
   layer64:
     strategy:
       fail-fast: false
@@ -43,7 +42,6 @@ jobs:
       arch: ${{ matrix.arch }}
       images: false
       publish_layer: true
-      allow_failures: true
     permissions:
       contents: read
       packages: write
