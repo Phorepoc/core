@@ -233,7 +233,7 @@ void CSockDescBase::RecvOnce(TDes8& aDesc, TSockAddr& from, int flags, TRequestS
 	len = aDesc.Length();
 	if (tempStatus.Int() != KErrNone)
 		{
-		if (tempStatus.Int() == KErrEof || tempStatus.Int() == KErrDisconnected)
+		if (tempStatus.Int() == KErrEof || (iStyle == SOCK_STREAM && len() > 0))		// (a reset is no end: read() and recv() say ECONNRESET, after what came before it)
 			Complete(aStatus, len());
 		else
 			Complete(aStatus, tempStatus.Int());
@@ -635,7 +635,8 @@ void CSockDescBase::Shutdown(TUint aHow,TRequestStatus& aStatus)
 			how = RSocket::EStopOutput;
 			break;
 		case SHUT_RDWR:
-			how = RSocket::EImmediate;
+			// what was sent before still goes out (EImmediate resets the connection and throws it away)
+			how = iStyle == SOCK_STREAM ? RSocket::ENormal : RSocket::EImmediate;
 			break;
 		default:
 			Complete(aStatus,KErrArgument); // Invalid argument
