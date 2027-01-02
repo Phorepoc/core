@@ -1154,9 +1154,20 @@ void CProviderTCP6::Expire()
 		}
 	}
 
+// PHOREPOC: data the program has been told of (or will be) and has not read
+#define PH_UNREAD (iSockFlags.iNotify && !iSockInQ.IsEmpty() && ((TInt)iPending > 0 || iNewData))
+
 void CProviderTCP6::Shutdown(TCloseType aOption)
 	{
 	LOG(Log::Printf(_L("Shutdown\ttcp SAP[%u] TCloseType=%d"), (TInt)this, aOption));
+
+	// PHOREPOC: the connection is gone, its last data is still being read: only the sending side ends here
+	if (aOption == EStopOutput && InState(ETcpClosed) && PH_UNREAD)
+		{
+		iSockFlags.iSendClose = ETrue;
+		Error(KErrNone, MSocketNotify::EErrorClose);
+		return;
+		}
 
 	switch(aOption)
 		{
@@ -1317,6 +1328,10 @@ TInt CProviderTCP6::Send(TDualBufPtr& aBuf, TInt aLength, TUint aOptions)
 	{
 	LOG(Log::Printf(_L("Write\ttcp SAP[%u] len=%d, options=%d"), (TInt)this, aLength, aOptions));
 	ASSERT(aLength > 0);
+
+	// PHOREPOC: the peer has reset the connection, the program still reads what came before
+	if (InState(ETcpClosed))
+		return KErrDisconnected;
 
 	//
 	// Limit queue size to maximum socket buffer size rounded down to nearest multiple segment.
@@ -1554,6 +1569,10 @@ TInt CProviderTCP6::Recv(TDualBufPtr& aBuf, TInt aLength, TUint aOptions)
 	//
 	if (iNewData)
 		iRecvQ.Wake();
+
+	// PHOREPOC: the last data of a connection that is gone has been read: RetransmitTimeout() reports the end
+	if (InState(ETcpClosed) && !PH_UNREAD)
+		iRetransTimer->Restart(1);
 
 	LOG(Log::Printf(_L("GetData\ttcp SAP[%u] returns %d bytes, %d bytes pending"), (TInt)this, aLength, iPending));
 	return aLength;
@@ -2378,6 +2397,18 @@ void CProviderTCP6::SendSegments(TBool aNagleOverride)
 void CProviderTCP6::RetransmitTimeout()
 	{
 	LOG(Log::Printf(_L("\ttcp SAP[%u] RetransmitTimeout(): backoff=%d"), (TInt)this, iBackoff));
+
+	// PHOREPOC: see ProcessSegments(), "Time to die"
+	if (InState(ETcpClosed))
+		{
+		if (PH_UNREAD)
+			return;
+		if (!iFlags.iCloseNotified)
+			Error(KErrDisconnected);
+		Close();
+		Expire();
+		return;
+		}
 
 	TUint maxRetries = InState(ETcpSynSent|ETcpSynReceived)
 		? Protocol()->SynRetries() : Protocol()->Retries2();
@@ -3408,7 +3439,8 @@ void CProviderTCP6::ProcessSegments()
 
 			// Stop processing and enter CLOSED state
 			LOG(Log::Printf(_L("\ttcp SAP[%u] ProcessSegments(): RST packet"), (TInt)this));
-			Error(KErrDisconnected);
+			if (!PH_UNREAD)
+				Error(KErrDisconnected);
 			EnterState(ETcpClosed);
 			goto wrapup;
 			}
@@ -4333,7 +4365,18 @@ void CProviderTCP6::ProcessSegments()
 		//
 		// Time to die.
 		//
-		if (InState(ETcpClosed) && iRecvQ.IsEmpty())
+		// PHOREPOC: Close() empties the receive queue. What has arrived before the end, and the program has not read yet, was lost
+		// with it: a server that closes with something unread itself sends a reset right behind its answer. So the connection is
+		// dead for the network here, and stays until Recv() has handed out the rest.
+		//
+		if (InState(ETcpClosed) && iRecvQ.IsEmpty() && PH_UNREAD && !FatalState())
+			{
+			Stop();
+			iSockOutQ.Free();
+			iSockOutQLen = 0;
+			iFragQ.Free();
+			}
+		else if (InState(ETcpClosed) && iRecvQ.IsEmpty())
 			{
 			packet.Free();
 			Close();
@@ -4433,7 +4476,7 @@ void CProviderTCP6::ProcessSegments()
 			}
 		}
 
-	if (iLastAck < iRCV.NXT)
+	if (iLastAck < iRCV.NXT && !InState(ETcpClosed))
 		{
 		//
 		// We are required to send an ACK for at least every two full sized
