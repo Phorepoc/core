@@ -3186,7 +3186,12 @@ COMPONENTS = {
     # `cacheEntry` in the removable-media GetEntryL (for aEntry)
     "msgs": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.messagingmw/messagingfw/msgsrvnstore/server/group/MSGS.mmp",
                  flags=["-include", os.path.join(OS_ROOT, "toolchain/shims/msgs_gcc/msvmessagedbadapter.h")],
-                 drop=["msvdbadapter.cpp"], extra=["toolchain/shims/msgs_gcc/msvdbadapter.cpp"]),   # <- mce.mmp; ALSO: oss.FCL.sf.mw.messagingmw/messagingfw/msgsrvnstore/server/group/MSGS.mmp
+                 # MSVIPC.CPP: entries, filters and queries between a program and the server, without pointers of the sender
+                 drop=["msvdbadapter.cpp", "MSVIPC.CPP"], extra=["toolchain/shims/msgs_gcc/msvdbadapter.cpp", "toolchain/shims/msgs_ipc/MSVIPC.CPP"]),
+    # the library of 32-bit programs on a 64-bit system: the layout of the 64-bit message server
+    "msgs_sop64": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.messagingmw/messagingfw/msgsrvnstore/server/group/MSGS.mmp", arm_only=True, arm32_only=True,
+                       defs=["__SOP64_LP64_SHARED__"], flags=["-include", os.path.join(OS_ROOT, "toolchain/shims/msgs_gcc/msvmessagedbadapter.h")],
+                       drop=["msvdbadapter.cpp", "MSVIPC.CPP"], extra=["toolchain/shims/msgs_gcc/msvdbadapter.cpp", "toolchain/shims/msgs_ipc/MSVIPC.CPP"]),
     "mtur": dict(mmp="../symbian-rcl3/oss.FCL.sf.mw.messagingmw/messagingfw/msgsrvnstore/mtmbase/group/MTUR.mmp"),   # <- mce.mmp; ALSO: oss.FCL.sf.mw.messagingmw/messagingfw/msgsrvnstore/mtmbase/group/MTUR.mmp
     "muiu": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/messagingappbase/msgavkon/muiu_domain/group/muiu_domain.mmp"),   # <- mce.mmp; ALSO: oss.FCL.sf.app.messaging/messagingappbase/msgavkon/muiu_domain/group/muiu_domain.mmp
     "muiu_internal": dict(mmp="../symbian-rcl3/oss.FCL.sf.app.messaging/messagingappbase/msgavkon/muiu_internal/group/muiu_internal.mmp"),   # <- muiu; ALSO: oss.FCL.sf.app.messaging/messagingappbase/msgavkon/muiu_internal/group/muiu_internal.mmp
