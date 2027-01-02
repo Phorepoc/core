@@ -2826,6 +2826,21 @@ void CAlfBridge::DoDispatchL(TInt aStatus)
                 }
             case KPhAlfPlaceGroup:
                 {
+                CHuiControlGroup* const placed = FindControlGroup( data.iInt1 );
+                TInt effect = KErrNotFound;
+                if ( data.iPtr && placed && iFSFxData && iFSFxData->iAction != AknTransEffect::EApplicationExit
+                    && iFSFxData->State() == EFinalEffectActive && !iEffectEndTimer->IsActive()
+                    && HasActiveEffect( &placed->Control(0).Visual(0), effect ) && iEffectCleanupStack[effect].iHandle == iFSFxData->iHandle )
+                    {
+                    // the effect had begun before its group got a place: it ends here, as in HandleGfxEventL (EEndFullscreen)
+                    CHuiVisual& moved = placed->Control(0).Visual(0);
+                    CleanFxVisual( NULL, iFSFxData->iHandle );
+                    moved.iOpacity.Set( 1.0f );
+                    moved.SetEffect( NULL );
+                    delete iFSFXDataPart2;
+                    iFSFXDataPart2 = NULL;
+                    AlfGfxEffectEndCallBack( iFSFxData->iHandle );
+                    }
                 PhPlaceControlGroup( FindControlGroup( data.iInt1 ), data.iInt1, data.iInt2, (TUint32)(TUintPtr)data.iPtr );
                 iAlfScreens[0]->SetVisualTreeVisibilityChanged( ETrue );
                 iAlfScreens[0]->iDisplay->SetDirty();
