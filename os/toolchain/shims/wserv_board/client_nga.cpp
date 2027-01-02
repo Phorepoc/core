@@ -1982,7 +1982,8 @@ static TBool PhGroupShows(const CWsWindowBase* aWin)
 			const CWsClientWindow* const win = static_cast<const CWsClientWindow*>(aWin);
 			if (!win->IsVisible())
 				continue;
-			if (!win->VisibleRegion().IsEmpty())
+			// (as the walk over the tree decides what it draws: a window that is set up and has not drawn yet lets what is below through)
+			if (!win->VisibleRegion().IsEmpty() && (win->ReadyToDraw() || win->HasElement() || win->HasAnimation() || win->HasSprite()))
 				return ETrue;
 			}
 		if (PhGroupShows(aWin->BaseChild()))
