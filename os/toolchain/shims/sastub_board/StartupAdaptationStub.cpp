@@ -48,6 +48,87 @@ static void BoardPowerDown( TPowerState aState )
         }
     }
 
+// PHOREPOC: between the stub and its observer. A SIM event waits until SSM's security check has set the SIM status for the first
+// time; everything else goes straight through. A modem that is ready before that had its event delivered the moment SSM's SIM
+// observer was loaded: the observer (in the utility server) asks SSM for the new status and waits, while SSM, in its next command,
+// waits for the utility server to load the security observer. Neither came back, and the phone stayed in the state "security
+// check". The status could not have changed anyway: its policy allows no step from "uninitialised" to "usable". A later event
+// replaces one that still waits: only the newest state counts.
+NONSHARABLE_CLASS( CSimEventHold ) : public CActive, public MStartupAdaptationObserver
+    {
+    public:
+        static CSimEventHold* NewL( MStartupAdaptationObserver& aObserver )
+            {
+            CSimEventHold* self = new( ELeave ) CSimEventHold( aObserver );
+            CleanupStack::PushL( self );
+            User::LeaveIfError( self->iSimStatus.Attach( TUid::Uid( KStartupCategory ), KSimStatusKey ) );
+            CleanupStack::Pop( self );
+            return self;
+            }
+        ~CSimEventHold()
+            {
+            Cancel();
+            iSimStatus.Close();
+            }
+        void ResponseL( const TCommand aCommandId, TDesC8& aData )
+            {
+            iObserver.ResponseL( aCommandId, aData );
+            }
+        void EventL( const TEvent aEventId, TDesC8& aData )
+            {
+            if ( aEventId != ESimEvent )
+                {
+                iObserver.EventL( aEventId, aData );
+                return;
+                }
+            iEvent.Copy( aData );
+            iWaiting = ETrue;
+            if ( !IsActive() )
+                LookL();
+            }
+    private:
+        CSimEventHold( MStartupAdaptationObserver& aObserver )
+          : CActive( EPriorityStandard ), iObserver( aObserver )
+            {
+            CActiveScheduler::Add( this );
+            }
+        void LookL()
+            {
+            iSimStatus.Subscribe( iStatus );        // first the subscription, then the look: no change is missed
+            SetActive();
+            TInt now = KSimStatusUninitialised;
+            if ( iSimStatus.Get( now ) != KErrNone || now == KSimStatusUninitialised )
+                {
+                RDebug::Printf( "[sastub] SIM event waits for the security check" );
+                return;
+                }
+            Cancel();
+            iWaiting = EFalse;
+            RDebug::Printf( "[sastub] SIM event delivered (SIM status %d)", now );
+            iObserver.EventL( ESimEvent, iEvent );
+            }
+        void RunL()
+            {
+            if ( iWaiting )
+                LookL();
+            }
+        TInt RunError( TInt aError )
+            {
+            RDebug::Printf( "[sastub] SIM event: the observer left with %d", aError );
+            return KErrNone;
+            }
+        void DoCancel()
+            {
+            iSimStatus.Cancel();
+            }
+    private:
+        enum { KStartupCategory = 0x101F8766, KSimStatusKey = 0x31, KSimStatusUninitialised = 100 };   // KPSUidStartup, KPSSimStatus
+        MStartupAdaptationObserver& iObserver;
+        RProperty iSimStatus;
+        TBuf8<sizeof( TSimEventType )> iEvent;
+        TBool iWaiting;
+    };
+
 // ============================ MEMBER FUNCTIONS ===============================
 
 // -----------------------------------------------------------------------------
@@ -59,9 +140,13 @@ CStartupAdaptationStub* CStartupAdaptationStub::NewL( TAny* aConstructionParamet
     {
     RDEBUG( _L( "CStartupAdaptationStub::NewL." ) );
 
-    CStartupAdaptationStub* self =
-        new( ELeave ) CStartupAdaptationStub(
-            static_cast<MStartupAdaptationObserver*>( aConstructionParameters ) );
+    CSimEventHold* const hold = CSimEventHold::NewL( *static_cast<MStartupAdaptationObserver*>( aConstructionParameters ) );
+    CStartupAdaptationStub* self = new CStartupAdaptationStub( hold );
+    if ( !self )
+        {
+        delete hold;
+        User::LeaveNoMemory();
+        }
 
     CleanupStack::PushL( self );
     self->ConstructL();
@@ -81,6 +166,7 @@ CStartupAdaptationStub::~CStartupAdaptationStub()
     delete iEventListener;
     delete iModel;
     delete iEngine;
+    delete static_cast<CSimEventHold*>( iObserver );       // (made by NewL)
 
     RDEBUG( _L( "CStartupAdaptationStub::~CStartupAdaptationStub finished." ) );
     }
