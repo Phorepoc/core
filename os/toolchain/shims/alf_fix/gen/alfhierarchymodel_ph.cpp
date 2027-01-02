@@ -710,6 +710,8 @@ void CAlfHierarchyModel::BridgerCallback( TInt aOp, TInt aInt )
         }
     }
 
+static TBool PhTakeOffGroupPlace( CAlfNode* aNode, TRect& aRect );      // OURS, below
+
 // ---------------------------------------------------------------------------
 // DoNodeCreatedL
 // ---------------------------------------------------------------------------
@@ -767,6 +769,16 @@ void CAlfHierarchyModel::DoNodeCreatedL()
             {
             __ALFLOGSTRING1("CAlfHierarchyModel::DoNodeCreatedL, unknown node type: %i", nodeType);
             break;
+            }
+        }
+    // OURS: made in a group that a window manager has placed
+    if ( node && nodeType == MWsWindowTreeNode::EWinTreeNodeClient )
+        {
+        CAlfNodeVisual* const window = (CAlfNodeVisual*)node;
+        TRect rect( window->iOrigin, window->iSize );
+        if ( PhTakeOffGroupPlace( node, rect ) )
+            {
+            window->SetExtent( rect );
             }
         }
     // Note to Debuggers
@@ -895,6 +907,26 @@ static void PhSetGroupOriginL(TUint32 aNode, const TRect& aRect)
     gPhGroupOrigins->AppendL(o);
     }
 
+// from the place on the display to the place in the group. EFalse: the group has no place of its own
+static TBool PhTakeOffGroupPlace( CAlfNode* aNode, TRect& aRect )
+    {
+    if ( !gPhGroupOrigins || !gPhGroupOrigins->Count() )
+        {
+        return EFalse;
+        }
+    while ( aNode && aNode->Type() != MWsWindowTreeNode::EWinTreeNodeGroup )
+        {
+        aNode = aNode->iParent;
+        }
+    const TInt place = aNode ? PhFindGroupOrigin( aNode->iId ) : KErrNotFound;
+    if ( place < 0 )
+        {
+        return EFalse;
+        }
+    aRect.Move( -(*gPhGroupOrigins)[place].iPos );
+    return ETrue;
+    }
+
 void CAlfHierarchyModel::DoNodeExtentChangedL()
     {
     TRect rect;
@@ -917,19 +949,7 @@ void CAlfHierarchyModel::DoNodeExtentChangedL()
        }
     else if ( node )
        {
-       if ( gPhGroupOrigins && gPhGroupOrigins->Count() )
-           {
-           CAlfNode* group = node;
-           while ( group && group->Type() != MWsWindowTreeNode::EWinTreeNodeGroup )
-               {
-               group = group->iParent;
-               }
-           const TInt place = group ? PhFindGroupOrigin( group->iId ) : KErrNotFound;
-           if ( place >= 0 )
-               {
-               rect.Move( -(*gPhGroupOrigins)[place].iPos );
-               }
-           }
+       PhTakeOffGroupPlace( node, rect );
        node->SetExtent( rect );
        }
     else
