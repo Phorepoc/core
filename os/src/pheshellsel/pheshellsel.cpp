@@ -75,6 +75,40 @@ static void WaitForInstaller()
 	swi.Close();
 	}
 
+// A 64-bit image that runs 32-bit programs installs their libraries at the start (phesop64inst). A shell that is such a
+// program must not start with the libraries of the image before, so this runs it and waits, at most 3 minutes; the run that
+// SSM starts later finds nothing left to do.
+static void Wait32BitLibraries()
+	{
+	RProcess p;
+	if (p.Create(_L("z:\\sys\\bin\\phesop64inst.exe"), KNullDesC) != KErrNone)
+		return;		// not in this image
+	TRequestStatus st, ts;
+	p.Logon(st);
+	p.Resume();
+	RTimer timer;
+	if (timer.CreateLocal() == KErrNone)
+		{
+		timer.After(ts, 180 * 1000000);
+		User::WaitForRequest(st, ts);
+		if (ts == KRequestPending)
+			{
+			timer.Cancel();
+			User::WaitForRequest(ts);
+			}
+		else if (st == KRequestPending)
+			{
+			p.LogonCancel(st);
+			User::WaitForRequest(st);
+			RDebug::Printf("PH: [shellsel] the 32-bit libraries are not ready yet");
+			}
+		timer.Close();
+		}
+	else
+		User::WaitForRequest(st);
+	p.Close();
+	}
+
 _LIT(KAiLaunch, "z:\\sys\\bin\\ailaunch.exe");
 _LIT(KMatrixMenu, "z:\\sys\\bin\\matrixmenu.exe");
 
@@ -447,6 +481,7 @@ static TInt RunShellL()
 		{
 		// the safety rules, for a shell other than S^3 (index 0)
 		WaitForInstaller();
+		Wait32BitLibraries();
 		TInt tries = 0;
 		if (repo) repo->Get(KPheDevKeyShellTries, tries);
 		if (MenuKeyHeld())
