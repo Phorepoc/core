@@ -11,8 +11,9 @@
 //   z:\sop64\*.exe                         ->  c:\sys\bin
 //   z:\sop64\resource\...                  ->  c:\resource\...
 // Every file of an image carries the same time, so size and time do not tell a library of this image from one of the image
-// before. The image itself is known by its header (time, checksum, size), kept in the private folder once a run has ended
-// without an error: in the first run of another image the contents are compared as well.
+// before. The image therefore carries a mark of its whole 32-bit payload (tools/p64rom.py: SHA-256 over names and contents),
+// copied to the private folder on C: once a run has ended without an error: when the marks differ, or the image has none, the
+// contents are compared as well.
 //
 // pheshellsel runs this, too, and waits for it before it starts a shell that may be a 32-bit program: one that starts
 // earlier gets libraries of the image before. Two runs at the same time take turns.
@@ -20,35 +21,30 @@
 #include <e32base.h>
 #include <e32debug.h>
 #include <f32file.h>
-#include <e32rom.h>
-#include <e32svr.h>
 
 _LIT(KRoot, "z:\\sop64\\");
 
 static TInt gCopied, gSame, gErrors;
 
 _LIT(KTurn, "phesop64inst");
-_LIT(KImageFile, "image.id");
+_LIT(KMarkFile, "payload.id");
+const TInt KMarkLength = 32;
+typedef TBuf8<KMarkLength> TMark;
 const TInt KBlock = 0x10000;
 
-struct TImageId
-	{
-	TInt64 iTime;
-	TUint32 iSum;
-	TUint32 iSize;
-	};
-
-static TUint8* gBlockA;		// both 0 when the image is the one of the last run
+static TUint8* gBlockA;		// both 0 when the payload is the one of the last run
 static TUint8* gBlockB;
 
-static TImageId ThisImage()
+// empty when there is none
+static void ReadMark(RFs& aFs, const TDesC& aFile, TMark& aMark)
 	{
-	const TRomHeader* const h = reinterpret_cast<const TRomHeader*>(UserSvr::RomHeaderAddress());
-	TImageId id;
-	id.iTime = h->iTime;
-	id.iSum = h->iCheckSum;
-	id.iSize = h->iRomSize;
-	return id;
+	aMark.Zero();
+	RFile f;
+	if (f.Open(aFs, aFile, EFileRead | EFileShareReadersOnly) != KErrNone)
+		return;
+	if (f.Read(aMark) != KErrNone || aMark.Length() != KMarkLength)
+		aMark.Zero();
+	f.Close();
 	}
 
 // an error counts as "not the same": the file is copied then
@@ -170,23 +166,19 @@ static void RunL()
 	CleanupClosePushL(fs);
 	CFileMan* man = CFileMan::NewL(fs);
 	CleanupStack::PushL(man);
-	const TImageId now = ThisImage();
-	TFileName idFile;
+	TFileName markFile;
 	User::LeaveIfError(fs.CreatePrivatePath(EDriveC));
-	User::LeaveIfError(fs.PrivatePath(idFile));
-	idFile.Insert(0, _L("c:"));
-	idFile.Append(KImageFile);
-	TBool known = EFalse;
-	RFile f;
-	if (f.Open(fs, idFile, EFileRead) == KErrNone)
-		{
-		TPckgBuf<TImageId> last;
-		known = f.Read(last) == KErrNone && last.Length() == (TInt)sizeof(TImageId) && Mem::Compare(last.Ptr(), sizeof(TImageId),
-			reinterpret_cast<const TUint8*>(&now), sizeof(TImageId)) == 0;
-		f.Close();
-		}
+	User::LeaveIfError(fs.PrivatePath(markFile));
+	markFile.Insert(0, _L("z:"));
+	markFile.Append(KMarkFile);
+	TMark now, last;
+	ReadMark(fs, markFile, now);
+	markFile[0] = 'c';
+	ReadMark(fs, markFile, last);
+	const TBool known = now.Length() > 0 && now == last;
 	if (!known)
 		{
+		fs.Delete(markFile);			// a run that is cut short leaves no mark: neither this image nor the one before is taken for installed
 		gBlockA = (TUint8*)User::AllocLC(KBlock);
 		gBlockB = (TUint8*)User::AllocLC(KBlock);
 		}
@@ -201,9 +193,10 @@ static void RunL()
 	SyncDir(fs, *man, res, _L("c:\\resource\\"), KNullDesC, ETrue);
 	if (!known)
 		{
-		if (!gErrors && f.Replace(fs, idFile, EFileWrite) == KErrNone)
+		RFile f;
+		if (!gErrors && now.Length() && f.Replace(fs, markFile, EFileWrite) == KErrNone)
 			{
-			f.Write(TPckgC<TImageId>(now));
+			f.Write(now);
 			f.Close();
 			}
 		CleanupStack::PopAndDestroy(2);		// the blocks
