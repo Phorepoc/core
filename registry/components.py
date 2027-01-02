@@ -2931,10 +2931,11 @@ COMPONENTS = {
         ("ctfinder", "cryptomgmtlibs/cryptotokenfw/group/CTFinder.mmp", {}),
         ("fstokencli", "cryptoservices/filebasedcertificateandkeystores/group/fstokencli.mmp", {}),
         ("fstokenshared", "cryptoservices/filebasedcertificateandkeystores/group/fstokenshared.mmp", {}),
-        # + the image's certificate authorities in the store, the user's changes to them for TLS (romroots.cpp)
+        # + the image's certificate authorities in the store, the user's changes to them for TLS (romroots.cpp); RSA-PSS
+        # signatures for client certificates (OpenedKeys.cpp)
         ("fstokenserver", "cryptoservices/filebasedcertificateandkeystores/group/fstokenserver.mmp",
-         dict(drop=["filecertstore.cpp", "CCertStoreConduit.cpp", "CFSCertAppsServer.cpp"], incs_first=["toolchain/shims/fstoken_trust"], arm_incs_first=True,
-              extra=["toolchain/shims/fstoken_trust/" + f for f in ("filecertstore.cpp", "CCertStoreConduit.cpp", "CFSCertAppsServer.cpp", "romroots.cpp")],
+         dict(drop=["filecertstore.cpp", "CCertStoreConduit.cpp", "CFSCertAppsServer.cpp", "OpenedKeys.cpp"], incs_first=["toolchain/shims/fstoken_trust"], arm_incs_first=True,
+              extra=["toolchain/shims/fstoken_trust/" + f for f in ("filecertstore.cpp", "CCertStoreConduit.cpp", "CFSCertAppsServer.cpp", "OpenedKeys.cpp", "romroots.cpp")],
               libs=["x500.lib", "hash.lib"])),
         ("filecertstoreplugin", "cryptoservices/filebasedcertificateandkeystores/group/filecertstoreplugin.mmp", {}),
         ("filekeystoreplugin", "cryptoservices/filebasedcertificateandkeystores/group/filekeystoreplugin.mmp", {}),
