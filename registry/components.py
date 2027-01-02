@@ -1366,6 +1366,7 @@ COMPONENTS = {
     "phetlbtest": dict(mmp=os.path.join(OS_ROOT, "src/phetlbtest/phetlbtest.mmp"), test=True, sis=True),   # every processor forgets a page that was taken out of a process
     "phebigmem": dict(mmp=os.path.join(OS_ROOT, "src/phebigmem/phebigmem.mmp"), test=True, sis=True),   # chunks above 2 GB (64-bit systems)
     "phemovetest": dict(mmp=os.path.join(OS_ROOT, "src/phemovetest/phemovetest.mmp"), test=True, sis=True),   # programs go on while the kernel moves their pages
+    "phetcptest": dict(mmp=os.path.join(OS_ROOT, "src/phetcptest/phetcptest.mmp"), test=True, sis=True),
     "pheexectest": dict(mmp=os.path.join(OS_ROOT, "src/pheexectest/pheexectest.mmp"), test=True, sis=True),   # a program runs its code, not its data
     "phememtest": dict(mmp=os.path.join(OS_ROOT, "src/phememtest/phememtest.mmp"), test=True, sis=True),   # copying and filling memory: right, and how fast
     "phetimertest": dict(mmp=os.path.join(OS_ROOT, "src/phetimertest/phetimertest.mmp"), test=True, sis=True),   # timers cancelled in the moment they expire
